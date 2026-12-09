@@ -225,11 +225,21 @@ class WellPoopGame {
     window.addEventListener('pointerup', (e) => this.onPointerUp(e));
     window.addEventListener('pointercancel', (e) => this.onPointerUp(e));
 
-    // Prevent default touch scroll/zoom inside canvas
+    // Prevent long-press selection, context menu, dragging & iOS gesture zoom
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('selectstart', (e) => e.preventDefault());
+    document.addEventListener('dragstart', (e) => e.preventDefault());
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    document.addEventListener('gesturechange', (e) => e.preventDefault());
+
+    // Prevent default touch scroll/zoom/callout inside canvas & non-button gameplay areas
     stage.addEventListener('touchstart', (e) => {
       if (this.state === 'playing') e.preventDefault();
     }, { passive: false });
     stage.addEventListener('touchmove', (e) => {
+      if (this.state === 'playing') e.preventDefault();
+    }, { passive: false });
+    stage.addEventListener('touchend', (e) => {
       if (this.state === 'playing') e.preventDefault();
     }, { passive: false });
 
