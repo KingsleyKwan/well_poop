@@ -424,4 +424,89 @@ export class SoundEngine {
       osc.stop(now + t + d + 0.02);
     });
   }
+
+  // Authentic airplane cabin "DING-DONG!" seatbelt chime + deep turbulence rumble
+  playCabinChime() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const chimeNotes = [
+      { f: 783.99, t: 0.0, d: 0.32 },   // G5 "DING"
+      { f: 622.25, t: 0.24, d: 0.55 },  // Eb5 "DONG"
+    ];
+    chimeNotes.forEach(({ f, t, d }) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + t);
+      gain.gain.setValueAtTime(0.001, now + t);
+      gain.gain.linearRampToValueAtTime(0.16, now + t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + d + 0.02);
+    });
+
+    // Low cabin turbulence airframe rumble
+    const dur = 1.4;
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / data.length) * Math.PI);
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 140;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.15, now + 0.15);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15 + dur);
+    noise.connect(lp);
+    lp.connect(nGain);
+    nGain.connect(this.ctx.destination);
+    noise.start(now + 0.15);
+    noise.stop(now + 0.15 + dur + 0.02);
+  }
+
+  // Phone mid-air save chime (or comical ceramic/tile bounce clatter)
+  playPhoneCatch(caught = true) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (caught) {
+      [659.25, 987.77, 1318.51].forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + i * 0.055;
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.13, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    } else {
+      [320, 190].forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        const t = now + i * 0.11;
+        osc.frequency.setValueAtTime(f, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.08);
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 900;
+        gain.gain.setValueAtTime(0.11, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        osc.connect(lp);
+        lp.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.1);
+      });
+    }
+  }
 }

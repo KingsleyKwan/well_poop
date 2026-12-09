@@ -84,9 +84,31 @@ class WellPoopGame {
     this.enokiRollActive = false;
     this.enokiSpawnedCount = 0;
     this.enokiDiscovered = false;
+    this.cornRollActive = false;
+    this.cornSpawnedCount = 0;
+    this.cornDiscovered = false;
     this.noPaperTriggered = false;
     this.noPaperChoice = null;
     this.noPaperTubeShake = 0;
+    this.severeTurbRoll = false;
+    this.severeTurbTriggered = false;
+    this.severeTurbTimer = 0;
+    this.severeTurbTriggerPct = 0.38;
+    this.phoneRoll = false;
+    this.phoneState = 'idle'; // 'idle' | 'falling' | 'caught' | 'floor'
+    this.phoneTimer = 0;
+    this.phoneTriggerPct = 0.45;
+    this.phoneX = 0;
+    this.phoneY = 0;
+    this.phoneRot = 0;
+    this.phoneFade = 0;
+    this.roachRoll = false;
+    this.roachTriggered = false;
+    this.roachActive = false;
+    this.roachX = 0;
+    this.roachDir = -1;
+    this.roachPauseTimer = 0;
+    this.roachTriggerPct = 0.4;
 
     // Controls: 0..1
     this.aperture = 0;       // Left screen drag: 0 closed .. 1 wide open
@@ -303,6 +325,8 @@ class WellPoopGame {
       noPaperRescueBtn: document.getElementById('nopaper-rescue-btn'),
       noPaperSockBtn: document.getElementById('nopaper-sock-btn'),
       noPaperYoloBtn: document.getElementById('nopaper-yolo-btn'),
+      turbBanner: document.getElementById('turb-banner'),
+      phoneCatchBtn: document.getElementById('phone-catch-btn'),
 
       // Result
       resRank: document.getElementById('res-rank'),
@@ -517,6 +541,12 @@ class WellPoopGame {
     if (this.dom.titlesModal) {
       this.dom.titlesModal.addEventListener('click', (e) => {
         if (e.target === this.dom.titlesModal) this.closeTitlesModal();
+      });
+    }
+    if (this.dom.phoneCatchBtn) {
+      this.dom.phoneCatchBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.catchFallingPhone();
       });
     }
 
@@ -866,6 +896,8 @@ class WellPoopGame {
     this.dom.hud.classList.add('hidden');
     this.dom.controlsHint.classList.add('hidden');
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+    if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
+    if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
     this.dom.resultModal.classList.add('hidden');
     if (this.dom.titlesModal) this.dom.titlesModal.classList.add('hidden');
     this.renderMenu();
@@ -909,7 +941,9 @@ class WellPoopGame {
       const isSecretEgg = t.tier === 'egg' && !isUnlocked;
       const displayIcon = isUnlocked ? t.emoji : '🔒';
       const displayName = isSecretEgg ? '？？？隱藏彩蛋稱號' : t.name;
-      const displayHint = isSecretEgg ? '提示：據聞同消化唔到嘅食物，或者廁格絕境有關…' : t.hint;
+      const displayHint = isSecretEgg
+        ? '提示：據聞同消化唔到嘅食物、飛機氣流、廁格小強或突發意外有關…'
+        : t.hint;
       item.innerHTML = `
         <div class="title-item-icon">${displayIcon}</div>
         <div class="title-item-body">
@@ -1079,13 +1113,49 @@ class WellPoopGame {
     this.ritualSwipeStart = null;
 
     // Roll ultra-rare hidden Easter eggs!
-    // 3.5% chance on healthy banana stool for legendary undigested Enoki mushrooms ("聽日見"金菇!)
+    // 1. 3.5% chance on healthy banana stool for undigested Enoki mushrooms ("聽日見"金菇!)
     this.enokiRollActive = (this.stool.id === 'banana' && Math.random() < 0.035);
     this.enokiSpawnedCount = 0;
     this.enokiDiscovered = false;
+
+    // 2. 4% chance on banana/softserve/python stool for intact golden corn kernels ("粒粒粟米"!)
+    const cornEligible = (this.stool.id === 'banana' || this.stool.id === 'softserve' || this.stool.id === 'python');
+    this.cornRollActive = (!this.enokiRollActive && cornEligible && Math.random() < 0.04);
+    this.cornSpawnedCount = 0;
+    this.cornDiscovered = false;
+
+    // 3. Out-of-toilet-paper horror event (rolled on entering ritual)
     this.noPaperTriggered = false;
     this.noPaperChoice = null;
     this.noPaperTubeShake = 0;
+
+    // 4. 22% chance on Airplane toilet for sudden SEVERE TURBULENCE ("飛機遇劇烈氣流・扣好安全帶"!)
+    this.severeTurbRoll = (this.toilet.id === 'airplane' && Math.random() < 0.22);
+    this.severeTurbTriggered = false;
+    this.severeTurbTimer = 0;
+    this.severeTurbTriggerPct = 0.26 + Math.random() * 0.26;
+
+    // 5. 3.8% chance any round for "Phone slipping toward toilet!" quick-save event
+    this.phoneRoll = (!this.severeTurbRoll && Math.random() < 0.038);
+    this.phoneState = 'idle';
+    this.phoneTimer = 0;
+    this.phoneTriggerPct = 0.30 + Math.random() * 0.32;
+    this.phoneX = 0;
+    this.phoneY = 0;
+    this.phoneRot = 0;
+    this.phoneFade = 0;
+
+    // 6. 3.8% chance on non-airplane toilets for Bathroom Cockroach cameo!
+    this.roachRoll = (this.toilet.id !== 'airplane' && !this.phoneRoll && Math.random() < 0.038);
+    this.roachTriggered = false;
+    this.roachActive = false;
+    this.roachX = 0;
+    this.roachDir = -1;
+    this.roachPauseTimer = 0;
+    this.roachTriggerPct = 0.25 + Math.random() * 0.35;
+
+    if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
+    if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
 
     this.aperture = 0;
     this.targetAperture = 0;
@@ -1242,11 +1312,13 @@ class WellPoopGame {
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
     if (this.buttShockTimer > 0) this.buttShockTimer = Math.max(0, this.buttShockTimer - dt);
 
-    // Airplane turbulence
+    // Airplane turbulence (dramatically amplified during Severe Turbulence Easter Egg!)
     if (this.toilet.turbulence > 0) {
-      this.turbulenceOffset =
-        Math.sin(this.elapsed * 2.1) * 0.65 +
-        Math.sin(this.elapsed * 5.3) * 0.35;
+      const severeBoost = this.severeTurbTimer > 0 ? 3.1 : 1.0;
+      this.turbulenceOffset = (
+        Math.sin(this.elapsed * (this.severeTurbTimer > 0 ? 7.8 : 2.1)) * 0.65 +
+        Math.sin(this.elapsed * (this.severeTurbTimer > 0 ? 15.4 : 5.3)) * 0.35
+      ) * severeBoost;
     } else {
       this.turbulenceOffset = 0;
     }
@@ -1302,8 +1374,11 @@ class WellPoopGame {
     this.updateWater(dt);
     this.updateParticles(dt, pf);
 
+    // Hidden Easter Egg mid-round events (Airplane Severe Turbulence / Phone Slip / Cockroach!)
+    this.updateEasterEggEvents(dt, pf);
+
     // Mood expression
-    if (this.buttShockTimer > 0) {
+    if (this.buttShockTimer > 0 || this.severeTurbTimer > 0 || this.phoneState === 'falling') {
       this.expression = '😱';
     } else if (this.overstrainedTimer > 0 || this.strain > 75) {
       this.expression = '🥵';
@@ -1333,6 +1408,117 @@ class WellPoopGame {
     this.updateHud();
   }
 
+  updateEasterEggEvents(dt, pf) {
+    const progress = this.outputGrams / Math.max(1, this.targetGrams);
+
+    // 1. Airplane Severe Turbulence ("飛機突遇劇烈氣流・扣好安全帶!")
+    if (this.severeTurbRoll && !this.severeTurbTriggered && progress >= this.severeTurbTriggerPct) {
+      this.severeTurbTriggered = true;
+      this.severeTurbTimer = 3.4;
+      this.sound.playCabinChime();
+      this.triggerShake(3.4, 7.5);
+      if (this.dom.turbBanner) this.dom.turbBanner.classList.remove('hidden');
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 22, '✈️🌩️ 飛機突遇劇烈氣流！！', '#DC2626');
+    }
+    if (this.severeTurbTimer > 0) {
+      this.severeTurbTimer = Math.max(0, this.severeTurbTimer - dt);
+      // Violent cabin sloshing in the blue airplane toilet water!
+      const sloshDir = Math.sin(this.elapsed * 10.5);
+      if (this.waterNodes.length >= 6) {
+        this.waterNodes[2].v += sloshDir * 190 * dt;
+        this.waterNodes[this.waterNodes.length - 3].v -= sloshDir * 190 * dt;
+      }
+      // Lateral G-force gusts buffet airborne stool pieces!
+      const gustAx = Math.cos(this.elapsed * 12.2) * 260;
+      for (const piece of this.fallingPieces) {
+        for (const n of piece.nodes) {
+          if (!n.inWater) n.vx += gustAx * dt;
+        }
+      }
+      if (this.severeTurbTimer <= 0) {
+        if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
+        this.sound.playEasterEgg();
+        this.addFloatingText(pf.nozzleX, pf.nozzleY - 14, '✈️ 氣流過咗！三萬呎生還 +99分!', '#0284C7');
+      }
+    }
+
+    // 2. Phone Slipping Toward Toilet Quick-Save Event ("電話差啲跌落馬桶!")
+    if (this.phoneRoll && this.phoneState === 'idle' && progress >= this.phoneTriggerPct) {
+      this.phoneState = 'falling';
+      this.phoneTimer = 2.25;
+      this.phoneX = pf.toX(0.68);
+      this.phoneY = pf.toY(0.28);
+      this.phoneRot = -0.3;
+      this.phoneFade = 1;
+      this.sound.playNoPaperAlarm();
+      this.triggerShake(0.22, 4);
+      if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.remove('hidden');
+      this.addFloatingText(this.phoneX, this.phoneY - 12, '😱 部電話滑出褲袋！！', '#EF4444');
+    } else if (this.phoneState === 'falling') {
+      this.phoneTimer -= dt;
+      const tNorm = Math.max(0, Math.min(1, 1 - this.phoneTimer / 2.25));
+      // Slow-mo dramatic tumble toward the front rim/water!
+      this.phoneX = pf.toX(0.68) - Math.sin(tNorm * Math.PI * 0.85) * pf.width * 0.09;
+      this.phoneY = pf.toY(0.28) + (pf.waterY - pf.toY(0.28) - 18) * Math.pow(tNorm, 1.35);
+      this.phoneRot += dt * 4.8;
+      if (this.phoneTimer <= 0) {
+        // Missed the tap -> bounces safely off front porcelain rim onto the bathroom tiles (whew!)
+        this.phoneState = 'floor';
+        this.phoneX = pf.toX(0.86);
+        this.phoneY = pf.floorY - 6;
+        this.phoneRot = 1.48;
+        this.phoneFade = 2.4;
+        if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
+        this.sound.playPhoneCatch(false);
+        this.addFloatingText(pf.nozzleX + 18, pf.rimY - 10, '😅 跌咗落地下！好彩冇跌落屎坑 +44分', '#D97706');
+      }
+    } else if ((this.phoneState === 'caught' || this.phoneState === 'floor') && this.phoneFade > 0) {
+      this.phoneFade = Math.max(0, this.phoneFade - dt);
+    }
+
+    // 3. Bathroom Cockroach Cameo ("廁所小強路過打招呼!")
+    if (this.roachRoll && !this.roachTriggered && progress >= this.roachTriggerPct) {
+      this.roachTriggered = true;
+      this.roachActive = true;
+      this.roachX = this.width + 18;
+      this.roachDir = -1;
+      this.roachPauseTimer = 0;
+      this.buttShockTimer = Math.max(this.buttShockTimer, 0.55);
+      this.sound.playEasterEgg();
+      this.addFloatingText(pf.toX(0.76), pf.floorY - 26, '🪳 隱藏彩蛋！廁所小強路過打招呼！！', '#7C3AED');
+    }
+    if (this.roachActive) {
+      const stopX = pf.toX(0.79);
+      if (this.roachDir < 0) {
+        this.roachX -= 92 * dt;
+        if (this.roachX <= stopX) {
+          this.roachX = stopX;
+          this.roachDir = 0;
+          this.roachPauseTimer = 1.35; // pauses and stares up curiously with "?!"
+        }
+      } else if (this.roachDir === 0) {
+        this.roachPauseTimer -= dt;
+        if (this.roachPauseTimer <= 0) {
+          this.roachDir = 1;
+        }
+      } else {
+        this.roachX += 165 * dt; // bolts away!
+        if (this.roachX > this.width + 28) {
+          this.roachActive = false;
+        }
+      }
+    }
+  }
+
+  catchFallingPhone() {
+    if (this.phoneState !== 'falling') return;
+    this.phoneState = 'caught';
+    this.phoneFade = 1.6;
+    if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
+    this.sound.playPhoneCatch(true);
+    this.addFloatingText(this.phoneX, this.phoneY - 18, '📱🙌 神手凌空救機！+88分！', '#10B981');
+  }
+
   enterRitualPhase(reason) {
     if (this.ritualPhase !== 'poop') return;
     if (this.activePiece) this.detachActivePiece(false);
@@ -1343,9 +1529,12 @@ class WellPoopGame {
     this.rightPointerId = null;
     this.targetAperture = 0;
     this.targetForce = 0;
+    this.severeTurbTimer = 0;
     this.hideControlsHint();
 
     if (this.dom.btnFlush) this.dom.btnFlush.classList.add('hidden');
+    if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
+    if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
 
     const pf = this.getPlayfield();
@@ -1985,6 +2174,26 @@ class WellPoopGame {
           }
         }
 
+        // Ultra-rare hidden Easter egg: intact undigested golden corn kernels ("粒粒粟米"!)
+        let corn = null;
+        if (this.cornRollActive && this.cornSpawnedCount < 10) {
+          const forceFirstCorn = this.cornSpawnedCount === 0 && this.activePiece.nodes.length >= 2;
+          if (forceFirstCorn || Math.random() < 0.34) {
+            this.cornSpawnedCount++;
+            corn = {
+              ox: (Math.random() - 0.5) * 0.95,
+              oy: (Math.random() - 0.5) * 0.7,
+              rot: (Math.random() - 0.5) * 1.4,
+              size: 2.8 + Math.random() * 1.1,
+            };
+            if (!this.cornDiscovered) {
+              this.cornDiscovered = true;
+              this.sound.playEasterEgg();
+              this.addFloatingText(pf.nozzleX, pf.nozzleY + 18, '🌽 隱藏彩蛋！昨晚食過粟米粒！！', '#CA8A04');
+            }
+          }
+        }
+
         // Prepend at nozzle (index 0 is oldest/lowest tip, last index is newest at nozzle)
         this.activePiece.nodes.push({
           x: pf.nozzleX + sway,
@@ -1998,6 +2207,7 @@ class WellPoopGame {
           buoyOffset: (Math.random() - 0.5) * 0.08,
           driftDir: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6),
           enoki,
+          corn,
         });
 
         // Spicy / softserve scatter droplets if pushed way too hard!
@@ -2855,8 +3065,12 @@ class WellPoopGame {
 
     // Ultra-rare hidden Easter egg bonuses!
     const enokiBonus = this.enokiDiscovered ? 88 : 0;
+    const cornBonus = this.cornDiscovered ? 77 : 0;
     const noPaperBonus = this.noPaperTriggered ? 66 : 0;
-    const eggBonusPts = enokiBonus + noPaperBonus;
+    const turbulenceBonus = this.severeTurbTriggered ? 99 : 0;
+    const phoneBonus = this.phoneState === 'caught' ? 88 : (this.phoneState === 'floor' ? 44 : 0);
+    const roachBonus = this.roachTriggered ? 68 : 0;
+    const eggBonusPts = enokiBonus + cornBonus + noPaperBonus + turbulenceBonus + phoneBonus + roachBonus;
 
     const total = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts;
 
@@ -2905,7 +3119,11 @@ class WellPoopGame {
       avgDiveScore,
       perfectDryBonus,
       enokiBonus,
+      cornBonus,
       noPaperBonus,
+      turbulenceBonus,
+      phoneBonus,
+      roachBonus,
       eggBonusPts,
       total,
       rank,
@@ -2936,6 +3154,10 @@ class WellPoopGame {
     // 1. Ultra-rare hidden Easter eggs
     if (this.enokiDiscovered && this.noPaperTriggered) return byId('chosen_one');
     if (this.enokiDiscovered) return byId('enoki_witness');
+    if (this.cornDiscovered) return byId('corn_collector');
+    if (this.severeTurbTriggered && splashPts >= 0) return byId('turbulence_survivor');
+    if (this.phoneState === 'caught') return byId('phone_catcher');
+    if (this.roachTriggered) return byId('roach_roommate');
     if (this.noPaperTriggered) {
       if (this.noPaperChoice === 'sock') return byId('sock_survivor');
       if (this.noPaperChoice === 'rescue') return byId('stall_rescue');
@@ -3118,6 +3340,11 @@ class WellPoopGame {
       if (sc.eggBonusPts > 0) {
         const eggParts = [];
         if (this.enokiDiscovered) eggParts.push('🍄 原條金菇「聽日見」(+88)');
+        if (this.cornDiscovered) eggParts.push('🌽 昨晚粒粒粟米 (+77)');
+        if (this.severeTurbTriggered) eggParts.push('✈️🌩️ 三萬呎劇烈氣流 (+99)');
+        if (this.phoneState === 'caught') eggParts.push('📱🙌 凌空救機神手 (+88)');
+        else if (this.phoneState === 'floor') eggParts.push('📱😅 電話彈落地下冇濕 (+44)');
+        if (this.roachTriggered) eggParts.push('🪳 廁所小強路過打招呼 (+68)');
         if (this.noPaperTriggered) {
           const how = this.noPaperChoice === 'sock' ? '犧牲左腳襪求生' : this.noPaperChoice === 'rescue' ? '隔離格拋紙救命' : '硬漢硬沖逃生';
           eggParts.push(`😱 無廁紙事件·${how} (+66)`);
@@ -3259,6 +3486,10 @@ class WellPoopGame {
     const whoPrefix = this.saveData.playerName ? `${this.saveData.playerName} 剛才拎咗` : '我剛才拎咗';
     const eggNote = [];
     if (this.enokiDiscovered) eggNote.push('🍄 竟然痾出原條金菇「聽日見」!');
+    if (this.cornDiscovered) eggNote.push('🌽 仲見到昨晚粒粒黃金粟米!');
+    if (this.severeTurbTriggered) eggNote.push('✈️🌩️ 飛機仲突遇劇烈氣流!');
+    if (this.phoneState === 'caught') eggNote.push('📱🙌 凌空救返差啲跌落屎坑部電話!');
+    if (this.roachTriggered) eggNote.push('🪳 仲有小強路過打招呼!');
     if (this.noPaperTriggered) eggNote.push('😱 仲撞正傳說中「無廁紙事件」!');
 
     const lines = [
@@ -3392,6 +3623,13 @@ class WellPoopGame {
     if (this.state === 'menu') return;
 
     ctx.save();
+    if (this.severeTurbTimer > 0) {
+      // Dramatic airplane banking & pitch roll during Severe Turbulence!
+      const rollAngle = Math.sin(this.elapsed * 9.2) * 0.045;
+      ctx.translate(this.width * 0.5, this.height * 0.5);
+      ctx.rotate(rollAngle);
+      ctx.translate(-this.width * 0.5, -this.height * 0.5);
+    }
     if (this.shakeTime > 0) {
       const sx = (Math.random() - 0.5) * this.shakeIntensity * 2;
       const sy = (Math.random() - 0.5) * this.shakeIntensity * 2;
@@ -3429,6 +3667,11 @@ class WellPoopGame {
     // 6. Toilet porcelain rim, hinged lid & human silhouette
     this.drawToiletFrontAndNozzle(ctx, pf);
 
+    // 6b. Hidden Easter Egg live canvas visuals (Cockroach / Falling Phone / Cabin Turbulence Warning Tint!)
+    this.drawRoachEvent(ctx, pf);
+    this.drawPhoneEvent(ctx, pf);
+    this.drawSevereTurbulenceOverlay(ctx, pf);
+
     // 7. Floating feedback texts
     for (const ft of this.floatingTexts) {
       const alpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
@@ -3450,6 +3693,137 @@ class WellPoopGame {
     if (this.ritualPhase === 'poop') {
       this.drawDualSliders(ctx);
     }
+  }
+
+  drawSevereTurbulenceOverlay(ctx, pf) {
+    if (this.severeTurbTimer <= 0) return;
+    ctx.save();
+    // Subtle flickering amber/red aviation cabin warning strobe along edges
+    const pulse = 0.08 + 0.09 * Math.abs(Math.sin(this.elapsed * 11));
+    ctx.fillStyle = `rgba(239, 68, 68, ${pulse.toFixed(3)})`;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Horizontal motion wind-streak lines emphasizing intense cabin turbulence
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.35)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const y = pf.toY(0.18 + i * 0.13);
+      const offset = ((this.elapsed * 420 + i * 97) % (this.width + 80)) - 40;
+      ctx.beginPath();
+      ctx.moveTo(offset, y);
+      ctx.lineTo(offset + 42, y + Math.sin(this.elapsed * 12 + i) * 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawPhoneEvent(ctx, pf) {
+    if (this.phoneState === 'idle' || (this.phoneState !== 'falling' && this.phoneFade <= 0)) return;
+    ctx.save();
+    const alpha = this.phoneState === 'falling' ? 1 : Math.min(1, this.phoneFade);
+    ctx.globalAlpha = alpha;
+    ctx.translate(this.phoneX, this.phoneY);
+    ctx.rotate(this.phoneRot);
+
+    // Glossy modern smartphone body
+    const pw = 18;
+    const ph = 32;
+    ctx.fillStyle = '#1E293B';
+    ctx.strokeStyle = '#64748B';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing screen
+    ctx.fillStyle = this.phoneState === 'caught' ? '#34D399' : '#38BDF8';
+    ctx.fillRect(-pw / 2 + 2.5, -ph / 2 + 4, pw - 5, ph - 8);
+
+    // Tiny cracked line if bounced on floor, or heroic sparkles if caught!
+    if (this.phoneState === 'floor') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-4, -6);
+      ctx.lineTo(2, 2);
+      ctx.lineTo(5, -2);
+      ctx.stroke();
+    } else if (this.phoneState === 'caught') {
+      ctx.fillStyle = '#FEF08A';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('✨🙌', 0, -ph / 2 - 6);
+    }
+    ctx.restore();
+  }
+
+  drawRoachEvent(ctx, pf) {
+    if (!this.roachActive) return;
+    ctx.save();
+    const x = this.roachX;
+    const y = pf.floorY - 4;
+    const facing = this.roachDir === 0 ? -1 : this.roachDir;
+    const wiggle = Math.sin(this.elapsed * 32) * 2.5;
+
+    ctx.translate(x, y);
+    ctx.scale(facing, 1);
+
+    // 6 little scuttling legs
+    ctx.strokeStyle = '#451A03';
+    ctx.lineWidth = 1.3;
+    for (let i = -1; i <= 1; i++) {
+      const lx = i * 4.5;
+      const legLift = (i % 2 === 0 ? wiggle : -wiggle) * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(lx, 0);
+      ctx.lineTo(lx - 2, 5 + legLift);
+      ctx.moveTo(lx, -1);
+      ctx.lineTo(lx + 2, 4.5 - legLift);
+      ctx.stroke();
+    }
+
+    // Glossy brown oval carapace
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 10, 4.8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#78350F';
+    ctx.fill();
+    ctx.strokeStyle = '#451A03';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Specular shell highlight
+    ctx.beginPath();
+    ctx.ellipse(-2, -2.5, 4.5, 1.5, -0.1, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(253, 186, 116, 0.45)';
+    ctx.fill();
+
+    // Two long twitching antennae
+    ctx.strokeStyle = '#451A03';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(9, -2);
+    ctx.quadraticCurveTo(15, -7 + wiggle * 0.6, 20, -10 + wiggle);
+    ctx.moveTo(9, -1);
+    ctx.quadraticCurveTo(15, -3 - wiggle * 0.5, 19, -5 - wiggle * 0.8);
+    ctx.stroke();
+
+    // Curious "?!" speech bubble when paused!
+    if (this.roachDir === 0) {
+      ctx.scale(facing, 1); // un-mirror text
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#78350F';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-12, -28, 24, 16, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#B45309';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('?!', 0, -16);
+    }
+    ctx.restore();
   }
 
   drawBathroomBg(ctx) {
@@ -3987,6 +4361,29 @@ class WellPoopGame {
         ctx.strokeStyle = '#B8A05E';
         ctx.lineWidth = 1;
         ctx.stroke();
+      }
+
+      // Hidden Easter Egg: Intact undigested golden corn kernel ("粒粒粟米"!)
+      if (n.corn) {
+        const c = n.corn;
+        const cx = n.x + c.ox * n.r * 0.62;
+        const cy = n.y + c.oy * n.r * 0.62;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(c.rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, c.size * 1.15, c.size * 0.85, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#FACC15';
+        ctx.fill();
+        ctx.strokeStyle = '#B45309';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        // Little glossy corn highlight
+        ctx.beginPath();
+        ctx.ellipse(-c.size * 0.25, -c.size * 0.2, c.size * 0.35, c.size * 0.22, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#FEF9C3';
+        ctx.fill();
+        ctx.restore();
       }
     }
     ctx.restore();
