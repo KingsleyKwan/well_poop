@@ -547,15 +547,15 @@ class WellPoopGame {
 
   // ---- Geometry Helpers ----
   getPlayfield() {
-    // Center bowl playfield nicely between left & right sliders
-    const sideMargin = Math.min(92, Math.max(66, this.width * 0.165));
-    const bowlWidth = Math.min(420, Math.max(200, this.width - sideMargin * 2));
+    // Center cutaway toilet nicely between left & right sliders
+    const sideMargin = Math.min(82, Math.max(58, this.width * 0.15));
+    const bowlWidth = Math.min(430, Math.max(210, this.width - sideMargin * 2));
     const left = (this.width - bowlWidth) * 0.5;
-    const top = Math.max(108, this.height * 0.13);
-    const height = this.height - top - 16;
+    const top = Math.max(106, this.height * 0.13);
+    const height = this.height - top - 14;
 
-    const turbX = this.turbulenceOffset * bowlWidth * 0.045;
-    const waterNormY = Math.max(0.46, Math.min(0.86, this.toilet.waterSurfaceY + this.waterDepth.depthOffset));
+    const turbX = this.turbulenceOffset * bowlWidth * 0.04;
+    const waterNormY = Math.max(0.52, Math.min(0.84, this.toilet.waterSurfaceY + this.waterDepth.depthOffset));
 
     return {
       left,
@@ -565,13 +565,18 @@ class WellPoopGame {
       turbX,
       toX: (nx) => left + nx * bowlWidth + turbX,
       toY: (ny) => top + ny * height,
-      nozzleX: left + 0.5 * bowlWidth,
-      nozzleY: top + 0.19 * height,
-      buttDangerY: top + 0.245 * height,
+      nozzleX: left + (this.toilet.nozzleX ?? 0.50) * bowlWidth + turbX * 0.3,
+      nozzleY: top + (this.toilet.nozzleY ?? 0.425) * height,
+      buttDangerY: top + (this.toilet.buttDangerY ?? 0.455) * height,
+      rimY: top + (this.toilet.rimY ?? 0.42) * height,
+      floorY: top + (this.toilet.floorY ?? 0.94) * height,
       waterY: top + waterNormY * height,
+      waterNormY,
       basinBottomY: top + this.toilet.basinBottomY * height,
       poolLeftX: left + this.toilet.poolLeftX * bowlWidth + turbX,
       poolRightX: left + this.toilet.poolRightX * bowlWidth + turbX,
+      weirX: left + (this.toilet.weirX ?? 0.26) * bowlWidth + turbX,
+      drainX: left + (this.toilet.drainX ?? 0.23) * bowlWidth + turbX,
     };
   }
 
@@ -592,18 +597,18 @@ class WellPoopGame {
     this.force += (this.targetForce - this.force) * Math.min(1, dt * 16);
 
     if (this.flushing) {
-      this.flushProgress += dt * 1.35;
+      this.flushProgress += dt * 1.25;
       this.updateWater(dt);
       this.updateParticles(dt);
-      // Swirl falling pieces down drain
+      // Suck falling pieces smoothly through the S-trap weir and down the rear drain pipe!
       const pf = this.getPlayfield();
-      const drainX = (pf.poolLeftX + pf.poolRightX) * 0.5;
-      const drainY = pf.basinBottomY + 20;
+      const targetX = this.flushProgress < 0.45 ? pf.weirX + pf.width * 0.04 : pf.drainX;
+      const targetY = this.flushProgress < 0.45 ? pf.waterY + pf.height * 0.04 : pf.floorY + 10;
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          n.x += (drainX - n.x) * dt * 4.5;
-          n.y += (drainY - n.y) * dt * 4.5;
-          n.r = Math.max(0.5, n.r * (1 - dt * 1.8));
+          n.x += (targetX - n.x) * dt * 5.2;
+          n.y += (targetY - n.y) * dt * 4.6;
+          n.r = Math.max(0.5, n.r * (1 - dt * 1.6));
         }
       }
       if (this.flushProgress >= 1.15) {
@@ -1404,114 +1409,348 @@ class WellPoopGame {
 
   drawToiletBack(ctx, pf) {
     const t = this.toilet;
-    const isMetal = t.id === 'airplane';
-
-    // Outer porcelain shell silhouette
     ctx.save();
+
+    // Bathroom floor base line
     ctx.beginPath();
-    const lw = t.leftWall;
-    const rw = t.rightWall;
-
-    const rimLeftX = pf.toX(lw[0].x) - 18;
-    const rimRightX = pf.toX(rw[0].x) + 18;
-    const rimY = pf.toY(t.rimY);
-
-    ctx.moveTo(rimLeftX, rimY);
-    for (let i = 0; i < lw.length; i++) {
-      ctx.lineTo(pf.toX(lw[i].x) - 14, pf.toY(lw[i].y) + 6);
-    }
-    ctx.lineTo(pf.toX(lw[lw.length - 1].x) - 4, pf.basinBottomY + 18);
-    ctx.lineTo(pf.toX(rw[rw.length - 1].x) + 4, pf.basinBottomY + 18);
-    for (let i = rw.length - 1; i >= 0; i--) {
-      ctx.lineTo(pf.toX(rw[i].x) + 14, pf.toY(rw[i].y) + 6);
-    }
-    ctx.lineTo(rimRightX, rimY);
-    ctx.closePath();
-
-    // Soft drop shadow
-    ctx.shadowColor = 'rgba(71, 61, 51, 0.14)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 8;
-    ctx.fillStyle = isMetal ? '#CBD5E1' : '#FFFFFF';
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = isMetal ? '#94A3B8' : '#E2DDD5';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Inner cavity cross-section
-    ctx.beginPath();
-    ctx.moveTo(pf.toX(lw[0].x), pf.toY(lw[0].y));
-    for (let i = 1; i < lw.length; i++) {
-      ctx.lineTo(pf.toX(lw[i].x), pf.toY(lw[i].y));
-    }
-    for (let i = rw.length - 1; i >= 0; i--) {
-      ctx.lineTo(pf.toX(rw[i].x), pf.toY(rw[i].y));
-    }
-    ctx.closePath();
-
-    const innerGrad = ctx.createLinearGradient(0, rimY, 0, pf.basinBottomY);
-    if (isMetal) {
-      innerGrad.addColorStop(0, '#E2E8F0');
-      innerGrad.addColorStop(1, '#94A3B8');
-    } else {
-      innerGrad.addColorStop(0, '#F8FAFC');
-      innerGrad.addColorStop(0.65, '#EEF4F9');
-      innerGrad.addColorStop(1, '#DCE7F2');
-    }
-    ctx.fillStyle = innerGrad;
-    ctx.fill();
-    ctx.strokeStyle = isMetal ? '#64748B' : '#CBD5E1';
+    ctx.moveTo(pf.left - 24, pf.floorY);
+    ctx.lineTo(pf.left + pf.width + 24, pf.floorY);
+    ctx.strokeStyle = 'rgba(148, 138, 126, 0.45)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Highlight German inspection shelf distinctly so player understands the tactic!
-    if (t.hasShelf && t.shelf) {
-      const sh = t.shelf;
-      const sx1 = pf.toX(sh.x1);
-      const sy1 = pf.toY(sh.y1);
-      const sx2 = pf.toX(sh.x2);
-      const sy2 = pf.toY(sh.y2);
-
-      ctx.beginPath();
-      ctx.moveTo(sx1, sy1);
-      ctx.lineTo(sx2, sy2);
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(sx1, sy1);
-      ctx.lineTo(sx2, sy2);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#94A3B8';
-      ctx.stroke();
-
-      // Subtle label on shelf
-      ctx.font = '600 11px "Noto Sans TC", sans-serif';
-      ctx.fillStyle = '#64748B';
-      ctx.textAlign = 'center';
-      ctx.fillText('陶瓷緩衝坡 ↘', (sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5 + 16);
+    if (t.id === 'squat') {
+      this.drawSquatToiletBack(ctx, pf);
+    } else if (t.id === 'airplane') {
+      this.drawAirplaneToiletBack(ctx, pf);
+    } else {
+      this.drawWesternCrossSectionBack(ctx, pf, t);
     }
 
-    // Subtle danger splash line indicator
+    // Subtle splash danger line right below seat opening
     ctx.save();
-    ctx.setLineDash([5, 5]);
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.moveTo(pf.toX(0.24), pf.buttDangerY);
+    ctx.moveTo(pf.toX(0.34), pf.buttDangerY);
     ctx.lineTo(pf.toX(0.76), pf.buttDangerY);
     ctx.strokeStyle = this.buttShockTimer > 0
-      ? 'rgba(14, 165, 233, 0.9)'
+      ? 'rgba(14, 165, 233, 0.95)'
       : 'rgba(14, 165, 233, 0.28)';
-    ctx.lineWidth = this.buttShockTimer > 0 ? 2.5 : 1.5;
+    ctx.lineWidth = this.buttShockTimer > 0 ? 2.5 : 1.4;
     ctx.stroke();
     ctx.restore();
 
     ctx.restore();
   }
 
+  /**
+   * Authentic side-view ceramic toilet cross-section (Classic, American, German) — NO water tank!
+   * Uses u in [0..1] mapped cleanly from rimY to floorY so proportions match a real porcelain toilet.
+   */
+  drawWesternCrossSectionBack(ctx, pf, t) {
+    const x = (nx) => pf.toX(nx);
+    const ty = (u) => pf.rimY + u * (pf.floorY - pf.rimY);
+
+    ctx.save();
+    // 1. Outer porcelain silhouette with realistic sweeping front nose & pedestal
+    ctx.beginPath();
+    ctx.moveTo(x(0.06), ty(0.0));
+    ctx.lineTo(x(0.90), ty(0.0));
+    // Front rim rounded nose
+    ctx.bezierCurveTo(x(0.93), ty(0.0), x(0.93), ty(0.14), x(0.89), ty(0.24));
+    // Sweeping cantilevered front under-bowl curving down to pedestal
+    ctx.bezierCurveTo(x(0.83), ty(0.43), x(0.75), ty(0.52), x(0.74), ty(0.68));
+    // Front pedestal foot down to floor
+    ctx.lineTo(x(0.77), ty(1.0));
+    ctx.lineTo(x(0.18), ty(1.0));
+    // Rear pedestal curving cleanly up behind S-trap
+    ctx.bezierCurveTo(x(0.18), ty(0.80), x(0.16), ty(0.67), x(0.18), ty(0.52));
+    ctx.bezierCurveTo(x(0.14), ty(0.35), x(0.07), ty(0.25), x(0.06), ty(0.12));
+    ctx.closePath();
+
+    ctx.shadowColor = 'rgba(55, 48, 42, 0.14)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
+    const shellGrad = ctx.createLinearGradient(x(0.06), ty(0.0), x(0.92), ty(1.0));
+    shellGrad.addColorStop(0, '#EBE7DF');
+    shellGrad.addColorStop(0.45, '#F9F7F3');
+    shellGrad.addColorStop(1, '#DED9D0');
+    ctx.fillStyle = shellGrad;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#BDB6AC';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 2. Hollow architectural cutaway cavities inside ceramic base
+    // 2a. Front under-bowl pedestal cavity
+    ctx.beginPath();
+    ctx.moveTo(x(0.47), ty(0.96));
+    ctx.lineTo(x(0.47), ty(0.83));
+    ctx.bezierCurveTo(x(0.58), ty(0.80), x(0.66), ty(0.60), x(0.74), ty(0.45));
+    ctx.bezierCurveTo(x(0.72), ty(0.62), x(0.73), ty(0.80), x(0.745), ty(0.96));
+    ctx.closePath();
+    const cavGrad1 = ctx.createLinearGradient(x(0.47), ty(0.46), x(0.75), ty(0.96));
+    cavGrad1.addColorStop(0, '#9E9890');
+    cavGrad1.addColorStop(0.55, '#C6C0B7');
+    cavGrad1.addColorStop(1, '#DCD7CE');
+    ctx.fillStyle = cavGrad1;
+    ctx.fill();
+
+    // 2b. Rear arch cavity around S-trap
+    ctx.beginPath();
+    ctx.moveTo(x(0.195), ty(0.96));
+    ctx.bezierCurveTo(x(0.18), ty(0.71), x(0.14), ty(0.42), x(0.24), ty(0.30));
+    ctx.bezierCurveTo(x(0.32), ty(0.24), x(0.37), ty(0.37), x(0.41), ty(0.54));
+    ctx.lineTo(x(0.44), ty(0.84));
+    ctx.lineTo(x(0.44), ty(0.96));
+    ctx.closePath();
+    const cavGrad2 = ctx.createLinearGradient(x(0.16), ty(0.30), x(0.43), ty(0.96));
+    cavGrad2.addColorStop(0, '#8A847C');
+    cavGrad2.addColorStop(0.5, '#B8B2AA');
+    cavGrad2.addColorStop(1, '#D5D0C7');
+    ctx.fillStyle = cavGrad2;
+    ctx.fill();
+
+    // 2c. Left upper hollow flush distribution chamber (no tank above)
+    ctx.beginPath();
+    ctx.moveTo(x(0.085), ty(0.04));
+    ctx.lineTo(x(0.315), ty(0.04));
+    ctx.bezierCurveTo(x(0.33), ty(0.10), x(0.33), ty(0.17), x(0.305), ty(0.18));
+    ctx.lineTo(x(0.085), ty(0.18));
+    ctx.closePath();
+    const rimBoxGrad = ctx.createLinearGradient(x(0.085), ty(0.04), x(0.085), ty(0.19));
+    rimBoxGrad.addColorStop(0, '#6E6963');
+    rimBoxGrad.addColorStop(1, '#A9A39A');
+    ctx.fillStyle = rimBoxGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 2d. Right front rim hollow flush duct cutout
+    ctx.beginPath();
+    ctx.moveTo(x(0.845), ty(0.03));
+    ctx.lineTo(x(0.89), ty(0.03));
+    ctx.lineTo(x(0.885), ty(0.11));
+    ctx.lineTo(x(0.845), ty(0.11));
+    ctx.closePath();
+    ctx.fillStyle = '#6E6963';
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // 3. Inner Ceramic Bowl & Authentic S-Trap Pipe Cavity!
+    ctx.beginPath();
+    if (t.id === 'german') {
+      const sh = t.shelf;
+      ctx.moveTo(x(0.315), ty(0.03));
+      ctx.lineTo(x(0.84), ty(0.03));
+      ctx.bezierCurveTo(x(0.84), ty(0.28), x(0.82), ty(0.60), x(0.75), ty(0.79));
+      ctx.bezierCurveTo(x(0.67), ty(0.86), x(0.57), ty(0.85), x(0.45), ty(0.83));
+      ctx.bezierCurveTo(x(0.35), ty(0.81), x(0.32), ty(0.63), x(0.28), ty(0.59));
+      ctx.bezierCurveTo(x(0.23), ty(0.55), x(0.22), ty(0.67), x(0.23), ty(0.97));
+      ctx.lineTo(x(0.31), ty(0.97));
+      ctx.bezierCurveTo(x(0.31), ty(0.76), x(0.30), ty(0.71), x(0.33), ty(0.73));
+      ctx.bezierCurveTo(x(0.37), ty(0.77), x(0.46), ty(0.77), x(0.56), ty(0.73));
+      ctx.lineTo(x(sh.x2), pf.toY(sh.y2));
+      ctx.lineTo(x(sh.x1), pf.toY(sh.y1));
+      ctx.closePath();
+    } else {
+      ctx.moveTo(x(0.325), ty(0.03));
+      ctx.lineTo(x(0.84), ty(0.03));
+      ctx.bezierCurveTo(x(0.82), ty(0.27), x(0.75), ty(0.49), x(0.66), ty(0.64));
+      ctx.bezierCurveTo(x(0.58), ty(0.77), x(0.52), ty(0.83), x(0.44), ty(0.83));
+      ctx.bezierCurveTo(x(0.34), ty(0.82), x(0.32), ty(0.60), x(0.27), ty(0.55));
+      ctx.bezierCurveTo(x(0.22), ty(0.52), x(0.21), ty(0.64), x(0.22), ty(0.97));
+      ctx.lineTo(x(0.305), ty(0.97));
+      ctx.bezierCurveTo(x(0.30), ty(0.76), x(0.285), ty(0.66), x(0.31), ty(0.65));
+      ctx.bezierCurveTo(x(0.34), ty(0.64), x(0.36), ty(0.74), x(0.42), ty(0.74));
+      ctx.lineTo(x(0.345), ty(0.27));
+      ctx.closePath();
+    }
+
+    const bowlGrad = ctx.createLinearGradient(x(0.32), ty(0.02), x(0.84), ty(0.84));
+    bowlGrad.addColorStop(0, '#D2CDC5');
+    bowlGrad.addColorStop(0.35, '#F2EFEA');
+    bowlGrad.addColorStop(0.78, '#FAF8F5');
+    bowlGrad.addColorStop(1, '#DED9D1');
+    ctx.fillStyle = bowlGrad;
+    ctx.fill();
+
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    if (t.hasShelf && t.shelf) {
+      const sh = t.shelf;
+      const sx1 = x(sh.x1), sy1 = pf.toY(sh.y1), sx2 = x(sh.x2), sy2 = pf.toY(sh.y2);
+      ctx.beginPath();
+      ctx.moveTo(sx1, sy1);
+      ctx.lineTo(sx2, sy2);
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#A8A29E';
+      ctx.stroke();
+
+      ctx.font = '700 10px "Noto Sans TC", sans-serif';
+      ctx.fillStyle = '#57534E';
+      ctx.textAlign = 'center';
+      ctx.fillText('德式緩衝平台 ↘', (sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5 + 14);
+    }
+
+    ctx.restore();
+  }
+
+  drawSquatToiletBack(ctx, pf) {
+    const x = (nx) => pf.toX(nx);
+    const y = (ny) => pf.toY(ny);
+    const slabX = x(0.04);
+    const slabY = pf.rimY;
+    const slabW = pf.width * 0.92;
+    const slabH = pf.floorY - pf.rimY;
+
+    ctx.save();
+    // Floor tile slab cross-section surrounding embedded squat bowl
+    ctx.fillStyle = '#E5DFD6';
+    ctx.fillRect(slabX, slabY, slabW, slabH);
+
+    // Clip hatch lines strictly inside floor slab so zero lines ever leak out!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(slabX, slabY, slabW, slabH);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(148, 138, 126, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = -2; i < 16; i++) {
+      const sx = slabX + i * 24;
+      ctx.moveTo(sx, slabY);
+      ctx.lineTo(sx - slabH * 0.7, slabY + slabH);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.strokeStyle = '#C7BFB4';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(slabX, slabY, slabW, slabH);
+
+    // Raised front splash hood on the right (classic Asian squat toilet!)
+    ctx.beginPath();
+    ctx.moveTo(x(0.76), pf.rimY);
+    ctx.quadraticCurveTo(x(0.83), pf.rimY - 26, x(0.90), pf.rimY);
+    ctx.closePath();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.strokeStyle = '#BDB6AC';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Embedded porcelain squat trough + rear P-trap cutaway
+    ctx.beginPath();
+    ctx.moveTo(x(0.26), pf.rimY);
+    ctx.lineTo(x(0.83), pf.rimY);
+    ctx.bezierCurveTo(x(0.77), y(0.73), x(0.67), y(0.77), x(0.62), y(0.825));
+    ctx.bezierCurveTo(x(0.58), y(0.89), x(0.50), y(0.91), x(0.39), y(0.905));
+    ctx.bezierCurveTo(x(0.31), y(0.89), x(0.28), y(0.82), x(0.24), y(0.81));
+    ctx.bezierCurveTo(x(0.18), y(0.80), x(0.17), y(0.86), x(0.18), pf.floorY);
+    ctx.lineTo(x(0.26), pf.floorY);
+    ctx.bezierCurveTo(x(0.25), y(0.87), x(0.26), y(0.85), x(0.29), y(0.86));
+    ctx.lineTo(x(0.32), y(0.75));
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, pf.rimY, 0, y(0.91));
+    grad.addColorStop(0, '#F8F6F2');
+    grad.addColorStop(1, '#DCD7CE');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = '#A8A29E';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  drawAirplaneToiletBack(ctx, pf) {
+    const x = (nx) => pf.toX(nx);
+    const ty = (u) => pf.rimY + u * (pf.floorY - pf.rimY);
+    ctx.save();
+
+    // Cabin shroud housing (metallic side cutaway)
+    ctx.beginPath();
+    ctx.moveTo(x(0.12), ty(0.0));
+    ctx.lineTo(x(0.86), ty(0.0));
+    ctx.bezierCurveTo(x(0.88), ty(0.20), x(0.82), ty(0.44), x(0.74), ty(0.64));
+    ctx.lineTo(x(0.74), ty(1.0));
+    ctx.lineTo(x(0.18), ty(1.0));
+    ctx.lineTo(x(0.18), ty(0.50));
+    ctx.bezierCurveTo(x(0.14), ty(0.32), x(0.12), ty(0.16), x(0.12), ty(0.0));
+    ctx.closePath();
+
+    const metalGrad = ctx.createLinearGradient(x(0.12), ty(0.0), x(0.86), ty(1.0));
+    metalGrad.addColorStop(0, '#CBD5E1');
+    metalGrad.addColorStop(0.5, '#E2E8F0');
+    metalGrad.addColorStop(1, '#94A3B8');
+    ctx.fillStyle = metalGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#64748B';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Inner stainless funnel + vacuum valve chamber
+    ctx.beginPath();
+    ctx.moveTo(x(0.30), ty(0.03));
+    ctx.lineTo(x(0.80), ty(0.03));
+    ctx.lineTo(x(0.65), pf.waterY + 4);
+    ctx.lineTo(x(0.58), pf.basinBottomY);
+    ctx.lineTo(x(0.42), pf.basinBottomY);
+    ctx.lineTo(x(0.36), pf.waterY + 4);
+    ctx.closePath();
+
+    const innerGrad = ctx.createLinearGradient(x(0.30), ty(0.04), x(0.80), pf.basinBottomY);
+    innerGrad.addColorStop(0, '#94A3B8');
+    innerGrad.addColorStop(0.45, '#F1F5F9');
+    innerGrad.addColorStop(1, '#CBD5E1');
+    ctx.fillStyle = innerGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Bottom vacuum suction pipe leading left
+    ctx.beginPath();
+    ctx.moveTo(x(0.42), pf.basinBottomY);
+    ctx.lineTo(x(0.56), pf.basinBottomY);
+    ctx.lineTo(x(0.56), ty(0.95));
+    ctx.lineTo(x(0.20), ty(0.95));
+    ctx.lineTo(x(0.20), ty(0.88));
+    ctx.lineTo(x(0.42), ty(0.88));
+    ctx.closePath();
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+
+    // Flapper valve bar
+    ctx.beginPath();
+    ctx.moveTo(x(0.41), pf.basinBottomY);
+    ctx.lineTo(x(0.59), pf.basinBottomY);
+    ctx.strokeStyle = this.flushing ? '#38BDF8' : '#1E293B';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   drawWaterBody(ctx, pf, isBackPass) {
+    const t = this.toilet;
+    const x = (nx) => pf.toX(nx);
+    const ty = (u) => pf.rimY + u * (pf.floorY - pf.rimY);
     const leftX = pf.poolLeftX;
     const rightX = pf.poolRightX;
     const poolW = rightX - leftX;
@@ -1521,39 +1760,72 @@ class WellPoopGame {
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(leftX, bottomY);
-    for (let i = 0; i < count; i++) {
-      const t = i / (count - 1);
-      const wx = leftX + t * poolW;
-      const idleWave = Math.sin(this.elapsed * 2.6 + t * 7.5) * 1.6;
-      const wy = baseY + this.waterNodes[i].h + idleWave;
-      ctx.lineTo(wx, wy);
+
+    if (t.id === 'airplane') {
+      ctx.moveTo(x(0.42), bottomY);
+      ctx.lineTo(leftX, baseY);
+      for (let i = 0; i < count; i++) {
+        const u = i / (count - 1);
+        const wx = leftX + u * poolW;
+        const wy = baseY + this.waterNodes[i].h + Math.sin(this.elapsed * 2.8 + u * 7) * 1.6;
+        ctx.lineTo(wx, wy);
+      }
+      ctx.lineTo(x(0.58), bottomY);
+      ctx.closePath();
+    } else if (t.id === 'german') {
+      ctx.moveTo(x(0.32), ty(0.67));
+      ctx.bezierCurveTo(x(0.35), ty(0.80), x(0.45), bottomY, x(0.56), bottomY);
+      ctx.lineTo(x(0.72), bottomY);
+      ctx.bezierCurveTo(x(0.78), bottomY - 6, x(0.80), baseY + 12, rightX, baseY);
+      for (let i = count - 1; i >= 0; i--) {
+        const u = i / (count - 1);
+        const wx = leftX + u * poolW;
+        const wy = baseY + this.waterNodes[i].h + Math.sin(this.elapsed * 2.6 + u * 7.5) * 1.5;
+        ctx.lineTo(wx, wy);
+      }
+      ctx.lineTo(x(0.56), ty(0.73));
+      ctx.bezierCurveTo(x(0.45), ty(0.76), x(0.37), ty(0.72), x(0.32), ty(0.67));
+      ctx.closePath();
+    } else {
+      const weirLeftX = pf.weirX + pf.width * 0.01;
+      ctx.moveTo(weirLeftX, baseY + 1);
+      ctx.lineTo(leftX, baseY);
+      for (let i = 0; i < count; i++) {
+        const u = i / (count - 1);
+        const wx = leftX + u * poolW;
+        const idleWave = Math.sin(this.elapsed * 2.6 + u * 7.5) * 1.5;
+        const wy = baseY + this.waterNodes[i].h + idleWave;
+        ctx.lineTo(wx, wy);
+      }
+      const botRightX = t.id === 'squat' ? x(0.56) : x(0.59);
+      const botLeftX = t.id === 'squat' ? x(0.37) : x(0.43);
+      ctx.bezierCurveTo(rightX - 6, bottomY - 6, botRightX + 10, bottomY, botRightX, bottomY);
+      ctx.lineTo(botLeftX, bottomY);
+      ctx.bezierCurveTo(botLeftX - pf.width * 0.09, bottomY - 2, weirLeftX + pf.width * 0.05, baseY + 14, weirLeftX, baseY + 1);
+      ctx.closePath();
     }
-    ctx.lineTo(rightX, bottomY);
-    ctx.closePath();
 
     if (isBackPass) {
       const grad = ctx.createLinearGradient(0, baseY, 0, bottomY);
-      grad.addColorStop(0, this.toilet.waterColor);
-      grad.addColorStop(1, this.toilet.waterDeepColor);
+      grad.addColorStop(0, t.waterColor);
+      grad.addColorStop(1, t.waterDeepColor);
       ctx.fillStyle = grad;
       ctx.fill();
     } else {
-      // Translucent foreground water overlay + gleaming meniscus line
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
       ctx.fill();
 
       ctx.beginPath();
       for (let i = 0; i < count; i++) {
-        const t = i / (count - 1);
-        const wx = leftX + t * poolW;
-        const idleWave = Math.sin(this.elapsed * 2.6 + t * 7.5) * 1.6;
+        const u = i / (count - 1);
+        const wx = leftX + u * poolW;
+        const idleWave = Math.sin(this.elapsed * 2.6 + u * 7.5) * 1.5;
         const wy = baseY + this.waterNodes[i].h + idleWave;
         if (i === 0) ctx.moveTo(wx, wy);
         else ctx.lineTo(wx, wy);
       }
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       ctx.stroke();
     }
     ctx.restore();
@@ -1565,7 +1837,6 @@ class WellPoopGame {
     const st = piece.stool || this.stool;
 
     ctx.save();
-    // Draw shadow layer first for tactile 3D roundness
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       ctx.beginPath();
@@ -1574,7 +1845,6 @@ class WellPoopGame {
       ctx.fill();
     }
 
-    // Draw smooth connecting capsule strokes between consecutive nodes
     if (nodes.length > 1) {
       for (let i = 0; i < nodes.length - 1; i++) {
         const a = nodes[i];
@@ -1589,7 +1859,6 @@ class WellPoopGame {
       }
     }
 
-    // Draw each node body + glossy highlight
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       ctx.beginPath();
@@ -1597,7 +1866,6 @@ class WellPoopGame {
       ctx.fillStyle = st.color;
       ctx.fill();
 
-      // Cute soft highlight
       ctx.beginPath();
       ctx.arc(n.x - n.r * 0.28, n.y - n.r * 0.24, Math.max(1.5, n.r * 0.34), 0, Math.PI * 2);
       ctx.fillStyle = st.highlight;
@@ -1610,7 +1878,6 @@ class WellPoopGame {
 
   drawParticles(ctx) {
     ctx.save();
-    // Surface ripples
     for (const r of this.ripples) {
       ctx.beginPath();
       ctx.ellipse(r.x, r.y, r.r, r.r * 0.28, 0, 0, Math.PI * 2);
@@ -1619,7 +1886,6 @@ class WellPoopGame {
       ctx.stroke();
     }
 
-    // Flying splash droplets
     for (const d of this.droplets) {
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
@@ -1635,84 +1901,290 @@ class WellPoopGame {
 
   drawToiletFrontAndNozzle(ctx, pf) {
     const t = this.toilet;
-    const rimY = pf.toY(t.rimY);
-    const rimLeftX = pf.toX(t.leftWall[0].x) - 20;
-    const rimRightX = pf.toX(t.rightWall[0].x) + 20;
+    const x = (nx) => pf.toX(nx);
+    const ty = (u) => pf.rimY + u * (pf.floorY - pf.rimY);
 
     ctx.save();
-    // Toilet seat left & right rounded caps (cross-section view)
-    ctx.fillStyle = t.id === 'airplane' ? '#E2E8F0' : '#FFFFFF';
-    ctx.strokeStyle = '#CBD5E1';
-    ctx.lineWidth = 2;
 
-    // Left seat rim
-    this.roundRect(ctx, rimLeftX - 4, rimY - 9, 32, 16, 8);
-    ctx.fill();
-    ctx.stroke();
-    // Right seat rim
-    this.roundRect(ctx, rimRightX - 28, rimY - 9, 32, 16, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    // Cute stylized peach-bum silhouette seated above the bowl
-    const cx = pf.nozzleX;
-    const ny = pf.nozzleY;
-    const blush = Math.min(1, this.strain / 100);
-    const shockCold = this.buttShockTimer > 0;
-
-    // Color shifts gently warmer when straining, or icy-tint flash when splashed!
-    const r = Math.round(253 + (shockCold ? -45 : 0));
-    const g = Math.round(216 - blush * 62 + (shockCold ? 15 : 0));
-    const b = Math.round(196 - blush * 68 + (shockCold ? 45 : 0));
-    const skinFill = `rgb(${r},${g},${b})`;
-    const skinStroke = shockCold ? '#38BDF8' : '#E2A78A';
-
-    // Slight squeeze / tension deformation based on aperture & push force
-    const squeezeX = (1 - this.aperture) * 4 - this.force * 3;
-    const pushDownY = this.force * 5;
-
-    ctx.fillStyle = skinFill;
-    ctx.strokeStyle = skinStroke;
-    ctx.lineWidth = 2.4;
-
-    // Left cheek
-    ctx.beginPath();
-    ctx.ellipse(cx - 32 + squeezeX * 0.4, ny - 14 + pushDownY * 0.5, 34, 24, -0.14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Right cheek
-    ctx.beginPath();
-    ctx.ellipse(cx + 32 - squeezeX * 0.4, ny - 14 + pushDownY * 0.5, 34, 24, 0.14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Aperture ring / nozzle visualizer (shows exact live opening width!)
-    const openPx = 3 + this.aperture * 16;
-    ctx.beginPath();
-    ctx.ellipse(cx, ny + 3 + pushDownY * 0.3, openPx, 4.5 + this.aperture * 3, 0, 0, Math.PI * 2);
-    ctx.fillStyle = this.aperture > 0.08 ? '#6D4534' : '#C98A70';
-    ctx.fill();
-    ctx.strokeStyle = '#9A634B';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // Cold splash droplets icon on cheeks when hit by Poseidon's Kiss!
-    if (shockCold) {
-      ctx.font = '700 18px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('❄️💦', cx, ny - 26);
+    // 1. Dipping ceramic baffle wall IN FRONT of the water seal
+    if (t.id === 'classic' || t.id === 'american') {
+      const baffleTipY = Math.min(pf.basinBottomY - 10, pf.waterY + (pf.floorY - pf.rimY) * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(x(0.32), ty(0.03));
+      ctx.bezierCurveTo(x(0.33), ty(0.26), x(0.36), ty(0.45), x(0.415), baffleTipY);
+      ctx.lineWidth = 5.5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#BDB6AC';
+      ctx.stroke();
+    } else if (t.id === 'squat') {
+      const baffleTipY = Math.min(pf.basinBottomY - 8, pf.waterY + 18);
+      ctx.beginPath();
+      ctx.moveTo(x(0.28), pf.rimY + 4);
+      ctx.quadraticCurveTo(x(0.31), pf.waterY - 16, x(0.355), baffleTipY);
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#BDB6AC';
+      ctx.stroke();
     }
 
-    // Strain steam puffs when overstrained
-    if (this.strain > 70 || this.overstrainedTimer > 0) {
-      ctx.font = '700 16px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('💢', cx + 48, ny - 30);
-      ctx.fillText('💢', cx - 48, ny - 30);
+    // 2. Clean toilet seat caps on top of rim (rear cap visible behind person, front cap under thigh)
+    if (t.posture === 'sit') {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1.6;
+      this.roundRect(ctx, x(0.24), pf.rimY - 7, pf.width * 0.11, 8, 4);
+      ctx.fill();
+      ctx.stroke();
+      this.roundRect(ctx, x(0.76), pf.rimY - 7, pf.width * 0.11, 8, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 3. Draw proportionally accurate side-profile human silhouette!
+    this.drawPersonSilhouette(ctx, pf);
+
+    // 4. Clean diagrammatic Aperture Gauge right at the exit nozzle
+    const openHalf = 3.5 + this.aperture * 13.5;
+    const ny = pf.nozzleY + 2;
+    ctx.beginPath();
+    ctx.moveTo(pf.nozzleX - openHalf, ny);
+    ctx.lineTo(pf.nozzleX + openHalf, ny);
+    ctx.strokeStyle = this.aperture > 0.08 ? '#F59E0B' : 'rgba(148, 163, 184, 0.7)';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(pf.nozzleX - openHalf, ny - 4);
+    ctx.lineTo(pf.nozzleX - openHalf, ny + 4);
+    ctx.moveTo(pf.nozzleX + openHalf, ny - 4);
+    ctx.lineTo(pf.nozzleX + openHalf, ny + 4);
+    ctx.strokeStyle = this.aperture > 0.08 ? '#D97706' : '#94A3B8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * Proportionally accurate, clean side-profile human silhouette facing RIGHT (sitting or squatting)
+   */
+  drawPersonSilhouette(ctx, pf) {
+    const t = this.toilet;
+    const shockHop = this.buttShockTimer > 0 ? -Math.sin((this.buttShockTimer / 0.7) * Math.PI) * 9 : 0;
+    const strainFrac = Math.min(1, this.strain / 100);
+    const leanForward = this.force * 12;
+
+    const sr = Math.round(42 + strainFrac * 108);
+    const sg = Math.round(47 - strainFrac * 18);
+    const sb = Math.round(56 - strainFrac * 24);
+    const silColor = `rgb(${sr}, ${sg}, ${sb})`;
+
+    ctx.save();
+    ctx.translate(0, shockHop);
+
+    if (t.posture === 'squat') {
+      // ---- AUTHENTIC DEEP ASIAN SQUAT SIDE SILHOUETTE (crouched low near heels!) ----
+      const ox = pf.nozzleX;
+      const hipY = pf.nozzleY - 4;
+      const floorY = pf.rimY;
+      // Scale cleanly to playfield width
+      const s = Math.max(0.75, Math.min(1.25, pf.width / 250));
+
+      const headX = ox + 30 * s + leanForward * 0.7;
+      const headY = hipY - 122 * s;
+      const kneeX = ox + 64 * s;
+      const kneeY = hipY - 38 * s;
+      // Foot planted solidly on flat footrest pad (left of front splash hood)
+      const footX = pf.toX(0.68);
+
+      ctx.fillStyle = silColor;
+      ctx.strokeStyle = this.buttShockTimer > 0 ? '#38BDF8' : 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = this.buttShockTimer > 0 ? 2.4 : 1;
+
+      // 1. Lower leg (calf + flat foot) drawn cleanly as a solid non-self-intersecting shape
+      ctx.beginPath();
+      ctx.moveTo(kneeX - 10 * s, kneeY + 4 * s);
+      ctx.lineTo(kneeX + 10 * s, kneeY + 2 * s);
+      ctx.quadraticCurveTo(kneeX + 12 * s, (kneeY + floorY) * 0.5, footX + 6 * s, floorY - 7 * s);
+      // Shoe toe
+      ctx.lineTo(footX + 24 * s, floorY - 4 * s);
+      ctx.quadraticCurveTo(footX + 28 * s, floorY, footX + 18 * s, floorY + 1);
+      ctx.lineTo(footX - 12 * s, floorY + 1);
+      ctx.quadraticCurveTo(footX - 16 * s, floorY, footX - 14 * s, floorY - 9 * s);
+      ctx.quadraticCurveTo(kneeX - 12 * s, (kneeY + floorY) * 0.55, kneeX - 10 * s, kneeY + 4 * s);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Torso + low squatting hip + angled thigh + rounded knee cap
+      ctx.beginPath();
+      ctx.moveTo(headX - 10 * s, headY + 20 * s);
+      // Curved leaning back down to low buttocks
+      ctx.bezierCurveTo(ox - 30 * s, hipY - 94 * s, ox - 42 * s, hipY - 26 * s, ox - 16 * s, hipY + 4 * s);
+      // Bottom of hip over pit opening
+      ctx.quadraticCurveTo(ox + 2 * s, hipY + 9 * s, ox + 18 * s, hipY + 1 * s);
+      // Underside of thigh angling up-right to knee
+      ctx.lineTo(kneeX + 6 * s, kneeY + 10 * s);
+      // Smooth rounded knee cap
+      ctx.arc(kneeX, kneeY, 13 * s, 0.35, -1.6, true);
+      // Top of thigh back to waist
+      ctx.lineTo(ox + 24 * s, hipY - 30 * s);
+      // Front chest up to neck
+      ctx.bezierCurveTo(ox + 28 * s, hipY - 62 * s, headX + 10 * s, headY + 40 * s, headX + 8 * s, headY + 20 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 3. Head
+      ctx.beginPath();
+      ctx.arc(headX, headY, 23 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4. Arm resting naturally over knee
+      ctx.beginPath();
+      ctx.moveTo(headX - 2 * s, headY + 38 * s);
+      ctx.lineTo(kneeX - 2 * s, kneeY - 6 * s);
+      ctx.lineTo(kneeX + 18 * s, kneeY - 2 * s);
+      ctx.lineWidth = 12 * s;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = silColor;
+      ctx.stroke();
+
+      this.drawSilhouetteReactions(ctx, headX, headY, pf);
+    } else {
+      // ---- PROPORTIONAL SEATED SIDE SILHOUETTE (facing right, matched to toilet height!) ----
+      const seatY = pf.rimY - 1;
+      const floorY = pf.floorY;
+      const toiletH = Math.max(180, floorY - seatY);
+      // Natural human proportion relative to toilet seat height (~42cm seat height => ~82cm torso+head)
+      const s = Math.min(1.22, Math.max(0.75, toiletH / 245));
+
+      const hipX = pf.nozzleX;
+      // Knee extends cleanly just past the front toilet rim nose so shin never overlaps the rim duct!
+      const kneeX = pf.toX(0.915);
+      const kneeY = seatY - 12 * s;
+      const footX = kneeX + 4 * s;
+
+      const headR = 25 * s;
+      const headX = hipX + 26 * s + leanForward;
+      // Cap headY safely below the HUD tip bar
+      const headY = Math.max(pf.top + headR + 6, seatY - 178 * s);
+
+      ctx.fillStyle = silColor;
+      ctx.strokeStyle = this.buttShockTimer > 0 ? '#38BDF8' : 'rgba(255,255,255,0.20)';
+      ctx.lineWidth = this.buttShockTimer > 0 ? 2.5 : 1;
+
+      // 1. Lower leg (solid opaque shin + shoe cleanly in front of the toilet — zero rim bleed-through!)
+      const shinTopW = 14 * s;
+      const ankleW = 9 * s;
+      ctx.beginPath();
+      ctx.moveTo(kneeX - shinTopW, kneeY + 4 * s);
+      ctx.lineTo(kneeX + shinTopW * 0.85, kneeY + 2 * s);
+      // Gentle natural calf taper down to ankle
+      ctx.bezierCurveTo(
+        kneeX + shinTopW, seatY + toiletH * 0.36,
+        footX + ankleW, floorY - 32 * s,
+        footX + ankleW * 0.7, floorY - 11 * s
+      );
+      // Rounded shoe
+      ctx.lineTo(footX + 28 * s, floorY - 6 * s);
+      ctx.quadraticCurveTo(footX + 33 * s, floorY, footX + 22 * s, floorY + 1);
+      ctx.lineTo(footX - 11 * s, floorY + 1);
+      ctx.quadraticCurveTo(footX - 16 * s, floorY, footX - 14 * s, floorY - 12 * s);
+      ctx.bezierCurveTo(
+        footX - 12 * s, floorY - 40 * s,
+        kneeX - shinTopW * 1.1, seatY + toiletH * 0.38,
+        kneeX - shinTopW, kneeY + 4 * s
+      );
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Unified organic torso + seated hip + proportional thigh
+      ctx.beginPath();
+      ctx.moveTo(headX - 10 * s, headY + headR * 0.85);
+      // Natural curved spine down to seated hip
+      ctx.bezierCurveTo(
+        hipX - 34 * s, seatY - 134 * s,
+        hipX - 44 * s, seatY - 48 * s,
+        hipX - 24 * s, seatY + 2
+      );
+      // Seated bottom resting flush on seat rim
+      ctx.quadraticCurveTo(hipX + 2 * s, seatY + 6, hipX + 28 * s, seatY + 1);
+      // Underside of thigh across front rim to knee
+      ctx.lineTo(kneeX + 4 * s, seatY + 1);
+      // Rounded front knee cap
+      ctx.quadraticCurveTo(kneeX + 16 * s, seatY - 8 * s, kneeX + 10 * s, kneeY - 14 * s);
+      // Top of thigh sloping cleanly back to waist
+      ctx.bezierCurveTo(kneeX - 22 * s, kneeY - 22 * s, hipX + 36 * s, seatY - 34 * s, hipX + 24 * s, seatY - 42 * s);
+      // Chest & front torso rising up to neck
+      ctx.bezierCurveTo(hipX + 32 * s, seatY - 94 * s, headX + 12 * s, headY + 46 * s, headX + 9 * s, headY + headR * 0.88);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 3. Head
+      ctx.beginPath();
+      ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4. Arm resting elbow on knee + tiny glowing smartphone!
+      const shoulderX = headX - 2 * s;
+      const shoulderY = headY + headR + 18 * s;
+      const elbowX = kneeX - 16 * s;
+      const elbowY = kneeY - 20 * s;
+      const handX = elbowX + 18 * s;
+      const handY = elbowY - 26 * s;
+
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, shoulderY);
+      ctx.lineTo(elbowX, elbowY);
+      ctx.lineTo(handX, handY);
+      ctx.lineWidth = 13 * s;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = silColor;
+      ctx.stroke();
+
+      // Tiny phone in hand with soft blue screen glow
+      ctx.save();
+      ctx.translate(handX + 5 * s, handY - 6 * s);
+      ctx.rotate(-0.35);
+      ctx.fillStyle = '#0F172A';
+      this.roundRect(ctx, -3.5 * s, -11 * s, 7 * s, 19 * s, 2.5);
+      ctx.fill();
+      ctx.fillStyle = '#7DD3FC';
+      ctx.fillRect(-2.2 * s, -8.5 * s, 3 * s, 14 * s);
+      ctx.restore();
+
+      this.drawSilhouetteReactions(ctx, headX, headY, pf);
     }
 
     ctx.restore();
+  }
+
+  drawSilhouetteReactions(ctx, headX, headY, pf) {
+    // Shocked water splash burst & face near head when Poseidon's Kiss hits!
+    if (this.buttShockTimer > 0) {
+      ctx.font = '700 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('😱', headX + 34, headY - 8);
+      ctx.font = '700 16px sans-serif';
+      ctx.fillText('❄️💦', pf.nozzleX, pf.nozzleY + 12);
+    } else if (this.strain > 70 || this.overstrainedTimer > 0) {
+      ctx.font = '700 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('💢', headX + 28, headY - 12);
+      ctx.fillText('💦', headX - 24, headY - 6);
+    }
   }
 
   drawDualSliders(ctx) {
