@@ -49,12 +49,17 @@ class WellPoopGame {
     this.splashHits = 0;
     this.maxSplashHeightPct = 0;
     this.ripEntryCount = 0;
+    this.heavyRipCount = 0;
     this.diveScores = [];
+    this.diveEntries = [];
     this.ripBonusPts = 0;
     this.strain = 0; // 0..100
     this.overstrainedTimer = 0;
     this.overstrainCount = 0;
     this.pinchCount = 0;
+    this.pinchTimestamps = [];
+    this.lastPinchWarnAt = -10;
+    this.lastTinyTipAt = -10;
     this.longestStreakGrams = 0;
     this.currentPieceGrams = 0;
     this.zeroSplashDrops = 0;
@@ -946,12 +951,17 @@ class WellPoopGame {
     this.splashHits = 0;
     this.maxSplashHeightPct = 0;
     this.ripEntryCount = 0;
+    this.heavyRipCount = 0;
     this.diveScores = [];
+    this.diveEntries = [];
     this.ripBonusPts = 0;
     this.strain = 0;
     this.overstrainedTimer = 0;
     this.overstrainCount = 0;
     this.pinchCount = 0;
+    this.pinchTimestamps = [];
+    this.lastPinchWarnAt = -10;
+    this.lastTinyTipAt = -10;
     this.longestStreakGrams = 0;
     this.currentPieceGrams = 0;
     this.zeroSplashDrops = 0;
@@ -1144,7 +1154,7 @@ class WellPoopGame {
       this.turbulenceOffset = 0;
     }
 
-    // Strain / Stamina logic
+    // Strain / Stamina logic (includes sphincter fatigue from rapid open/close pumping!)
     if (this.overstrainedTimer > 0) {
       this.overstrainedTimer -= dt;
       this.strain = Math.max(0, this.strain - dt * 55);
@@ -1157,8 +1167,15 @@ class WellPoopGame {
         (this.force * constrictionPenalty * 95);
       const spicyUrgency = this.stool.autoPressure > 0.2 && this.aperture < 0.08 ? 22 : 0;
 
-      if (pushStress + spicyUrgency > 5) {
-        this.strain = Math.min(100, this.strain + (pushStress + spicyUrgency) * dt);
+      // Rapidly sawing the left aperture slider open/closed under pressure causes sphincter fatigue!
+      const apertureVel = Math.abs(this.aperture - this.prevAperture) / Math.max(0.008, dt);
+      const apertureChurnStress = (this.force > 0.22 && apertureVel > 1.85)
+        ? Math.min(34, (apertureVel - 1.85) * 14)
+        : 0;
+
+      const totalStress = pushStress + spicyUrgency + apertureChurnStress;
+      if (totalStress > 5) {
+        this.strain = Math.min(100, this.strain + totalStress * dt);
       } else {
         this.strain = Math.max(0, this.strain - (26 + (1 - this.force) * 20) * dt);
       }
@@ -1168,7 +1185,9 @@ class WellPoopGame {
         this.overstrainCount++;
         this.sound.playOverstrain();
         this.triggerShake(0.32, 6);
-        this.addFloatingText(pf.nozzleX, pf.nozzleY - 22, '🥵 谷爆氣！唞一唞！', '#ef4444');
+        const recentPinches = this.pinchTimestamps.filter((t) => this.elapsed - t <= 4.5).length;
+        const crampMsg = recentPinches >= 3 ? '🥵 狂夾抽筋！括約肌要唞唞！' : '🥵 谷爆氣！唞一唞！';
+        this.addFloatingText(pf.nozzleX, pf.nozzleY - 22, crampMsg, '#ef4444');
         if (this.activePiece && this.activePiece.nodes.length >= 2) {
           this.detachActivePiece(false);
         }
@@ -1962,6 +1981,35 @@ class WellPoopGame {
       // Taper the pinched tail slightly for nicer visuals!
       const tail = this.activePiece.nodes[this.activePiece.nodes.length - 1];
       if (tail) tail.r = Math.max(3.5, tail.r * 0.72);
+
+      // Sphincter fatigue when rapidly open/closing to machine-gun chop tiny pieces!
+      // Only penalizes deliberate rapid pinching (never fires during final round cleanup).
+      if (this.remainingGrams > 2) {
+        this.pinchTimestamps.push(this.elapsed);
+        this.pinchTimestamps = this.pinchTimestamps.filter((t) => this.elapsed - t <= 4.5);
+        const rapidPinches = this.pinchTimestamps.length;
+        const isTinyChop = !this.stool.pelletMode && this.activePiece.grams < 22;
+
+        let pinchStrain = 4;
+        if (rapidPinches === 2) pinchStrain = 11;
+        else if (rapidPinches >= 3) pinchStrain = 24;
+        if (isTinyChop && rapidPinches >= 2) pinchStrain += 9;
+
+        this.strain = Math.min(100, this.strain + pinchStrain);
+
+        // Rapid snipping creates lateral wobble on the chopped fragment instead of laser-straight Olympic dive!
+        if (rapidPinches >= 3 || (isTinyChop && rapidPinches >= 2)) {
+          const wobble = (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 40);
+          for (const n of this.activePiece.nodes) {
+            n.vx += wobble;
+          }
+        }
+        if (rapidPinches >= 3 && this.elapsed - this.lastPinchWarnAt >= 1.8) {
+          this.lastPinchWarnAt = this.elapsed;
+          const pf = this.getPlayfield();
+          this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, '⚡ 唔好狂夾！括約肌快抽筋！', '#EA580C');
+        }
+      }
     } else if (isNaturalBreak) {
       this.sound.playNaturalBreak();
       const tail = this.activePiece.nodes[this.activePiece.nodes.length - 1];
@@ -2315,8 +2363,16 @@ class WellPoopGame {
     }
 
     piece.diveResult = { diveScore, isRip, isCannonball, splashMult };
-    if (piece.grams >= 8 || nodes.length >= 2) {
+    if (piece.grams >= 4 || nodes.length >= 2) {
       this.diveScores.push(diveScore);
+      this.diveEntries.push({
+        piece,
+        gramsAtEntry: piece.grams,
+        nodesAtEntry: nodes.length,
+        diveScore,
+        isRip,
+        entryVy,
+      });
     }
     return piece.diveResult;
   }
@@ -2347,16 +2403,25 @@ class WellPoopGame {
     if (idx > 1) this.waterNodes[idx - 1].v += waveImpulse * 0.55;
     if (idx < this.waterNodeCount - 2) this.waterNodes[idx + 1].v += waveImpulse * 0.55;
 
-    // Olympic Rip Entry celebration + underwater cavitation bubble plume!
-    if (firstNodeOfPiece && dive.isRip && (piece.grams >= 8 || piece.nodes.length >= 2)) {
+    // Olympic Rip Entry celebration: requires substantial piece mass (anti-chop-farming)!
+    // Attached continuous pieces are still growing so they qualify live; final mass is verified in computeScore().
+    const minRipGrams = this.stool.pelletMode ? 6 : 24;
+    const isStillAttached = piece === this.activePiece;
+    const isSubstantialNow = piece && (
+      piece.grams >= minRipGrams ||
+      (isStillAttached && piece.nodes.length >= 3)
+    );
+    const isHeavyweightNow = piece && !this.stool.pelletMode && (
+      piece.grams >= 48 || (isStillAttached && piece.nodes.length >= 6)
+    );
+
+    if (firstNodeOfPiece && dive.isRip && isSubstantialNow) {
       this.ripEntryCount++;
-      const highDiveBonus = entryVy > 190 ? 28 : 0;
-      const pts = Math.round(35 + (dive.diveScore - 7.5) * 26 + highDiveBonus);
-      this.ripBonusPts = Math.min(450, this.ripBonusPts + pts);
+      if (isHeavyweightNow) this.heavyRipCount++;
       this.sound.playRipEntry(dive.diveScore);
 
       // Spawn underwater cavitation bubbles pulled down with the clean entry (iconic Olympic diving look!)
-      const bubbleCount = Math.min(16, 7 + Math.floor((dive.diveScore - 7) * 3));
+      const bubbleCount = Math.min(18, (isHeavyweightNow ? 10 : 7) + Math.floor((dive.diveScore - 7) * 3));
       for (let b = 0; b < bubbleCount; b++) {
         this.bubbles.push({
           x: node.x + (Math.random() - 0.5) * (node.r * 1.6),
@@ -2369,13 +2434,22 @@ class WellPoopGame {
         });
       }
 
-      const label = dive.diveScore >= 9.5
-        ? `🏅 滿分壓水 ${dive.diveScore.toFixed(1)}!`
-        : dive.diveScore >= 8.5
-          ? `🏅 完美壓水 ${dive.diveScore.toFixed(1)}!`
-          : `✨ 壓水成功 ${dive.diveScore.toFixed(1)}`;
-      const color = dive.diveScore >= 9.5 ? '#D97706' : '#0284C7';
+      const label = isHeavyweightNow
+        ? `🏆 重量級壓水 ${dive.diveScore.toFixed(1)}!`
+        : dive.diveScore >= 9.5
+          ? `🏅 滿分壓水 ${dive.diveScore.toFixed(1)}!`
+          : dive.diveScore >= 8.5
+            ? `🏅 完美壓水 ${dive.diveScore.toFixed(1)}!`
+            : `✨ 壓水成功 ${dive.diveScore.toFixed(1)}`;
+      const color = isHeavyweightNow ? '#B45309' : dive.diveScore >= 9.5 ? '#D97706' : '#0284C7';
       this.addFloatingText(node.x, pf.waterY - 16, label, color);
+    } else if (firstNodeOfPiece && dive.isRip && !isSubstantialNow && piece && piece.grams >= 5) {
+      // Tiny chopped crumbs don't farm Rip Entry points; gently teach player if they are rapid-chopping!
+      if (this.pinchTimestamps.length >= 2 && this.elapsed - this.lastTinyTipAt >= 2.2) {
+        this.lastTinyTipAt = this.elapsed;
+        this.addFloatingText(node.x, pf.waterY - 14, '🤏 細粒唔計壓水分', '#78716C');
+      }
+      if (impact > 0.06) this.sound.playPlop(Math.min(0.8, impact));
     } else if (firstNodeOfPiece && dive.isCannonball) {
       this.sound.playPlop(Math.min(1.5, impact + 0.3));
       this.addFloatingText(node.x, pf.waterY - 16, '💥 炸彈拍水！', '#EF4444');
@@ -2621,10 +2695,62 @@ class WellPoopGame {
     // 0 hits -> +600 | 1 hit -> +336 (and loses +500 dry bonus) | 3+ hits -> negative deduction!
     const splashPts = 600 - Math.round(this.totalSplashDamage * 11);
 
-    const ripPts = Math.min(450, Math.round(this.ripBonusPts));
-    const avgDiveScore = this.diveScores.length > 0
-      ? Math.round((this.diveScores.reduce((a, b) => a + b, 0) / this.diveScores.length) * 10) / 10
+    // Mass-Weighted Olympic Rip Entry Scoring (Anti-Chop-Farming!):
+    // Scores QUALITY & COVERAGE across total pooped mass rather than counting tiny chopped pieces!
+    const minRipGrams = this.stool && this.stool.pelletMode ? 6 : 24;
+    let totalDiveGrams = 0;
+    let weightedDiveSum = 0;
+    let ripQualifiedGrams = 0;
+    let validRipCount = 0;
+    let heavyRipCount = 0;
+    let tinyChoppedRips = 0;
+
+    for (const entry of (this.diveEntries || [])) {
+      const g = Math.max(entry.gramsAtEntry || 0, entry.piece ? entry.piece.grams : 0);
+      if (g <= 0.5) continue;
+      totalDiveGrams += g;
+      weightedDiveSum += entry.diveScore * g;
+      if (entry.isRip) {
+        if (g >= minRipGrams) {
+          validRipCount++;
+          ripQualifiedGrams += g;
+          if (!(this.stool && this.stool.pelletMode) && g >= 48) {
+            heavyRipCount++;
+          }
+        } else {
+          tinyChoppedRips++;
+        }
+      }
+    }
+
+    const avgDiveScore = totalDiveGrams > 0
+      ? Math.round((weightedDiveSum / totalDiveGrams) * 10) / 10
+      : (this.diveScores.length > 0
+        ? Math.round((this.diveScores.reduce((a, b) => a + b, 0) / this.diveScores.length) * 10) / 10
+        : 0);
+
+    const volScale = Math.min(1, volRatio / 0.85);
+    const qualityNorm = Math.max(0, Math.min(1, (avgDiveScore - 5.2) / 4.4)); // 5.2 -> 0, 9.6 -> 1.0
+    const ripCoveragePct = this.outputGrams > 1
+      ? Math.min(100, Math.round((ripQualifiedGrams / this.outputGrams) * 100))
       : 0;
+    const coverageNorm = Math.min(1, ripQualifiedGrams / Math.max(1, this.outputGrams * 0.78));
+    const avgRipGrams = validRipCount > 0 ? ripQualifiedGrams / validRipCount : 0;
+    // Heavyweight difficulty multiplier: controlling big 48g+ logs cleanly earns full Olympic credit!
+    const heavyMult = (this.stool && this.stool.pelletMode)
+      ? 1.0
+      : Math.max(0.75, Math.min(1.15, 0.68 + (avgRipGrams / 50) * 0.47));
+
+    let ripPts = 0;
+    if (totalDiveGrams > 0 && volRatio > 0.05) {
+      if (validRipCount === 0) {
+        // Tiny chopped crumbs or non-rip entries earn at most a modest clean-entry base (impossible to farm!)
+        ripPts = Math.round(qualityNorm * 55 * volScale);
+      } else {
+        const rawRip = (0.25 + 0.75 * coverageNorm) * qualityNorm * 420 * heavyMult * volScale;
+        ripPts = Math.min(450, Math.round(rawRip));
+      }
+    }
 
     // Big Zero-Splash Master Bonus (+500!) to strongly reward completely dry technique
     const perfectDryBonus = (this.splashHits === 0 && volRatio >= 0.85) ? 500 : 0;
@@ -2660,11 +2786,11 @@ class WellPoopGame {
       badge = total < 0 ? '🌊 落湯雞・倒扣慘案' : '🌊 濕晒倒扣・海神苦主';
     } else if (volRatio < 0.45) {
       badge = '急住走人・未痾完';
-    } else if (this.ripEntryCount >= 3 && this.splashHits === 0 && volRatio >= 0.9) {
-      badge = '🏅 奧運壓水花金牌宗師';
+    } else if (ripPts >= 360 && this.splashHits === 0 && volRatio >= 0.9) {
+      badge = heavyRipCount >= 2 ? '🏆 重量級奧運壓水宗師' : '🏅 奧運壓水花金牌宗師';
     } else if (this.splashHits === 0 && volRatio >= 0.95 && elapsedCs <= parCs) {
       badge = '🏆 零水花閃電宗師';
-    } else if (this.ripEntryCount >= 2 && avgDiveScore >= 8.2) {
+    } else if (validRipCount >= 2 && avgDiveScore >= 8.2) {
       badge = '🏅 跳水壓水花高手';
     } else if (this.splashHits === 0 && volRatio >= 0.9) {
       badge = '✨ 針尖入水・乾爽之神';
@@ -2692,6 +2818,10 @@ class WellPoopGame {
       timePts,
       splashPts,
       ripPts,
+      validRipCount,
+      heavyRipCount,
+      tinyChoppedRips,
+      ripCoveragePct,
       avgDiveScore,
       perfectDryBonus,
       enokiBonus,
@@ -2707,6 +2837,9 @@ class WellPoopGame {
     this.state = 'result';
     const sc = this.computeScore();
     this.lastScoreResult = sc;
+    // Sync ripEntryCount with final mass-validated substantial Rip Entries for VS card & share links
+    this.ripEntryCount = sc.validRipCount;
+    this.heavyRipCount = sc.heavyRipCount;
 
     if (this.mode === 'campaign') {
       const lvl = CAMPAIGN_LEVELS[this.currentLevelIdx];
@@ -2789,12 +2922,19 @@ class WellPoopGame {
     }
 
     if (this.dom.resRipVal && this.dom.resRipPts) {
-      this.dom.resRipVal.textContent =
-        this.ripEntryCount > 0
-          ? `壓水成功 ${this.ripEntryCount} 次 · 入水平均 ${sc.avgDiveScore.toFixed(1)}/10`
-          : this.diveScores.length > 0
-            ? `入水平均 ${sc.avgDiveScore.toFixed(1)}/10 (試吓窄口尖頭垂直入水!)`
-            : '尚未記錄入水動作';
+      if (sc.validRipCount > 0) {
+        const heavyTag = sc.heavyRipCount > 0 ? `（含 ${sc.heavyRipCount} 次重量級）` : '';
+        this.dom.resRipVal.textContent =
+          `有效壓水 ${sc.validRipCount} 次${heavyTag} · 覆蓋 ${sc.ripCoveragePct}% · 加權 ${sc.avgDiveScore.toFixed(1)}/10`;
+      } else if (sc.tinyChoppedRips > 0) {
+        this.dom.resRipVal.textContent =
+          `切得太細粒（${sc.tinyChoppedRips} 粒）唔計壓水！試吓大條完整尖頭入水`;
+      } else if (this.diveScores.length > 0) {
+        this.dom.resRipVal.textContent =
+          `加權入水 ${sc.avgDiveScore.toFixed(1)}/10（試吓窄口尖頭垂直入水！）`;
+      } else {
+        this.dom.resRipVal.textContent = '尚未記錄入水動作';
+      }
       this.dom.resRipPts.textContent = `+${sc.ripPts}`;
     }
 
