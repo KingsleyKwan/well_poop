@@ -122,14 +122,35 @@
           </div>
         </div>
 
-        <!-- Mode Switch Tabs -->
+        <!-- Mode Switch Tabs (Default: Daily Random Challenge!) -->
         <div class="mode-tabs" role="tablist">
-          <button id="tab-campaign" class="mode-tab active" type="button" role="tab">🎯 挑戰關卡</button>
-          <button id="tab-custom" class="mode-tab" type="button" role="tab">🧪 自由配搭</button>
+          <button id="tab-daily" class="mode-tab active" type="button" role="tab" aria-selected="true">📅 每日隨機</button>
+          <button id="tab-campaign" class="mode-tab" type="button" role="tab" aria-selected="false">🎯 挑戰關卡</button>
+          <button id="tab-custom" class="mode-tab" type="button" role="tab" aria-selected="false">🧪 自由配搭</button>
+        </div>
+
+        <!-- Daily Random Challenge Panel (Default Landing View) -->
+        <div id="daily-panel" class="daily-panel">
+          <div class="daily-card">
+            <div class="daily-card-head">
+              <span id="daily-date-label" class="daily-date-pill">📅 今日挑戰</span>
+              <span id="daily-best-badge" class="daily-best-badge hidden">今日最佳</span>
+            </div>
+            <div class="daily-combo-hero">
+              <div id="daily-icons" class="daily-icons">🍌<span>×</span>🚽</div>
+              <div class="daily-combo-info">
+                <div id="daily-combo-title" class="daily-combo-title">黃金香蕉 × 家居標準坐廁</div>
+                <div id="daily-combo-tags" class="daily-combo-tags"></div>
+              </div>
+            </div>
+            <p id="daily-combo-desc" class="daily-combo-desc">每日凌晨更新全球同題隨機配搭，睇吓邊個壓水花最高分！</p>
+            <button id="start-daily-btn" class="primary-cta" type="button">🚀 開始今日隨機挑戰！</button>
+            <button id="start-random-btn" class="secondary-btn daily-random-btn" type="button">🎲 即場隨機抽一局</button>
+          </div>
         </div>
 
         <!-- Campaign Level List -->
-        <div id="campaign-list" class="campaign-list"></div>
+        <div id="campaign-list" class="campaign-list hidden"></div>
 
         <!-- Custom Lab Panel -->
         <div id="custom-panel" class="custom-panel hidden">
@@ -219,6 +240,7 @@
           <button id="res-retry-btn" class="secondary-btn" type="button">再挑戰</button>
           <button id="res-next-btn" class="primary-cta" type="button">下一關 →</button>
         </div>
+        <button id="res-share-btn" class="share-btn" type="button">📋 複製戰績分享俾朋友</button>
         <button id="res-menu-btn" class="text-link-btn" type="button">返回關卡選單</button>
       </div>
     </section>

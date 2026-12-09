@@ -397,3 +397,72 @@ export const CAMPAIGN_LEVELS = [
     tip: '麻辣會自己狂湧！左手要似水龍頭咁精準收放，趁亂流停頓先放行！'
   }
 ];
+
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function getTodayDateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getDailyChallenge(date = new Date()) {
+  const dateKey = getTodayDateKey(date);
+  const rand = mulberry32(hashSeed(`well-poop-daily-${dateKey}`));
+  const stoolKeys = Object.keys(STOOL_TYPES);
+  const toiletKeys = Object.keys(TOILET_DESIGNS);
+  const depthKeys = Object.keys(WATER_DEPTHS);
+
+  const stool = stoolKeys[Math.floor(rand() * stoolKeys.length)];
+  const toilet = toiletKeys[Math.floor(rand() * toiletKeys.length)];
+  const waterDepth = depthKeys[Math.floor(rand() * depthKeys.length)];
+  const targetGrams = 170 + Math.floor(rand() * 11) * 10; // 170g..270g
+  const parTime = Math.round(14 + (targetGrams - 160) * 0.09);
+  const timeLimit = parTime + 30;
+
+  return {
+    dateKey,
+    displayDate: `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`,
+    stool,
+    toilet,
+    waterDepth,
+    targetGrams,
+    parTime,
+    timeLimit,
+  };
+}
+
+export function getRandomChallenge() {
+  const stoolKeys = Object.keys(STOOL_TYPES);
+  const toiletKeys = Object.keys(TOILET_DESIGNS);
+  const depthKeys = Object.keys(WATER_DEPTHS);
+
+  const stool = stoolKeys[Math.floor(Math.random() * stoolKeys.length)];
+  const toilet = toiletKeys[Math.floor(Math.random() * toiletKeys.length)];
+  const waterDepth = depthKeys[Math.floor(Math.random() * depthKeys.length)];
+  const targetGrams = 170 + Math.floor(Math.random() * 11) * 10;
+  const parTime = Math.round(14 + (targetGrams - 160) * 0.09);
+  const timeLimit = parTime + 30;
+
+  return { stool, toilet, waterDepth, targetGrams, parTime, timeLimit };
+}
+

@@ -2,7 +2,7 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS } from './levels.js';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -14,8 +14,11 @@ class WellPoopGame {
     // Persistent progress
     this.saveData = this.loadSave();
 
-    // Game mode & active config
-    this.mode = 'campaign'; // 'campaign' | 'custom'
+    // Game mode & active config (Default: Daily Random Challenge!)
+    this.mode = 'daily'; // 'daily' | 'random' | 'campaign' | 'custom'
+    this.dailyChallenge = getDailyChallenge();
+    this.lastRandomChallenge = null;
+    this.lastResultSummary = '';
     this.currentLevelIdx = 0;
     this.customConfig = {
       stool: 'banana',
@@ -103,9 +106,18 @@ class WellPoopGame {
   loadSave() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          bestScores: parsed.bestScores || {},
+          bestRanks: parsed.bestRanks || {},
+          dailyScores: parsed.dailyScores || {},
+          dailyRanks: parsed.dailyRanks || {},
+          unlockedLevel: parsed.unlockedLevel || 1,
+        };
+      }
     } catch (_) {}
-    return { bestScores: {}, bestRanks: {}, unlockedLevel: 1 };
+    return { bestScores: {}, bestRanks: {}, dailyScores: {}, dailyRanks: {}, unlockedLevel: 1 };
   }
 
   persistSave() {
@@ -120,10 +132,20 @@ class WellPoopGame {
       hud: document.getElementById('game-hud'),
       controlsHint: document.getElementById('controls-hint'),
       resultModal: document.getElementById('result-modal'),
+      dailyPanel: document.getElementById('daily-panel'),
       campaignList: document.getElementById('campaign-list'),
       customPanel: document.getElementById('custom-panel'),
+      tabDaily: document.getElementById('tab-daily'),
       tabCampaign: document.getElementById('tab-campaign'),
       tabCustom: document.getElementById('tab-custom'),
+      dailyDateLabel: document.getElementById('daily-date-label'),
+      dailyBestBadge: document.getElementById('daily-best-badge'),
+      dailyIcons: document.getElementById('daily-icons'),
+      dailyComboTitle: document.getElementById('daily-combo-title'),
+      dailyComboTags: document.getElementById('daily-combo-tags'),
+      dailyComboDesc: document.getElementById('daily-combo-desc'),
+      startDailyBtn: document.getElementById('start-daily-btn'),
+      startRandomBtn: document.getElementById('start-random-btn'),
       stoolOptions: document.getElementById('stool-options'),
       toiletOptions: document.getElementById('toilet-options'),
       depthOptions: document.getElementById('depth-options'),
@@ -162,28 +184,53 @@ class WellPoopGame {
       resBonusRow: document.getElementById('res-bonus-row'),
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
+      resShareBtn: document.getElementById('res-share-btn'),
       resMenuBtn: document.getElementById('res-menu-btn'),
     };
+  }
+
+  switchTab(tabName) {
+    this.dom.tabDaily.classList.toggle('active', tabName === 'daily');
+    this.dom.tabCampaign.classList.toggle('active', tabName === 'campaign');
+    this.dom.tabCustom.classList.toggle('active', tabName === 'custom');
+
+    this.dom.tabDaily.setAttribute('aria-selected', String(tabName === 'daily'));
+    this.dom.tabCampaign.setAttribute('aria-selected', String(tabName === 'campaign'));
+    this.dom.tabCustom.setAttribute('aria-selected', String(tabName === 'custom'));
+
+    this.dom.dailyPanel.classList.toggle('hidden', tabName !== 'daily');
+    this.dom.campaignList.classList.toggle('hidden', tabName !== 'campaign');
+    this.dom.customPanel.classList.toggle('hidden', tabName !== 'custom');
   }
 
   bindEvents() {
     window.addEventListener('resize', () => this.resize());
 
     // Tabs
+    this.dom.tabDaily.addEventListener('click', () => {
+      this.mode = 'daily';
+      this.switchTab('daily');
+      this.renderDailyCard();
+    });
+
     this.dom.tabCampaign.addEventListener('click', () => {
       this.mode = 'campaign';
-      this.dom.tabCampaign.classList.add('active');
-      this.dom.tabCustom.classList.remove('active');
-      this.dom.campaignList.classList.remove('hidden');
-      this.dom.customPanel.classList.add('hidden');
+      this.switchTab('campaign');
     });
 
     this.dom.tabCustom.addEventListener('click', () => {
       this.mode = 'custom';
-      this.dom.tabCustom.classList.add('active');
-      this.dom.tabCampaign.classList.remove('active');
-      this.dom.customPanel.classList.remove('hidden');
-      this.dom.campaignList.classList.add('hidden');
+      this.switchTab('custom');
+    });
+
+    this.dom.startDailyBtn.addEventListener('click', () => {
+      this.sound.init();
+      this.startDailyRound();
+    });
+
+    this.dom.startRandomBtn.addEventListener('click', () => {
+      this.sound.init();
+      this.startRandomRound();
     });
 
     this.dom.startCustomBtn.addEventListener('click', () => {
@@ -218,9 +265,15 @@ class WellPoopGame {
       this.sound.init();
       if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
         this.startCampaignLevel(this.currentLevelIdx + 1);
+      } else if (this.mode === 'daily' || this.mode === 'random') {
+        this.startRandomRound();
       } else {
         this.openMenu();
       }
+    });
+
+    this.dom.resShareBtn.addEventListener('click', () => {
+      this.copyShareResult();
     });
 
     this.dom.resMenuBtn.addEventListener('click', () => {
@@ -355,6 +408,9 @@ class WellPoopGame {
 
   // ---- Menu Rendering ----
   renderMenu() {
+    // Daily Random Challenge (Default tab)
+    this.renderDailyCard();
+
     // Campaign Cards
     this.dom.campaignList.innerHTML = '';
     CAMPAIGN_LEVELS.forEach((lvl, idx) => {
@@ -394,6 +450,36 @@ class WellPoopGame {
 
     // Custom Mode selectors
     this.renderCustomSelectors();
+  }
+
+  renderDailyCard() {
+    this.dailyChallenge = getDailyChallenge();
+    const d = this.dailyChallenge;
+    const stool = STOOL_TYPES[d.stool];
+    const toilet = TOILET_DESIGNS[d.toilet];
+    const depth = WATER_DEPTHS[d.waterDepth];
+
+    this.dom.dailyDateLabel.textContent = `📅 ${d.displayDate}`;
+    this.dom.dailyIcons.innerHTML = `${stool.emoji}<span>×</span>${toilet.emoji}`;
+    this.dom.dailyComboTitle.textContent = `${stool.name} × ${toilet.name}`;
+
+    const stoolShortTag = stool.tag.includes('·') ? stool.tag.split('·')[1].trim() : stool.tag;
+    this.dom.dailyComboTags.innerHTML = `
+      <span>${stoolShortTag}</span>
+      <span>${depth.name}</span>
+      <span>目標 ${d.targetGrams}g</span>
+      <span>限時 ${d.timeLimit}s</span>
+    `;
+    this.dom.dailyComboDesc.textContent = `${stool.desc} ${toilet.desc}`;
+
+    const bestScore = this.saveData.dailyScores?.[d.dateKey];
+    const bestRank = this.saveData.dailyRanks?.[d.dateKey];
+    if (bestRank && bestScore !== undefined) {
+      this.dom.dailyBestBadge.textContent = `🏆 最佳 ${bestRank} · ${bestScore}分`;
+      this.dom.dailyBestBadge.classList.remove('hidden');
+    } else {
+      this.dom.dailyBestBadge.classList.add('hidden');
+    }
   }
 
   renderCustomSelectors() {
@@ -446,7 +532,47 @@ class WellPoopGame {
     this.dom.hud.classList.add('hidden');
     this.dom.controlsHint.classList.add('hidden');
     this.dom.resultModal.classList.add('hidden');
+    const tab = (this.mode === 'campaign' || this.mode === 'custom') ? this.mode : 'daily';
+    this.switchTab(tab);
     this.renderMenu();
+  }
+
+  startDailyRound() {
+    this.mode = 'daily';
+    this.dailyChallenge = getDailyChallenge();
+    const d = this.dailyChallenge;
+    const stool = STOOL_TYPES[d.stool];
+    const toilet = TOILET_DESIGNS[d.toilet];
+    const depth = WATER_DEPTHS[d.waterDepth];
+    this.setupRound({
+      title: `📅 每日隨機 · ${stool.name} × ${toilet.name}`,
+      stoolId: stool.id,
+      toiletId: toilet.id,
+      waterDepthId: depth.id,
+      targetGrams: d.targetGrams,
+      parTime: d.parTime,
+      timeLimit: d.timeLimit,
+      tip: `${d.displayDate} 全球同題 (${depth.name})：${stool.desc}`,
+    });
+  }
+
+  startRandomRound(existingCfg = null) {
+    this.mode = 'random';
+    const cfg = existingCfg || getRandomChallenge();
+    this.lastRandomChallenge = cfg;
+    const stool = STOOL_TYPES[cfg.stool];
+    const toilet = TOILET_DESIGNS[cfg.toilet];
+    const depth = WATER_DEPTHS[cfg.waterDepth];
+    this.setupRound({
+      title: `🎲 即場隨機 · ${stool.name} × ${toilet.name}`,
+      stoolId: stool.id,
+      toiletId: toilet.id,
+      waterDepthId: depth.id,
+      targetGrams: cfg.targetGrams,
+      parTime: cfg.parTime,
+      timeLimit: cfg.timeLimit,
+      tip: `隨機配搭 (${depth.name})：${stool.desc}`,
+    });
   }
 
   startCampaignLevel(idx) {
@@ -483,7 +609,11 @@ class WellPoopGame {
   }
 
   restartRound() {
-    if (this.mode === 'campaign') {
+    if (this.mode === 'daily') {
+      this.startDailyRound();
+    } else if (this.mode === 'random') {
+      this.startRandomRound(this.lastRandomChallenge);
+    } else if (this.mode === 'campaign') {
       this.startCampaignLevel(this.currentLevelIdx);
     } else {
       this.startCustomRound();
@@ -1438,6 +1568,16 @@ class WellPoopGame {
         this.saveData.unlockedLevel = Math.min(CAMPAIGN_LEVELS.length, this.currentLevelIdx + 2);
       }
       this.persistSave();
+    } else if (this.mode === 'daily') {
+      const dateKey = this.dailyChallenge.dateKey;
+      this.saveData.dailyScores = this.saveData.dailyScores || {};
+      this.saveData.dailyRanks = this.saveData.dailyRanks || {};
+      const prevBest = this.saveData.dailyScores[dateKey] ?? -9999;
+      if (sc.total > prevBest) {
+        this.saveData.dailyScores[dateKey] = sc.total;
+        this.saveData.dailyRanks[dateKey] = sc.rank;
+      }
+      this.persistSave();
     }
 
     this.dom.resRank.textContent = sc.rank;
@@ -1487,11 +1627,72 @@ class WellPoopGame {
     if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
       this.dom.resNextBtn.classList.remove('hidden');
       this.dom.resNextBtn.textContent = '下一關 →';
+    } else if (this.mode === 'daily') {
+      this.dom.resNextBtn.classList.remove('hidden');
+      this.dom.resNextBtn.textContent = '🎲 隨機試一局';
+    } else if (this.mode === 'random') {
+      this.dom.resNextBtn.classList.remove('hidden');
+      this.dom.resNextBtn.textContent = '🎲 再抽新一局';
     } else {
       this.dom.resNextBtn.classList.add('hidden');
     }
 
+    // Build shareable scorecard summary for friends
+    const modeTag = this.mode === 'daily'
+      ? `📅 每日隨機 (${this.dailyChallenge.dateKey})`
+      : this.mode === 'random'
+        ? '🎲 即場隨機挑戰'
+        : this.mode === 'campaign'
+          ? `🎯 ${CAMPAIGN_LEVELS[this.currentLevelIdx].title}`
+          : '🧪 自由配搭';
+    const splashStr = this.splashHits === 0 ? '💧 零水花完美！' : `💦 彈中 ${this.splashHits} 次`;
+    const ripStr = this.ripEntryCount > 0 ? ` · 🏅 壓水 ${this.ripEntryCount} 次` : '';
+    this.lastResultSummary = [
+      `🚽 順暢大師 Well Poop｜${modeTag}`,
+      `${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name} (${this.waterDepth.name})`,
+      `🏆 評級 ${sc.rank}｜${sc.total} 分（${sc.badge}）`,
+      `⏱️ ${this.elapsed.toFixed(1)}s · 💩 ${Math.round(sc.volRatio * 100)}% · ${splashStr}${ripStr}`,
+      `嚟挑戰今日同題 👉 https://kingsleykwan.github.io/well_poop/`,
+    ].join('\n');
+
+    if (this.dom.resShareBtn) {
+      this.dom.resShareBtn.textContent = '📋 複製戰績分享俾朋友';
+      this.dom.resShareBtn.classList.remove('copied');
+    }
+
     this.dom.resultModal.classList.remove('hidden');
+  }
+
+  async copyShareResult() {
+    if (!this.lastResultSummary) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(this.lastResultSummary);
+        copied = true;
+      }
+    } catch (_) {}
+
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = this.lastResultSummary;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_) {}
+    }
+
+    if (this.dom.resShareBtn) {
+      this.dom.resShareBtn.textContent = copied
+        ? '✅ 已複製！快啲貼去 WhatsApp 挑戰朋友'
+        : '📋 請手動截圖分享俾朋友';
+      this.dom.resShareBtn.classList.toggle('copied', copied);
+    }
   }
 
   updateHud() {
