@@ -122,6 +122,36 @@
           </div>
         </div>
 
+        <!-- Friend Challenge Panel (Shown automatically when opening a shared link!) -->
+        <div id="challenge-panel" class="challenge-panel hidden">
+          <div class="challenge-card">
+            <div class="challenge-card-head">
+              <span id="challenge-from-pill" class="challenge-from-pill">⚔️ 朋友向你下戰書！</span>
+              <span id="challenge-rank-pill" class="rank-pill rank-S">S</span>
+            </div>
+
+            <div class="challenge-score-banner">
+              <div class="challenge-score-main">
+                <span class="challenge-score-label">對方分數</span>
+                <strong id="challenge-target-score" class="challenge-score-num">860</strong>
+              </div>
+              <div id="challenge-stats-strip" class="challenge-stats-strip"></div>
+            </div>
+
+            <div class="daily-combo-hero">
+              <div id="challenge-icons" class="daily-icons">🍌<span>×</span>🚽</div>
+              <div class="daily-combo-info">
+                <div class="challenge-lock-tag">🔒 鎖定同一配搭</div>
+                <div id="challenge-combo-title" class="daily-combo-title">黃金香蕉 × 家居標準坐廁</div>
+                <div id="challenge-combo-tags" class="daily-combo-tags"></div>
+              </div>
+            </div>
+
+            <button id="start-challenge-btn" class="primary-cta challenge-cta" type="button">⚔️ 接受挑戰！用同一配搭決戰</button>
+            <button id="dismiss-challenge-btn" class="text-link-btn challenge-dismiss-btn" type="button">或者改玩今日隨機 / 其他模式</button>
+          </div>
+        </div>
+
         <!-- Mode Switch Tabs (Default: Daily Random Challenge!) -->
         <div class="mode-tabs" role="tablist">
           <button id="tab-daily" class="mode-tab active" type="button" role="tab" aria-selected="true">📅 每日隨機</button>
@@ -194,6 +224,24 @@
           <strong id="res-total-score" class="total-num">920</strong>
         </div>
 
+        <!-- Head-to-Head VS Comparison Card (Shown when playing a shared challenge link!) -->
+        <div id="res-vs-card" class="res-vs-card hidden">
+          <div id="res-vs-verdict" class="res-vs-verdict">🏆 你贏咗朋友 +60 分！</div>
+          <div class="res-vs-grid">
+            <div class="res-vs-col res-vs-me">
+              <div class="res-vs-who">你（今局）</div>
+              <div id="res-vs-my-score" class="res-vs-score">920</div>
+              <div id="res-vs-my-meta" class="res-vs-meta">14.2s · 100% · 0水花</div>
+            </div>
+            <div class="res-vs-mid">VS</div>
+            <div class="res-vs-col res-vs-opp">
+              <div id="res-vs-opp-who" class="res-vs-who">朋友</div>
+              <div id="res-vs-opp-score" class="res-vs-score">860</div>
+              <div id="res-vs-opp-meta" class="res-vs-meta">15.4s · 100% · 1水花</div>
+            </div>
+          </div>
+        </div>
+
         <div class="score-breakdown">
           <div class="score-row">
             <div>
@@ -240,7 +288,20 @@
           <button id="res-retry-btn" class="secondary-btn" type="button">再挑戰</button>
           <button id="res-next-btn" class="primary-cta" type="button">下一關 →</button>
         </div>
-        <button id="res-share-btn" class="share-btn" type="button">📋 複製戰績分享俾朋友</button>
+
+        <!-- Share Challenge Link Box -->
+        <div class="share-box">
+          <div class="share-name-row">
+            <label for="share-name-input" class="share-name-label">🏷️ 署名</label>
+            <input id="share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選，預設「朋友」）" autocomplete="nickname" />
+          </div>
+          <div class="share-btn-row">
+            <button id="res-share-btn" class="share-btn share-primary-btn" type="button">🔗 分享連結挑機</button>
+            <button id="res-copy-link-btn" class="share-btn share-copy-btn" type="button">📋 複製連結</button>
+          </div>
+          <div id="res-share-status" class="share-status hidden"></div>
+        </div>
+
         <button id="res-menu-btn" class="text-link-btn" type="button">返回關卡選單</button>
       </div>
     </section>
