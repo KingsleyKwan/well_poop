@@ -1438,7 +1438,8 @@ class WellPoopGame {
       if (Math.abs(this.standingTarget - this.standProgress) < 0.005) this.standProgress = this.standingTarget;
     }
     if (this.lidProgress !== this.lidTarget) {
-      this.lidProgress += (this.lidTarget - this.lidProgress) * Math.min(1, dt * 10.5);
+      const lidSpeed = this.lidTarget < this.lidProgress ? 18.0 : 10.5;
+      this.lidProgress += (this.lidTarget - this.lidProgress) * Math.min(1, dt * lidSpeed);
       if (Math.abs(this.lidTarget - this.lidProgress) < 0.005) this.lidProgress = this.lidTarget;
     }
 
@@ -1979,11 +1980,12 @@ class WellPoopGame {
   updateRitualUI() {
     if (!this.dom.ritualPanel) return;
     const isSquat = this.toilet.posture === 'squat';
+    const skipLid = isSquat || Boolean(this.toilet.needsBucketFlush);
     const hasBidet = Boolean(this.toilet.hasBidet);
     const phases = [];
     if (hasBidet) phases.push('bidet');
     phases.push('wipe', 'stand');
-    if (!isSquat) phases.push('lid');
+    if (!skipLid) phases.push('lid');
     phases.push('ready_flush');
 
     const effectivePhase =
@@ -2014,9 +2016,9 @@ class WellPoopGame {
       }
     }
     setStep(this.dom.stepStand, 'stand');
-    setStep(this.dom.stepLid, 'lid', isSquat);
+    setStep(this.dom.stepLid, 'lid', skipLid);
     if (this.dom.stepLid && this.dom.stepLid.previousElementSibling) {
-      this.dom.stepLid.previousElementSibling.classList.toggle('hidden', isSquat);
+      this.dom.stepLid.previousElementSibling.classList.toggle('hidden', skipLid);
     }
     setStep(this.dom.stepFlush, 'ready_flush');
     if (this.dom.stepFlush) {
@@ -2146,9 +2148,11 @@ class WellPoopGame {
     const pf = this.getPlayfield();
     this.noWaterChoice = choice;
     if (choice === 'bucket') {
-      this.bucketPourTimer = 1.15;
+      // Flip the closed toilet lid back open before pouring bucket water into the bowl!
+      this.lidTarget = 0;
+      this.bucketPourTimer = 1.25;
       this.sound.playBucketPour();
-      this.addFloatingText(pf.nozzleX, pf.rimY - 16, '🪣 洗手盆裝水倒落去沖！機智滿分 +75分！', '#0284C7');
+      this.addFloatingText(pf.nozzleX, pf.rimY - 16, '🪣 揭起廁板！洗手盆裝水倒落去沖！+75分！', '#0284C7');
       this.startPhysicsFlush(true);
     } else {
       this.sound.playStandUp();
@@ -2236,7 +2240,7 @@ class WellPoopGame {
       this.standingTarget = 1;
       this.sound.playStandUp();
       this.addFloatingText(pf.nozzleX + 24, pf.rimY - 36, '🧍 企起身拉好褲！', '#10B981');
-      if (this.toilet.posture === 'squat') {
+      if (this.toilet.posture === 'squat' || this.toilet.needsBucketFlush) {
         this.ritualPhase = 'ready_flush';
       } else {
         this.ritualPhase = 'lid';
@@ -2515,6 +2519,7 @@ class WellPoopGame {
       this.cloggedTriggered = true;
       this.cloggedActive = true;
       this.clogPumpsDone = 0;
+      this.lidTarget = 0; // Flip lid open to plunge the bowl!
       this.sound.playNoPaperAlarm();
       this.triggerShake(0.4, 6);
       if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
@@ -4898,17 +4903,19 @@ class WellPoopGame {
       const by = pf.rimY - 26;
       const tilt = -1.12 * Math.sin(Math.min(1, p * 1.35) * Math.PI * 0.85);
 
-      // Arcing splash waterfall from tilted red HK bucket straight into the bowl!
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
-      ctx.lineWidth = 13;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(bx - 16, by + 4);
-      ctx.quadraticCurveTo(pf.toX(0.58), pf.rimY - 6, pf.nozzleX + 4, pf.waterY + 6);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
-      ctx.lineWidth = 5;
-      ctx.stroke();
+      // Arcing splash waterfall from tilted red HK bucket straight into the OPEN bowl!
+      if (this.lidProgress < 0.35) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+        ctx.lineWidth = 13;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bx - 16, by + 4);
+        ctx.quadraticCurveTo(pf.toX(0.58), pf.rimY - 6, pf.nozzleX + 4, pf.waterY + 6);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
 
       // Tilted red Hong Kong plastic bucket
       ctx.translate(bx, by);
