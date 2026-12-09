@@ -1485,6 +1485,209 @@ body {
   color: #7C3AED;
 }
 
+/* ---- Title Collection (稱號圖鑑) & Tier Badges ---- */
+.titles-trigger-btn {
+  margin-top: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.titles-trigger-btn:active {
+  transform: scale(0.97);
+}
+
+.titles-progress-pill {
+  background: #FEF3C7;
+  color: #B45309;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-badge-wrap {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.result-badge-wrap .result-badge {
+  margin-top: 0;
+}
+
+.result-badge.tier-legend { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; }
+.result-badge.tier-master { background: #E0F2FE; color: #0369A1; border: 1px solid #38BDF8; }
+.result-badge.tier-style { background: #ECFDF5; color: #047857; border: 1px solid #6EE7B7; }
+.result-badge.tier-funny { background: #FEF2F2; color: #B91C1C; border: 1px solid #FCA5A5; }
+.result-badge.tier-egg { background: #F5F3FF; color: #6D28D9; border: 1px solid #C4B5FD; }
+
+.badge-new-pill {
+  font-size: 11px;
+  font-weight: 900;
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  padding: 2px 7px;
+  border-radius: 999px;
+  animation: popIn 0.28s ease;
+}
+
+.titles-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(41, 37, 36, 0.52);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(26px, env(safe-area-inset-bottom));
+}
+
+.titles-card {
+  width: 100%;
+  max-width: 410px;
+  margin: auto 0;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: 16px 15px 15px;
+  box-shadow: var(--shadow-md);
+  border: 1.5px solid var(--border-soft);
+  animation: popIn 0.22s ease;
+}
+
+.titles-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.titles-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.titles-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--surface-soft);
+  color: var(--text-main);
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.titles-sub {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.titles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.title-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #EFEAE2;
+  background: #FAF8F5;
+}
+
+.title-item.unlocked.tier-legend { background: #FFFBEB; border-color: #FCD34D; }
+.title-item.unlocked.tier-master { background: #F0F9FF; border-color: #BAE6FD; }
+.title-item.unlocked.tier-style { background: #ECFDF5; border-color: #A7F3D0; }
+.title-item.unlocked.tier-funny { background: #FEF2F2; border-color: #FECACA; }
+.title-item.unlocked.tier-egg { background: #F5F3FF; border-color: #DDD6FE; }
+
+.title-item.locked {
+  opacity: 0.72;
+  background: #F5F3EF;
+  border-style: dashed;
+}
+
+.title-item-icon {
+  font-size: 20px;
+  line-height: 1.1;
+  width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.title-item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.title-item-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.title-item-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--text-main);
+}
+
+.title-item-status {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.title-item.unlocked .title-item-status {
+  background: #D1FAE5;
+  color: #047857;
+}
+
+.title-item.locked .title-item-status {
+  background: #E7E5E4;
+  color: #78716C;
+}
+
+.title-item-hint {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+
 
 
 

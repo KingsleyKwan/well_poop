@@ -491,3 +491,51 @@ export function getRandomChallenge() {
   return { stool, toilet, waterDepth, targetGrams, parTime, timeLimit };
 }
 
+export const TITLE_CATALOG = [
+  // ---- Legend Tier ----
+  { id: 'king_of_poop', emoji: '👑', name: '屎王之王', tier: 'legend', hint: '以 S+ 零水花、≥98% 排清兼高分壓水登頂！' },
+  { id: 'speed_king', emoji: '⚡', name: '秒速痾屎王', tier: 'legend', hint: '零水花排清 ≥95%，仲要比達標快至少 2.8 秒！' },
+  { id: 'poop_alchemist', emoji: '⚗️', name: '屎之鍊金術師', tier: 'legend', hint: '於「自由實驗」零水花排清，或打出 2 次重量級 9.2+ 壓水！' },
+  { id: 'poop_artist', emoji: '🎨', name: '屎之藝術家', tier: 'legend', hint: '零水花兼壓水分 ≥320、加權入水 ≥8.6/10！' },
+
+  // ---- Master Tier ----
+  { id: 'poop_pillar', emoji: '🗼', name: '屎柱', tier: 'master', hint: '一氣呵成拉出一條過佔總量 ≥56%（≥110g）嘅巨柱！' },
+  { id: 'high_altitude_work', emoji: '🪂', name: '高空作業', tier: 'master', hint: '喺「飛機亂流窄廁」零水花排清 ≥90%！' },
+  { id: 'squat_master', emoji: '🦵', name: '深蹲大師', tier: 'master', hint: '喺「深淵蹲廁」零水花排清 ≥90%！' },
+  { id: 'german_engineer', emoji: '🇩🇪', name: '德式滑梯建築師', tier: 'master', hint: '喺「德式乾爽平台」零水花排清 ≥90%！' },
+  { id: 'force_master', emoji: '💪', name: '痾屎力度達人', tier: 'master', hint: '零水花排清 ≥95%，全程溫柔控力（耐力條唔過 55%）！' },
+  { id: 'poop_pro', emoji: '🏅', name: '痾屎達人', tier: 'master', hint: '零水花排清 ≥95% 且綜合評分達 A 級以上！' },
+
+  // ---- Style & Stool Signature Tier ----
+  { id: 'sheep_pellet_lord', emoji: '🐑', name: '羊屎君', tier: 'style', hint: '駕馭「羊屎粒」排清 ≥90% 且最多彈中 1 次水花！' },
+  { id: 'spicy_jet', emoji: '🌶️', name: '噴射火龍果', tier: 'style', hint: '鎮住「麻辣噴射」零水花排清 ≥90%！' },
+  { id: 'python_tamer', emoji: '🐍', name: '巨蟒馴獸師', tier: 'style', hint: '降服「巨型大蟒蛇」零水花排清 ≥95%！' },
+  { id: 'poop_bun', emoji: '🥟', name: '屎仔包', tier: 'style', hint: '用「軟雪糕」盤出完美包形，或只排出可愛小份（20-65%）就沖走！' },
+  { id: 'poop_drop_plus', emoji: '💧', name: '屎滴加', tier: 'style', hint: '排清 ≥85% 但僅僅彈中 1–2 滴水花，功虧一簣！' },
+  { id: 'phone_scroller', emoji: '🐢', name: '帶電話入廁所', tier: 'style', hint: '慢慢嘆超過達標 12 秒以上，但依然穩陣排清！' },
+  { id: 'dry_god', emoji: '✨', name: '乾爽之神', tier: 'style', hint: '零水花完成排便（≥85%）！' },
+  { id: 'steady_pooper', emoji: '🧘', name: '穩陣如廁家', tier: 'style', hint: '平穩完成一局如廁挑戰。' },
+
+  // ---- Funny & Disaster Tier ----
+  { id: 'brain_poop', emoji: '🧠', name: '腦裝屎', tier: 'funny', hint: '綜合評分倒扣到變負分，或坐足幾秒幾乎冇排就沖廁…' },
+  { id: 'air_crash_poop', emoji: '✈️', name: '空中浩劫（屎）', tier: 'funny', hint: '喺「飛機亂流窄廁」彈中水花或谷爆氣失控！' },
+  { id: 'poop_water_lover', emoji: '🌊', name: '愛玩（屎）水的人', tier: 'funny', hint: '單局彈中身體 ≥4 次，或者水花重罰倒扣 ≥350 分！' },
+  { id: 'spicy_disaster', emoji: '🔥', name: '菊花殘・滿地傷', tier: 'funny', hint: '遇上「麻辣噴射」兼彈中 ≥3 次水花！' },
+  { id: 'poseidon_victim', emoji: '🔱', name: '海神之吻受害者', tier: 'funny', hint: '喺「美式深水大池」連中 ≥3 次海神之吻！' },
+  { id: 'scissor_hands', emoji: '✂️', name: '括約肌剪刀手', tier: 'funny', hint: '狂夾切出 ≥5 粒細碎粒，或單局手動夾斷 ≥10 次！' },
+  { id: 'overstrain_warrior', emoji: '🥵', name: '爆氣谷屎戰士', tier: 'funny', hint: '單局谷爆氣／抽筋 ≥2 次！' },
+  { id: 'rush_meeting', emoji: '⏱️', name: '急住開會', tier: 'funny', hint: '7 秒內未排夠 40% 就急急腳沖廁走人！' },
+
+  // ---- Hidden Easter Egg Tier ----
+  { id: 'enoki_witness', emoji: '🍄', name: '金菇「聽日見」見證者', tier: 'egg', hint: '隱藏彩蛋：喺健康香蕉屎入面偶遇原條消化唔到嘅金菇！' },
+  { id: 'sock_survivor', emoji: '🧦', name: '斷襪求生傳奇', tier: 'egg', hint: '隱藏彩蛋：遇上無廁紙絕境，忍痛犧牲左腳隻襪！' },
+  { id: 'stall_rescue', emoji: '📱', name: '隔離格救命恩人', tier: 'egg', hint: '隱藏彩蛋：無廁紙時成功召喚隔離格拋卷新紙！' },
+  { id: 'no_paper_yolo', emoji: '💨', name: '無紙硬漢', tier: 'egg', hint: '隱藏彩蛋：冇廁紙都唔怕，當冇事企起身硬沖！' },
+  { id: 'chosen_one', emoji: '👑🍄', name: '金菇配無紙・天選之人', tier: 'egg', hint: '極罕見奇蹟：同一局同時遇見金菇同無廁紙！' },
+];
+
+export function getTitleById(id) {
+  return TITLE_CATALOG.find((t) => t.id === id) || null;
+}
+
+

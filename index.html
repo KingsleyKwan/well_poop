@@ -127,6 +127,9 @@
           </div>
           <h1 class="hero-title">順暢大師 <span>Well Poop</span></h1>
           <p class="hero-subtitle">雙手拉桿物理如廁挑戰 · 拼速度、拼份量、挑戰零水花！</p>
+          <button id="open-titles-btn" class="titles-trigger-btn" type="button">
+            🏅 稱號圖鑑 <span id="titles-progress-pill" class="titles-progress-pill">0 / 31</span>
+          </button>
         </div>
 
         <!-- Quick Visual Control Guide -->
@@ -235,7 +238,10 @@
           <div id="res-rank" class="result-rank rank-S">S</div>
           <div class="result-headline">
             <h2 id="res-title">暢通無阻・完美完廁！</h2>
-            <div id="res-badge" class="result-badge">✨ 針尖入水・乾爽之神</div>
+            <div class="result-badge-wrap">
+              <div id="res-badge" class="result-badge">✨ 乾爽之神</div>
+              <span id="res-badge-new" class="badge-new-pill hidden">🆕 新稱號！</span>
+            </div>
           </div>
         </div>
 
@@ -339,6 +345,18 @@
         </div>
 
         <button id="res-menu-btn" class="text-link-btn" type="button">返回關卡選單</button>
+      </div>
+    </section>
+
+    <!-- Title Collection Modal (稱號圖鑑) -->
+    <section id="titles-modal" class="titles-modal hidden" role="dialog" aria-modal="true" aria-label="稱號圖鑑">
+      <div class="titles-card">
+        <div class="titles-head">
+          <h2>🏅 稱號圖鑑</h2>
+          <button id="close-titles-btn" class="titles-close-btn" type="button" aria-label="關閉圖鑑">✕</button>
+        </div>
+        <p id="titles-summary" class="titles-sub">已收集 0 / 31 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！</p>
+        <div id="titles-list" class="titles-list"></div>
       </div>
     </section>
   </main>

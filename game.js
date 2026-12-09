@@ -2,7 +2,7 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, getDailyChallenge, getRandomChallenge } from './levels.js';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -54,6 +54,7 @@ class WellPoopGame {
     this.diveEntries = [];
     this.ripBonusPts = 0;
     this.strain = 0; // 0..100
+    this.maxStrain = 0;
     this.overstrainedTimer = 0;
     this.overstrainCount = 0;
     this.pinchCount = 0;
@@ -146,12 +147,13 @@ class WellPoopGame {
           bestRanks: parsed.bestRanks || {},
           dailyScores: parsed.dailyScores || {},
           dailyRanks: parsed.dailyRanks || {},
+          unlockedTitles: Array.isArray(parsed.unlockedTitles) ? parsed.unlockedTitles : [],
           playerName: typeof parsed.playerName === 'string' ? parsed.playerName.slice(0, 12) : '',
           unlockedLevel: parsed.unlockedLevel || 1,
         };
       }
     } catch (_) {}
-    return { bestScores: {}, bestRanks: {}, dailyScores: {}, dailyRanks: {}, playerName: '', unlockedLevel: 1 };
+    return { bestScores: {}, bestRanks: {}, dailyScores: {}, dailyRanks: {}, unlockedTitles: [], playerName: '', unlockedLevel: 1 };
   }
 
   persistSave() {
@@ -295,6 +297,7 @@ class WellPoopGame {
       resRank: document.getElementById('res-rank'),
       resTitle: document.getElementById('res-title'),
       resBadge: document.getElementById('res-badge'),
+      resBadgeNew: document.getElementById('res-badge-new'),
       resTotalScore: document.getElementById('res-total-score'),
       resVsCard: document.getElementById('res-vs-card'),
       resVsVerdict: document.getElementById('res-vs-verdict'),
@@ -329,6 +332,14 @@ class WellPoopGame {
       resCopyLinkBtn: document.getElementById('res-copy-link-btn'),
       resShareStatus: document.getElementById('res-share-status'),
       resMenuBtn: document.getElementById('res-menu-btn'),
+
+      // Title Collection Modal
+      openTitlesBtn: document.getElementById('open-titles-btn'),
+      titlesProgressPill: document.getElementById('titles-progress-pill'),
+      titlesModal: document.getElementById('titles-modal'),
+      closeTitlesBtn: document.getElementById('close-titles-btn'),
+      titlesSummary: document.getElementById('titles-summary'),
+      titlesList: document.getElementById('titles-list'),
     };
   }
 
@@ -480,6 +491,22 @@ class WellPoopGame {
     this.dom.resMenuBtn.addEventListener('click', () => {
       this.openMenu();
     });
+
+    if (this.dom.openTitlesBtn) {
+      this.dom.openTitlesBtn.addEventListener('click', () => {
+        this.openTitlesModal();
+      });
+    }
+    if (this.dom.closeTitlesBtn) {
+      this.dom.closeTitlesBtn.addEventListener('click', () => {
+        this.closeTitlesModal();
+      });
+    }
+    if (this.dom.titlesModal) {
+      this.dom.titlesModal.addEventListener('click', (e) => {
+        if (e.target === this.dom.titlesModal) this.closeTitlesModal();
+      });
+    }
 
     // Dual-side multi-touch & pointer controls on canvas
     const stage = this.canvas;
@@ -647,6 +674,7 @@ class WellPoopGame {
 
   // ---- Menu Rendering ----
   renderMenu() {
+    this.updateTitlesProgressUi();
     // Incoming Friend Challenge Card (when opened via a shared challenge link!)
     const showChallenge = Boolean(this.incomingChallenge && !this.challengeDismissed);
     if (this.dom.challengePanel) {
@@ -825,7 +853,61 @@ class WellPoopGame {
     this.dom.controlsHint.classList.add('hidden');
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
     this.dom.resultModal.classList.add('hidden');
+    if (this.dom.titlesModal) this.dom.titlesModal.classList.add('hidden');
     this.renderMenu();
+  }
+
+  updateTitlesProgressUi() {
+    const unlocked = new Set(this.saveData.unlockedTitles || []);
+    const count = TITLE_CATALOG.filter((t) => unlocked.has(t.id)).length;
+    if (this.dom.titlesProgressPill) {
+      this.dom.titlesProgressPill.textContent = `${count} / ${TITLE_CATALOG.length}`;
+    }
+  }
+
+  openTitlesModal() {
+    this.renderTitlesModal();
+    if (this.dom.titlesModal) {
+      this.dom.titlesModal.classList.remove('hidden');
+      this.dom.titlesModal.scrollTop = 0;
+    }
+  }
+
+  closeTitlesModal() {
+    if (this.dom.titlesModal) {
+      this.dom.titlesModal.classList.add('hidden');
+    }
+  }
+
+  renderTitlesModal() {
+    if (!this.dom.titlesList) return;
+    const unlocked = new Set(this.saveData.unlockedTitles || []);
+    const count = TITLE_CATALOG.filter((t) => unlocked.has(t.id)).length;
+    if (this.dom.titlesSummary) {
+      this.dom.titlesSummary.textContent =
+        `已收集 ${count} / ${TITLE_CATALOG.length} 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！`;
+    }
+    this.dom.titlesList.innerHTML = '';
+    for (const t of TITLE_CATALOG) {
+      const isUnlocked = unlocked.has(t.id);
+      const item = document.createElement('div');
+      item.className = `title-item ${isUnlocked ? `unlocked tier-${t.tier}` : 'locked'}`;
+      const isSecretEgg = t.tier === 'egg' && !isUnlocked;
+      const displayIcon = isUnlocked ? t.emoji : '🔒';
+      const displayName = isSecretEgg ? '？？？隱藏彩蛋稱號' : t.name;
+      const displayHint = isSecretEgg ? '提示：據聞同消化唔到嘅食物，或者廁格絕境有關…' : t.hint;
+      item.innerHTML = `
+        <div class="title-item-icon">${displayIcon}</div>
+        <div class="title-item-body">
+          <div class="title-item-name-row">
+            <span class="title-item-name">${displayName}</span>
+            <span class="title-item-status">${isUnlocked ? '已解鎖' : '未解鎖'}</span>
+          </div>
+          <div class="title-item-hint">${displayHint}</div>
+        </div>
+      `;
+      this.dom.titlesList.appendChild(item);
+    }
   }
 
   startChallengeRound() {
@@ -956,6 +1038,7 @@ class WellPoopGame {
     this.diveEntries = [];
     this.ripBonusPts = 0;
     this.strain = 0;
+    this.maxStrain = 0;
     this.overstrainedTimer = 0;
     this.overstrainCount = 0;
     this.pinchCount = 0;
@@ -1179,6 +1262,7 @@ class WellPoopGame {
       } else {
         this.strain = Math.max(0, this.strain - (26 + (1 - this.force) * 20) * dt);
       }
+      if (this.strain > this.maxStrain) this.maxStrain = this.strain;
 
       if (this.strain >= 100) {
         this.overstrainedTimer = 1.05;
@@ -2770,41 +2854,23 @@ class WellPoopGame {
     else if (total >= 900) rank = 'C';
     else if (total >= 400) rank = 'D';
 
-    // Fun Cantonese title badge
-    let badge = '穩陣如廁家';
-    if (this.enokiDiscovered && this.noPaperTriggered) {
-      badge = '🍄😱 金菇配無廁紙・天選之人';
-    } else if (this.enokiDiscovered) {
-      badge = '🍄 傳說金菇「聽日見」見證者';
-    } else if (this.noPaperTriggered) {
-      badge = this.noPaperChoice === 'sock'
-        ? '🧦 無廁紙斷襪求生傳奇'
-        : this.noPaperChoice === 'rescue'
-          ? '📱 隔離格救命恩人見證者'
-          : '💨 無廁紙硬漢逃生專家';
-    } else if (splashPts < 0) {
-      badge = total < 0 ? '🌊 落湯雞・倒扣慘案' : '🌊 濕晒倒扣・海神苦主';
-    } else if (volRatio < 0.45) {
-      badge = '急住走人・未痾完';
-    } else if (ripPts >= 360 && this.splashHits === 0 && volRatio >= 0.9) {
-      badge = heavyRipCount >= 2 ? '🏆 重量級奧運壓水宗師' : '🏅 奧運壓水花金牌宗師';
-    } else if (this.splashHits === 0 && volRatio >= 0.95 && elapsedCs <= parCs) {
-      badge = '🏆 零水花閃電宗師';
-    } else if (validRipCount >= 2 && avgDiveScore >= 8.2) {
-      badge = '🏅 跳水壓水花高手';
-    } else if (this.splashHits === 0 && volRatio >= 0.9) {
-      badge = '✨ 針尖入水・乾爽之神';
-    } else if (this.splashHits >= 3) {
-      badge = '🌊 海神之吻・全濕苦主';
-    } else if (this.overstrainCount >= 2) {
-      badge = '🥵 面紅耳赤・爆氣戰士';
-    } else if (this.toilet.id === 'german' && this.splashHits <= 1) {
-      badge = '🇩🇪 德式滑梯工藝家';
-    } else if (this.longestStreakGrams >= this.targetGrams * 0.65) {
-      badge = '🐍 一氣呵成・連貫達人';
-    } else if (speedBonusPts > 0) {
-      badge = '⚡ 毫秒級極速清腸王';
-    }
+    const titleObj = this.pickTitleBadge({
+      rank,
+      total,
+      volRatio,
+      elapsedCs,
+      parCs,
+      savedCs,
+      splashPts,
+      ripPts,
+      validRipCount,
+      heavyRipCount,
+      tinyChoppedRips,
+      avgDiveScore,
+    });
+    const badgeId = titleObj.id;
+    const badgeTier = titleObj.tier;
+    const badge = `${titleObj.emoji} ${titleObj.name}`;
 
     return {
       volRatio,
@@ -2829,8 +2895,84 @@ class WellPoopGame {
       eggBonusPts,
       total,
       rank,
+      badgeId,
+      badgeTier,
       badge,
     };
+  }
+
+  pickTitleBadge({
+    rank,
+    total,
+    volRatio,
+    elapsedCs,
+    parCs,
+    savedCs,
+    splashPts,
+    ripPts,
+    validRipCount,
+    heavyRipCount,
+    tinyChoppedRips,
+    avgDiveScore,
+  }) {
+    const byId = (id) => getTitleById(id) || { id: 'steady_pooper', emoji: '🧘', name: '穩陣如廁家', tier: 'style' };
+    const toiletId = this.toilet ? this.toilet.id : 'classic';
+    const stoolId = this.stool ? this.stool.id : 'banana';
+
+    // 1. Ultra-rare hidden Easter eggs
+    if (this.enokiDiscovered && this.noPaperTriggered) return byId('chosen_one');
+    if (this.enokiDiscovered) return byId('enoki_witness');
+    if (this.noPaperTriggered) {
+      if (this.noPaperChoice === 'sock') return byId('sock_survivor');
+      if (this.noPaperChoice === 'rescue') return byId('stall_rescue');
+      return byId('no_paper_yolo');
+    }
+
+    // 2. Hilarious Fails & Disasters
+    if (total < 0 || (volRatio < 0.20 && this.elapsed >= 5)) return byId('brain_poop');
+    if (toiletId === 'airplane' && (this.splashHits >= 2 || splashPts < 0 || this.overstrainCount >= 1)) {
+      return byId('air_crash_poop');
+    }
+    if (stoolId === 'spicy' && this.splashHits >= 3) return byId('spicy_disaster');
+    if (toiletId === 'american' && this.splashHits >= 3) return byId('poseidon_victim');
+    if (this.splashHits >= 4 || splashPts <= -350) return byId('poop_water_lover');
+    if (volRatio < 0.40 && this.elapsed < 7) return byId('rush_meeting');
+    if (volRatio >= 0.20 && volRatio < 0.65) return byId('poop_bun');
+    if (tinyChoppedRips >= 5 || this.pinchCount >= 10) return byId('scissor_hands');
+    if (this.overstrainCount >= 2) return byId('overstrain_warrior');
+
+    // 3. Legend & Signature Mastery
+    if (rank === 'S+' && this.splashHits === 0 && volRatio >= 0.98 && ripPts >= 340) return byId('king_of_poop');
+    if (volRatio >= 0.95 && this.splashHits === 0 && savedCs >= 280) return byId('speed_king');
+    if ((this.mode === 'custom' && this.splashHits === 0 && volRatio >= 0.95) ||
+        (heavyRipCount >= 2 && avgDiveScore >= 9.2 && this.splashHits === 0)) {
+      return byId('poop_alchemist');
+    }
+    if (ripPts >= 320 && avgDiveScore >= 8.6 && this.splashHits === 0) return byId('poop_artist');
+    if (this.longestStreakGrams >= Math.max(110, this.targetGrams * 0.56) && volRatio >= 0.85) {
+      return byId('poop_pillar');
+    }
+
+    // 4. Toilet & Stool Signature Specialists
+    if (toiletId === 'airplane' && this.splashHits === 0 && volRatio >= 0.9) return byId('high_altitude_work');
+    if (toiletId === 'squat' && this.splashHits === 0 && volRatio >= 0.9) return byId('squat_master');
+    if (toiletId === 'german' && this.splashHits === 0 && volRatio >= 0.9) return byId('german_engineer');
+    if (stoolId === 'pebbles' && volRatio >= 0.9 && this.splashHits <= 1) return byId('sheep_pellet_lord');
+    if (stoolId === 'spicy' && volRatio >= 0.9 && this.splashHits === 0) return byId('spicy_jet');
+    if (stoolId === 'python' && volRatio >= 0.95 && this.splashHits === 0) return byId('python_tamer');
+    if (stoolId === 'softserve' && volRatio >= 0.85 && this.splashHits <= 1) return byId('poop_bun');
+
+    // 5. Playstyle & Control Titles
+    if (this.elapsed >= this.parTime + 12 && volRatio >= 0.85 && this.splashHits <= 1) return byId('phone_scroller');
+    if (this.overstrainCount === 0 && this.maxStrain < 55 && this.splashHits === 0 && volRatio >= 0.95) {
+      return byId('force_master');
+    }
+    if ((this.splashHits === 1 || this.splashHits === 2) && volRatio >= 0.85) return byId('poop_drop_plus');
+    if (volRatio >= 0.95 && this.splashHits === 0 && total >= 1800) return byId('poop_pro');
+    if (this.splashHits === 0 && volRatio >= 0.85) return byId('dry_god');
+    if (validRipCount >= 2 && avgDiveScore >= 8.2) return byId('poop_artist');
+
+    return byId('steady_pooper');
   }
 
   showResults() {
@@ -2840,6 +2982,15 @@ class WellPoopGame {
     // Sync ripEntryCount with final mass-validated substantial Rip Entries for VS card & share links
     this.ripEntryCount = sc.validRipCount;
     this.heavyRipCount = sc.heavyRipCount;
+
+    // Unlock earned title in Title Collection (稱號圖鑑)
+    this.saveData.unlockedTitles = Array.isArray(this.saveData.unlockedTitles) ? this.saveData.unlockedTitles : [];
+    const isNewTitle = Boolean(sc.badgeId && !this.saveData.unlockedTitles.includes(sc.badgeId));
+    if (isNewTitle) {
+      this.saveData.unlockedTitles.push(sc.badgeId);
+      this.persistSave();
+      this.updateTitlesProgressUi();
+    }
 
     if (this.mode === 'campaign') {
       const lvl = CAMPAIGN_LEVELS[this.currentLevelIdx];
@@ -2871,6 +3022,10 @@ class WellPoopGame {
       this.finishReason === 'timeout' ? '時間到！沖廁結算' :
       sc.volRatio >= 0.95 ? '暢通無阻・完美完廁！' : '提早沖廁結算';
     this.dom.resBadge.textContent = sc.badge;
+    this.dom.resBadge.className = `result-badge tier-${sc.badgeTier || 'style'}`;
+    if (this.dom.resBadgeNew) {
+      this.dom.resBadgeNew.classList.toggle('hidden', !isNewTitle);
+    }
     this.dom.resTotalScore.textContent = `${sc.total}`;
     this.dom.resTotalScore.classList.toggle('negative', sc.total < 0);
 
