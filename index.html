@@ -55,7 +55,7 @@
         </div>
         <div class="hud-right-actions">
           <button id="btn-sound" class="icon-btn" type="button" title="音效開關" aria-label="音效開關">🔊</button>
-          <button id="btn-flush" class="flush-btn" type="button" title="提早沖廁結算">沖廁</button>
+          <button id="btn-flush" class="flush-btn" type="button" title="完事準備抹紙沖廁">完事</button>
         </div>
       </div>
 
@@ -83,6 +83,21 @@
 
       <div id="hud-tip" class="hud-tip">💡 左手開細少少 + 右手溫柔推，貼近水面再夾斷！</div>
     </header>
+
+    <!-- Post-Poop Hygienic Finishing Ritual Bar (Wipe -> Stand Up -> Close Lid -> Flush!) -->
+    <div id="ritual-panel" class="ritual-panel hidden">
+      <div class="ritual-steps">
+        <span id="step-wipe" class="ritual-step active">1.🧻 抹紙</span>
+        <span class="ritual-arrow">›</span>
+        <span id="step-stand" class="ritual-step">2.🧍 企起身</span>
+        <span class="ritual-arrow">›</span>
+        <span id="step-lid" class="ritual-step">3.🚽 閂廁板</span>
+        <span class="ritual-arrow">›</span>
+        <span id="step-flush" class="ritual-step">4.🌀 沖廁</span>
+      </div>
+      <div id="ritual-desc" class="ritual-desc">排完啦！先欣賞作品，再逐張用廁紙抹乾淨～</div>
+      <button id="ritual-action-btn" class="primary-cta ritual-action-btn" type="button">🧻 抹一張廁紙（0 / 2）</button>
+    </div>
 
     <!-- First-Touch Dual Controls Overlay Hint -->
     <div id="controls-hint" class="controls-hint hidden" aria-hidden="true">

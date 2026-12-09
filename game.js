@@ -60,6 +60,19 @@ class WellPoopGame {
     this.zeroSplashDrops = 0;
     this.flushing = false;
     this.flushProgress = 0;
+    this.flushElapsed = 0;
+
+    // Post-poop finishing ritual: 'poop' -> 'wipe' -> 'stand' -> 'lid' -> 'ready_flush' -> 'flushing'
+    this.ritualPhase = 'poop';
+    this.wipesDone = 0;
+    this.wipesNeeded = 2;
+    this.wipeAnimTimer = 0;
+    this.standProgress = 0;
+    this.standingTarget = 0;
+    this.lidProgress = 0;
+    this.lidTarget = 0;
+    this.lastNaturalBreakTextAt = -10;
+    this.ritualSwipeStart = null;
 
     // Controls: 0..1
     this.aperture = 0;       // Left screen drag: 0 closed .. 1 wide open
@@ -76,6 +89,8 @@ class WellPoopGame {
     // Physics entities
     this.activePiece = null;
     this.fallingPieces = [];
+    this.tpPieces = [];
+    this.flushStreamParticles = [];
     this.droplets = [];
     this.bubbles = [];
     this.ripples = [];
@@ -250,6 +265,15 @@ class WellPoopGame {
       btnMenu: document.getElementById('btn-menu'),
       btnFlush: document.getElementById('btn-flush'),
 
+      // Post-Poop Finishing Ritual
+      ritualPanel: document.getElementById('ritual-panel'),
+      stepWipe: document.getElementById('step-wipe'),
+      stepStand: document.getElementById('step-stand'),
+      stepLid: document.getElementById('step-lid'),
+      stepFlush: document.getElementById('step-flush'),
+      ritualDesc: document.getElementById('ritual-desc'),
+      ritualActionBtn: document.getElementById('ritual-action-btn'),
+
       // Result
       resRank: document.getElementById('res-rank'),
       resTitle: document.getElementById('res-title'),
@@ -363,10 +387,18 @@ class WellPoopGame {
     });
 
     this.dom.btnFlush.addEventListener('click', () => {
-      if (this.state === 'playing' && !this.flushing) {
-        this.triggerFinish('manual');
+      if (this.state === 'playing' && this.ritualPhase === 'poop') {
+        this.sound.init();
+        this.enterRitualPhase('manual');
       }
     });
+
+    if (this.dom.ritualActionBtn) {
+      this.dom.ritualActionBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.performRitualAction();
+      });
+    }
 
     // Result buttons
     this.dom.resRetryBtn.addEventListener('click', () => {
@@ -442,6 +474,14 @@ class WellPoopGame {
     // Keyboard fallback for desktop testing (W/S = Left Aperture, ArrowUp/ArrowDown = Right Push)
     window.addEventListener('keydown', (e) => {
       if (this.state !== 'playing') return;
+      if (this.ritualPhase !== 'poop') {
+        if (e.key === ' ' || e.key === 'Enter') {
+          this.sound.init();
+          this.performRitualAction();
+          e.preventDefault();
+        }
+        return;
+      }
       if (e.key === 'w' || e.key === 'W') this.keys.w = true;
       if (e.key === 's' || e.key === 'S') this.keys.s = true;
       if (e.key === 'ArrowUp') { this.keys.up = true; e.preventDefault(); }
@@ -481,6 +521,13 @@ class WellPoopGame {
   onPointerDown(e) {
     if (this.state !== 'playing' || this.flushing) return;
     this.sound.init();
+
+    // During post-poop ritual, support direct swipe gestures on the canvas!
+    if (this.ritualPhase !== 'poop') {
+      this.ritualSwipeStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      return;
+    }
+
     const rect = this.canvas.getBoundingClientRect();
     const localX = e.clientX - rect.left;
     const isLeft = localX < rect.width * 0.5;
@@ -500,6 +547,7 @@ class WellPoopGame {
 
   onPointerMove(e) {
     if (this.state !== 'playing' || this.flushing) return;
+    if (this.ritualPhase !== 'poop') return;
     if (e.pointerId === this.leftPointerId) {
       this.targetAperture = this.yToSliderVal(e.clientY);
     } else if (e.pointerId === this.rightPointerId) {
@@ -508,6 +556,22 @@ class WellPoopGame {
   }
 
   onPointerUp(e) {
+    if (this.ritualSwipeStart && e.pointerId === this.ritualSwipeStart.id) {
+      const dx = e.clientX - this.ritualSwipeStart.x;
+      const dy = e.clientY - this.ritualSwipeStart.y;
+      this.ritualSwipeStart = null;
+      if (this.state === 'playing' && !this.flushing) {
+        if (this.ritualPhase === 'wipe' && Math.hypot(dx, dy) >= 28) {
+          this.performRitualAction();
+        } else if (this.ritualPhase === 'stand' && dy <= -32) {
+          this.performRitualAction();
+        } else if (this.ritualPhase === 'lid' && dy >= 32) {
+          this.performRitualAction();
+        }
+      }
+      return;
+    }
+
     if (e.pointerId === this.leftPointerId) {
       this.leftPointerId = null;
       // On multi-touch mobile, lifting left thumb naturally pinches shut;
@@ -718,6 +782,7 @@ class WellPoopGame {
     this.dom.menuScreen.classList.remove('hidden');
     this.dom.hud.classList.add('hidden');
     this.dom.controlsHint.classList.add('hidden');
+    if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
     this.dom.resultModal.classList.add('hidden');
     this.renderMenu();
   }
@@ -856,6 +921,19 @@ class WellPoopGame {
     this.zeroSplashDrops = 0;
     this.flushing = false;
     this.flushProgress = 0;
+    this.flushElapsed = 0;
+
+    // Reset Post-Poop Finishing Ritual
+    this.ritualPhase = 'poop';
+    this.wipesDone = 0;
+    this.wipesNeeded = this.stool.wipesNeeded ?? 2;
+    this.wipeAnimTimer = 0;
+    this.standProgress = 0;
+    this.standingTarget = 0;
+    this.lidProgress = 0;
+    this.lidTarget = 0;
+    this.lastNaturalBreakTextAt = -10;
+    this.ritualSwipeStart = null;
 
     this.aperture = 0;
     this.targetAperture = 0;
@@ -867,6 +945,8 @@ class WellPoopGame {
 
     this.activePiece = null;
     this.fallingPieces = [];
+    this.tpPieces = [];
+    this.flushStreamParticles = [];
     this.droplets = [];
     this.bubbles = [];
     this.ripples = [];
@@ -889,6 +969,8 @@ class WellPoopGame {
     // Update UI visibility
     this.dom.menuScreen.classList.add('hidden');
     this.dom.resultModal.classList.add('hidden');
+    if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+    if (this.dom.btnFlush) this.dom.btnFlush.classList.remove('hidden');
     this.dom.hud.classList.remove('hidden');
     this.dom.hudLevelTitle.textContent = title;
     this.dom.hudTip.textContent = `💡 ${tip}`;
@@ -952,6 +1034,44 @@ class WellPoopGame {
   update(dt) {
     if (this.state !== 'playing') return;
 
+    const pf = this.getPlayfield();
+
+    // Smoothly animate standing up & closing toilet lid during post-poop ritual / flushing
+    if (this.wipeAnimTimer > 0) this.wipeAnimTimer = Math.max(0, this.wipeAnimTimer - dt);
+    if (this.standProgress !== this.standingTarget) {
+      this.standProgress += (this.standingTarget - this.standProgress) * Math.min(1, dt * 6.8);
+      if (Math.abs(this.standingTarget - this.standProgress) < 0.005) this.standProgress = this.standingTarget;
+    }
+    if (this.lidProgress !== this.lidTarget) {
+      this.lidProgress += (this.lidTarget - this.lidProgress) * Math.min(1, dt * 10.5);
+      if (Math.abs(this.lidTarget - this.lidProgress) < 0.005) this.lidProgress = this.lidTarget;
+    }
+
+    // ---- FLUSHING PHASE: True S-trap / P-trap / Vacuum Pipe Physics! ----
+    if (this.flushing) {
+      this.updateFlushPhysics(dt, pf);
+      return;
+    }
+
+    // ---- POST-POOP FINISHING RITUAL (Wipe -> Stand Up -> Close Lid -> Flush!) ----
+    // Main speedrun timer (this.elapsed) is already locked so player can admire their work & finish cleanly!
+    if (this.ritualPhase !== 'poop') {
+      this.aperture += (0 - this.aperture) * Math.min(1, dt * 14);
+      this.force += (0 - this.force) * Math.min(1, dt * 14);
+      this.strain = Math.max(0, this.strain - 40 * dt);
+      if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+      if (this.buttShockTimer > 0) this.buttShockTimer = Math.max(0, this.buttShockTimer - dt);
+
+      this.updateFallingPieces(dt, pf);
+      this.updateToiletPaper(dt, pf);
+      this.updateWater(dt);
+      this.updateParticles(dt, pf);
+      this.expression = this.ritualPhase === 'wipe' ? '🧻' : '😇';
+      this.updateHud();
+      return;
+    }
+
+    // ---- POOPING PHASE ----
     // Keyboard control updates
     const keyRate = 1.65;
     if (this.keys.w) this.targetAperture = Math.min(1, this.targetAperture + keyRate * dt);
@@ -963,28 +1083,6 @@ class WellPoopGame {
     this.prevAperture = this.aperture;
     this.aperture += (this.targetAperture - this.aperture) * Math.min(1, dt * 18);
     this.force += (this.targetForce - this.force) * Math.min(1, dt * 16);
-
-    if (this.flushing) {
-      this.flushProgress += dt * 1.25;
-      this.waterDisplacementPx *= Math.pow(0.08, dt);
-      this.updateWater(dt);
-      this.updateParticles(dt);
-      // Suck falling pieces smoothly through the S-trap weir and down the rear drain pipe!
-      const pf = this.getPlayfield();
-      const targetX = this.flushProgress < 0.45 ? pf.weirX + pf.width * 0.04 : pf.drainX;
-      const targetY = this.flushProgress < 0.45 ? pf.waterY + pf.height * 0.04 : pf.floorY + 10;
-      for (const piece of this.fallingPieces) {
-        for (const n of piece.nodes) {
-          n.x += (targetX - n.x) * dt * 5.2;
-          n.y += (targetY - n.y) * dt * 4.6;
-          n.r = Math.max(0.5, n.r * (1 - dt * 1.6));
-        }
-      }
-      if (this.flushProgress >= 1.15) {
-        this.showResults();
-      }
-      return;
-    }
 
     this.elapsed += dt;
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
@@ -998,8 +1096,6 @@ class WellPoopGame {
     } else {
       this.turbulenceOffset = 0;
     }
-
-    const pf = this.getPlayfield();
 
     // Strain / Stamina logic
     if (this.overstrainedTimer > 0) {
@@ -1057,21 +1153,478 @@ class WellPoopGame {
       this.expression = '🙂';
     }
 
-    // Auto-finish conditions
+    // Auto-transition to Post-Poop Finishing Ritual (no instant forced flush!)
     if (this.remainingGrams <= 0.5 && !this.activePiece) {
-      // Wait briefly until all falling pieces have settled into water or fallen
       const stillFalling = this.fallingPieces.some((p) =>
         p.nodes.some((n) => !n.inWater && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
       );
       if (!stillFalling) {
-        this.triggerFinish('complete');
+        this.enterRitualPhase('complete');
       }
     } else if (this.elapsed >= this.timeLimit) {
       if (this.activePiece) this.detachActivePiece(false);
-      this.triggerFinish('timeout');
+      this.enterRitualPhase('timeout');
     }
 
     this.updateHud();
+  }
+
+  enterRitualPhase(reason) {
+    if (this.ritualPhase !== 'poop') return;
+    if (this.activePiece) this.detachActivePiece(false);
+    this.finishReason = reason;
+    this.ritualPhase = 'wipe';
+    this.wipesDone = 0;
+    this.wipesNeeded = this.stool.wipesNeeded ?? 2;
+    this.leftPointerId = null;
+    this.rightPointerId = null;
+    this.targetAperture = 0;
+    this.targetForce = 0;
+    this.hideControlsHint();
+
+    if (this.dom.btnFlush) this.dom.btnFlush.classList.add('hidden');
+    if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
+
+    const pf = this.getPlayfield();
+    const banner = reason === 'complete'
+      ? `🎉 排清晒！（${this.elapsed.toFixed(2)}s）準備抹紙～`
+      : reason === 'timeout'
+        ? '⏰ 時間到！快啲抹紙企起身沖廁！'
+        : '✋ 提早收工！抹乾淨先好沖廁！';
+    this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, banner, '#0284C7');
+    this.updateRitualUI();
+  }
+
+  updateRitualUI() {
+    if (!this.dom.ritualPanel) return;
+    const isSquat = this.toilet.posture === 'squat';
+    const phases = isSquat ? ['wipe', 'stand', 'ready_flush'] : ['wipe', 'stand', 'lid', 'ready_flush'];
+    const curIdx = phases.indexOf(this.ritualPhase);
+
+    const setStep = (el, key, hidden = false) => {
+      if (!el) return;
+      el.classList.toggle('hidden', hidden);
+      const idx = phases.indexOf(key);
+      el.classList.toggle('done', idx >= 0 && curIdx > idx);
+      el.classList.toggle('active', this.ritualPhase === key);
+    };
+
+    setStep(this.dom.stepWipe, 'wipe');
+    setStep(this.dom.stepStand, 'stand');
+    setStep(this.dom.stepLid, 'lid', isSquat);
+    // Hide the arrow right before lid if squat
+    if (this.dom.stepLid && this.dom.stepLid.previousElementSibling) {
+      this.dom.stepLid.previousElementSibling.classList.toggle('hidden', isSquat);
+    }
+    setStep(this.dom.stepFlush, 'ready_flush');
+
+    const btn = this.dom.ritualActionBtn;
+    btn.classList.remove('step-wipe-btn', 'step-stand-btn', 'step-lid-btn', 'step-flush-btn');
+
+    if (this.ritualPhase === 'wipe') {
+      const rem = Math.max(0, this.wipesNeeded - this.wipesDone);
+      const stoolHint =
+        this.wipesNeeded <= 1 ? `${this.stool.emoji} ${this.stool.name}好乾爽，抹 1 次就乾淨！` :
+        this.wipesNeeded >= 5 ? `${this.stool.emoji} ${this.stool.name}地獄火辣！要抹足 ${this.wipesNeeded} 次先乾淨！` :
+        `${this.stool.emoji} ${this.stool.name}需要用廁紙抹 ${this.wipesNeeded} 次（可撳掣或掃畫面）`;
+      this.dom.ritualDesc.textContent = stoolHint;
+      btn.textContent = `🧻 抹一張廁紙（${this.wipesDone} / ${this.wipesNeeded} · 剩 ${rem} 次）`;
+      btn.classList.add('step-wipe-btn');
+      this.dom.hudTip.textContent = `🧻 排便時間已鎖定 ${this.elapsed.toFixed(2)}s！先欣賞作品再抹紙～`;
+    } else if (this.ritualPhase === 'stand') {
+      this.dom.ritualDesc.textContent = '✨ 抹乾淨晒！企起身拉返條褲先～（可撳掣或向上掃）';
+      btn.textContent = '🧍 企起身（拉返條褲！）';
+      btn.classList.add('step-stand-btn');
+      this.dom.hudTip.textContent = '🧍 抹乾淨啦！下一步：企起身！';
+    } else if (this.ritualPhase === 'lid') {
+      this.dom.ritualDesc.textContent = '🦠 衛生常識：閂埋廁板先沖水，防止細菌彈出嚟！（可撳掣或向下掃）';
+      btn.textContent = '🚽 閂廁板！';
+      btn.classList.add('step-lid-btn');
+      this.dom.hudTip.textContent = '🚽 企起身啦！記得閂廁板先沖水！';
+    } else if (this.ritualPhase === 'ready_flush') {
+      this.dom.ritualDesc.textContent = isSquat
+        ? '✅ 企好晒！準備睇大便沿住喉管沖走！'
+        : '✅ 廁板閂實晒！撳掣睇大便同廁紙跟住S型喉管沖走！';
+      btn.textContent = '🌀 撳掣沖廁！';
+      btn.classList.add('step-flush-btn');
+      this.dom.hudTip.textContent = '🌀 萬事俱備！撳掣沖走所有作品！';
+    }
+  }
+
+  performRitualAction() {
+    if (this.state !== 'playing' || this.flushing) return;
+    const pf = this.getPlayfield();
+
+    if (this.ritualPhase === 'wipe') {
+      this.wipesDone++;
+      this.wipeAnimTimer = 0.28;
+      const finishedWiping = this.wipesDone >= this.wipesNeeded;
+      this.sound.playWipe(finishedWiping);
+      this.spawnToiletPaper(pf);
+
+      if (finishedWiping) {
+        this.addFloatingText(pf.nozzleX, pf.nozzleY - 10, '✨ 乾淨晒！', '#10B981');
+        this.ritualPhase = 'stand';
+      } else {
+        const rem = this.wipesNeeded - this.wipesDone;
+        this.addFloatingText(pf.nozzleX, pf.nozzleY - 10, `🧻 第 ${this.wipesDone} 張（仲差 ${rem} 張）`, '#D97706');
+      }
+      this.updateRitualUI();
+    } else if (this.ritualPhase === 'stand') {
+      this.standingTarget = 1;
+      this.sound.playStandUp();
+      this.addFloatingText(pf.nozzleX + 24, pf.rimY - 36, '🧍 企起身拉好褲！', '#10B981');
+      if (this.toilet.posture === 'squat') {
+        this.ritualPhase = 'ready_flush';
+      } else {
+        this.ritualPhase = 'lid';
+      }
+      this.updateRitualUI();
+    } else if (this.ritualPhase === 'lid') {
+      this.lidTarget = 1;
+      this.sound.playLidClose();
+      this.triggerShake(0.14, 3);
+      this.addFloatingText(pf.toX(0.56), pf.rimY - 18, '🚽 扣！閂好廁板！', '#4F46E5');
+      this.ritualPhase = 'ready_flush';
+      this.updateRitualUI();
+    } else if (this.ritualPhase === 'ready_flush') {
+      this.startPhysicsFlush();
+    }
+  }
+
+  spawnToiletPaper(pf) {
+    // Crumpled white 2-node soft tissue that flutters down and floats on the water surface!
+    const startX = pf.nozzleX + (Math.random() - 0.5) * 26;
+    const startY = pf.nozzleY + 6;
+    const stainAmt = Math.max(0, 1 - (this.wipesDone / Math.max(1, this.wipesNeeded)));
+    this.tpPieces.push({
+      stainAmt,
+      rot: (Math.random() - 0.5) * 0.8,
+      nodes: [
+        {
+          x: startX - 7,
+          y: startY,
+          vx: (Math.random() - 0.5) * 42,
+          vy: 30 + Math.random() * 25,
+          r: 7.5,
+          inWater: false,
+          inPipe: false,
+          pipeS: 0,
+          exitedPipe: false,
+        },
+        {
+          x: startX + 7,
+          y: startY + 2,
+          vx: (Math.random() - 0.5) * 42,
+          vy: 25 + Math.random() * 25,
+          r: 7.2,
+          inWater: false,
+          inPipe: false,
+          pipeS: 0,
+          exitedPipe: false,
+        },
+      ],
+    });
+  }
+
+  updateToiletPaper(dt, pf) {
+    const gravity = 220; // Light fluttering paper!
+    for (const tp of this.tpPieces) {
+      const nodes = tp.nodes;
+      for (const n of nodes) {
+        const localWaterY = pf.waterY + this.sampleWaterWaveAtX(n.x, pf);
+        const overPool = n.x >= pf.poolLeftX - 8 && n.x <= pf.poolRightX + 8;
+        if (!n.inWater) {
+          n.vy += gravity * dt;
+          n.vx += Math.sin(this.elapsed * 9 + n.y * 0.08) * 18 * dt; // Flutter!
+          n.vy *= Math.pow(0.25, dt);
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+          this.collideNodeWithShelf(n, pf, dt);
+          this.collideNodeWithWalls(n, pf);
+          if (n.y + 3 >= localWaterY && overPool) {
+            n.inWater = true;
+            n.vy *= 0.2;
+          }
+        } else {
+          // Floats lightly right on top of the water surface!
+          const targetY = localWaterY + 1;
+          n.vy += (targetY - n.y) * 18 * dt;
+          n.vy *= Math.pow(0.08, dt);
+          n.vx *= Math.pow(0.18, dt);
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+          this.collideNodeWithWalls(n, pf);
+        }
+      }
+      // Keep the 2 tissue lobes loosely joined
+      const a = nodes[0], b = nodes[1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 0.01;
+      const diff = (dist - 12) / dist;
+      a.x += dx * diff * 0.4;
+      a.y += dy * diff * 0.4;
+      b.x -= dx * diff * 0.4;
+      b.y -= dy * diff * 0.4;
+    }
+  }
+
+  // ---- Physics-Accurate S-Trap / P-Trap / Vacuum Pipe Flush ----
+  startPhysicsFlush() {
+    if (this.flushing) return;
+    this.flushing = true;
+    this.ritualPhase = 'flushing';
+    this.flushProgress = 0;
+    this.flushElapsed = 0;
+    this.flushStreamParticles = [];
+    if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+    this.dom.hudTip.textContent = '🌀 沖水中！睇住大便同廁紙跟住條喉管沖走！';
+
+    // Reset pipe-tracking flags on all stool & toilet paper nodes
+    for (const piece of this.fallingPieces) {
+      for (const n of piece.nodes) {
+        n.inPipe = false;
+        n.pipeS = 0;
+        n.exitedPipe = false;
+      }
+    }
+    for (const tp of this.tpPieces) {
+      for (const n of tp.nodes) {
+        n.inPipe = false;
+        n.pipeS = 0;
+        n.exitedPipe = false;
+      }
+    }
+
+    const previewScore = this.computeScore();
+    this.sound.playFlushAndWin(previewScore.total >= 620);
+  }
+
+  /**
+   * Returns the EXACT interior centerline spline of the drawn trap pipe for each toilet design,
+   * so stool & toilet paper physically follow the real pipe geometry (never clipping through ceramic!).
+   */
+  getFlushPipePath(pf) {
+    const x = (nx) => pf.toX(nx);
+    const y = (ny) => pf.toY(ny);
+    const ty = (u) => pf.rimY + u * (pf.floorY - pf.rimY);
+    const id = this.toilet.id;
+
+    let points;
+    let halfWidth = Math.max(7.5, pf.width * 0.036);
+
+    if (id === 'german') {
+      // Right pool -> tunnel under shelf -> climb S-trap riser -> over weir -> vertical drop
+      points = [
+        { x: x(0.60), y: ty(0.79) },
+        { x: x(0.45), y: ty(0.80) },
+        { x: x(0.36), y: ty(0.76) },
+        { x: x(0.32), y: ty(0.68) },
+        { x: x(0.275), y: ty(0.625) },
+        { x: x(0.265), y: ty(0.70) },
+        { x: x(0.27), y: ty(0.88) },
+        { x: x(0.27), y: ty(1.06) },
+      ];
+    } else if (id === 'squat') {
+      // Squat trough bottom -> under baffle -> over P-trap weir -> vertical drop
+      points = [
+        { x: x(0.45), y: y(0.865) },
+        { x: x(0.35), y: y(0.88) },
+        { x: x(0.285), y: y(0.845) },
+        { x: x(0.225), y: y(0.83) },
+        { x: x(0.215), y: y(0.89) },
+        { x: x(0.22), y: pf.floorY + 26 },
+      ];
+      halfWidth = Math.max(6.5, pf.width * 0.03);
+    } else if (id === 'airplane') {
+      // Center stainless funnel -> through open flapper valve -> 90° elbow -> left horizontal vacuum pipe!
+      points = [
+        { x: x(0.49), y: pf.basinBottomY - 6 },
+        { x: x(0.49), y: ty(0.915) },
+        { x: x(0.41), y: ty(0.915) },
+        { x: x(0.26), y: ty(0.915) },
+        { x: x(0.12), y: ty(0.915) },
+      ];
+      halfWidth = Math.max(7.5, pf.width * 0.034);
+    } else {
+      // Classic & American Western S-trap: bowl bottom throat -> under dipping ceramic baffle -> UP over weir -> DOWN vertical pipe!
+      points = [
+        { x: x(0.46), y: ty(0.775) },
+        { x: x(0.375), y: ty(0.785) },
+        { x: x(0.33), y: ty(0.71) },
+        { x: x(0.295), y: ty(0.61) },
+        { x: x(0.262), y: ty(0.59) },
+        { x: x(0.252), y: ty(0.67) },
+        { x: x(0.262), y: ty(0.85) },
+        { x: x(0.262), y: ty(1.06) },
+      ];
+    }
+
+    const segLens = [];
+    let totalLen = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+      const len = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+      segLens.push(len);
+      totalLen += len;
+    }
+    return { points, segLens, totalLen, halfWidth };
+  }
+
+  samplePipePoint(pipe, s) {
+    if (s <= 0) return { x: pipe.points[0].x, y: pipe.points[0].y, tx: -1, ty: 0 };
+    let accum = 0;
+    for (let i = 0; i < pipe.segLens.length; i++) {
+      const len = pipe.segLens[i];
+      if (accum + len >= s || i === pipe.segLens.length - 1) {
+        const t = Math.max(0, Math.min(1, (s - accum) / Math.max(0.001, len)));
+        const a = pipe.points[i];
+        const b = pipe.points[i + 1];
+        return {
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+          tx: (b.x - a.x) / Math.max(0.001, len),
+          ty: (b.y - a.y) / Math.max(0.001, len),
+        };
+      }
+      accum += len;
+    }
+    const last = pipe.points[pipe.points.length - 1];
+    return { x: last.x, y: last.y, tx: 0, ty: 1 };
+  }
+
+  updateFlushPhysics(dt, pf) {
+    this.flushElapsed += dt;
+    this.flushProgress = Math.min(1, this.flushElapsed / 2.2);
+    this.waterDisplacementPx *= Math.pow(0.18, dt);
+
+    const pipe = this.getFlushPipePath(pf);
+    const throat = pipe.points[0];
+    const pipeSpeed = this.toilet.id === 'airplane' ? 380 : 235; // Airplane vacuum sucks super fast!
+
+    // Agitate water surface realistically with rushing flush swirl
+    if (this.flushElapsed < 1.8 && this.waterNodes.length > 4) {
+      const waveIdx = Math.floor((Math.sin(this.flushElapsed * 16) * 0.5 + 0.5) * (this.waterNodes.length - 1));
+      this.waterNodes[waveIdx].v += (Math.random() - 0.5) * 180;
+    }
+    this.updateWater(dt);
+    this.updateParticles(dt, pf);
+
+    // Spawn rushing flush water foam streaks flowing along the exact S-trap pipe!
+    if (this.flushElapsed < 2.2) {
+      for (let k = 0; k < 2; k++) {
+        this.flushStreamParticles.push({
+          s: Math.random() * 14,
+          speed: pipeSpeed * (0.9 + Math.random() * 0.45),
+          offset: (Math.random() - 0.5) * pipe.halfWidth * 1.1,
+          r: 2.2 + Math.random() * 2.6,
+          alpha: 0.72,
+        });
+      }
+    }
+    for (let i = this.flushStreamParticles.length - 1; i >= 0; i--) {
+      const fp = this.flushStreamParticles[i];
+      fp.s += fp.speed * dt;
+      if (fp.s > pipe.totalLen) {
+        this.flushStreamParticles.splice(i, 1);
+      }
+    }
+
+    // Move every stool piece & toilet paper sheet strictly along bowl water -> throat -> exact pipe spline!
+    const allChains = [...this.fallingPieces, ...this.tpPieces];
+    let anyActiveRemaining = false;
+
+    for (const chain of allChains) {
+      const nodes = chain.nodes;
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (n.exitedPipe) continue;
+        anyActiveRemaining = true;
+
+        if (!n.inPipe) {
+          // Stage A: Hydraulic swirl inside bowl pushes node around ceramic walls/shelf toward throat!
+          // If German shelf, wash off shelf toward front pool first before heading to throat
+          const onGermanShelf = this.toilet.hasShelf && this.toilet.shelf && n.y < pf.toY(this.toilet.shelf.y2) + 4 && n.x < pf.toX(this.toilet.shelf.x2) + 4;
+          const steerX = onGermanShelf ? pf.toX(0.68) : throat.x;
+          const steerY = onGermanShelf ? pf.waterY + 12 : throat.y;
+
+          const dx = steerX - n.x;
+          const dy = steerY - n.y;
+          const dist = Math.hypot(dx, dy) || 0.001;
+          const pullSpeed = this.toilet.id === 'airplane' ? 280 : (140 + Math.min(140, this.flushElapsed * 120));
+
+          n.vx += ((dx / dist) * pullSpeed - n.vx) * Math.min(1, dt * 6.5);
+          n.vy += ((dy / dist) * pullSpeed - n.vy) * Math.min(1, dt * 6.5);
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+
+          // Keep strictly inside real bowl walls & shelf while approaching throat!
+          this.collideNodeWithShelf(n, pf, dt);
+          this.collideNodeWithWalls(n, pf);
+          const floorY = pf.basinBottomY - Math.min(n.r, pipe.halfWidth) - 1;
+          if (n.y > floorY) n.y = floorY;
+
+          // Enter S-trap pipe throat once close (or pulled in by an adjacent already-in-pipe node!)
+          const prevInPipe = (i > 0 && nodes[i - 1].inPipe) || (i < nodes.length - 1 && nodes[i + 1].inPipe);
+          const enterThresh = prevInPipe ? 28 : 20;
+          if (!onGermanShelf && Math.hypot(throat.x - n.x, throat.y - n.y) <= enterThresh) {
+            n.inPipe = true;
+            n.pipeS = 0;
+          }
+        } else {
+          // Stage B: Snake flexibly along the exact interior pipe centerline spline!
+          // Gently squeeze radius so thick logs fit realistically through the pipe lumen
+          const maxPipeR = pipe.halfWidth * 0.88;
+          if (n.r > maxPipeR) {
+            n.r += (maxPipeR - n.r) * Math.min(1, dt * 10);
+          }
+
+          n.pipeS += pipeSpeed * dt;
+          const pt = this.samplePipePoint(pipe, n.pipeS);
+          // Slight natural swirl wiggle inside the pipe bore
+          const wiggle = Math.sin(this.flushElapsed * 18 + i * 1.3) * 1.4;
+          n.x = pt.x - pt.ty * wiggle;
+          n.y = pt.y + pt.tx * wiggle;
+
+          if (n.pipeS >= pipe.totalLen) {
+            n.exitedPipe = true;
+          }
+        }
+      }
+
+      // Maintain flexible chain spacing for multi-node pieces while entering the throat
+      if (nodes.length > 1) {
+        for (let iter = 0; iter < 2; iter++) {
+          for (let i = 0; i < nodes.length - 1; i++) {
+            const a = nodes[i];
+            const b = nodes[i + 1];
+            if (a.exitedPipe || b.exitedPipe) continue;
+            if (a.inPipe && b.inPipe) {
+              // Keep nodes smoothly spaced in arc-length along the S-trap curve!
+              const targetGap = Math.max(5.5, (a.r + b.r) * 0.58);
+              const ds = a.pipeS - b.pipeS;
+              if (Math.abs(ds) > targetGap * 1.35) {
+                const pull = (ds - Math.sign(ds) * targetGap) * 0.28;
+                b.pipeS += pull;
+              }
+            } else if (!a.inPipe && !b.inPipe) {
+              const dx = b.x - a.x, dy = b.y - a.y;
+              const dist = Math.hypot(dx, dy) || 0.001;
+              const target = Math.max(5.5, (a.r + b.r) * 0.56);
+              const diff = (dist - target) / dist;
+              a.x += dx * diff * 0.35;
+              a.y += dy * diff * 0.35;
+              b.x -= dx * diff * 0.35;
+              b.y -= dy * diff * 0.35;
+            }
+          }
+        }
+      }
+    }
+
+    // Finish flush once all stool & toilet paper have physically exited the pipe (min 1.5s, max 4.2s)
+    if ((!anyActiveRemaining && this.flushElapsed >= 1.5) || this.flushElapsed >= 4.2) {
+      this.showResults();
+    }
   }
 
   updateExtrusion(dt, pf) {
@@ -1115,10 +1668,13 @@ class WellPoopGame {
 
       // Push existing nodes in active piece downward
       if (!this.activePiece) {
+        const minG = stool.minBreakGrams ?? 38;
+        const maxG = stool.maxBreakGrams ?? 76;
         this.activePiece = {
           nodes: [],
           grams: 0,
           stool: this.stool,
+          targetBreakGrams: minG + Math.random() * (maxG - minG),
         };
         this.currentPieceGrams = 0;
       }
@@ -1190,10 +1746,23 @@ class WellPoopGame {
           this.spawnSprayBead(pf, nodeRadius * 0.48, effectivePush);
         }
 
-        // Check natural breakage (pebble mode or gravity exceeding cohesion)
+        // Check natural breakage (pebble mode, random peristalsis segmentation, or hanging gravity!)
         const count = this.activePiece.nodes.length;
         if (stool.pelletMode && count >= 3) {
-          this.detachActivePiece(false);
+          this.detachActivePiece(false, false);
+          break;
+        }
+
+        // Realistic random natural breakage: real stool segments naturally instead of one infinite rope!
+        const minG = stool.minBreakGrams ?? 38;
+        const hitSegmentLimit = count >= 4 && this.activePiece.grams >= (this.activePiece.targetBreakGrams || 65);
+        const randomFracture =
+          count >= 4 &&
+          this.activePiece.grams >= minG * 0.58 &&
+          Math.random() < (stool.randomBreakChance ?? 0.24) * (0.14 + effectivePush * 0.14);
+
+        if (hitSegmentLimit || randomFracture) {
+          this.detachActivePiece(false, true);
           break;
         }
 
@@ -1202,7 +1771,7 @@ class WellPoopGame {
         const supported = lowestNode && (lowestNode.inWater || lowestNode.tappedShelf);
         const maxHangingNodes = Math.floor(5 + stool.cohesion * 24);
         if (!supported && count >= maxHangingNodes) {
-          this.detachActivePiece(false);
+          this.detachActivePiece(false, true);
           break;
         }
       }
@@ -1240,7 +1809,7 @@ class WellPoopGame {
     });
   }
 
-  detachActivePiece(byPinch) {
+  detachActivePiece(byPinch, isNaturalBreak = false) {
     if (!this.activePiece || this.activePiece.nodes.length === 0) {
       this.activePiece = null;
       return;
@@ -1251,6 +1820,15 @@ class WellPoopGame {
       // Taper the pinched tail slightly for nicer visuals!
       const tail = this.activePiece.nodes[this.activePiece.nodes.length - 1];
       if (tail) tail.r = Math.max(3.5, tail.r * 0.72);
+    } else if (isNaturalBreak) {
+      this.sound.playNaturalBreak();
+      const tail = this.activePiece.nodes[this.activePiece.nodes.length - 1];
+      if (tail) tail.r = Math.max(3.8, tail.r * 0.82);
+      if (this.elapsed - this.lastNaturalBreakTextAt >= 1.8) {
+        this.lastNaturalBreakTextAt = this.elapsed;
+        const pf = this.getPlayfield();
+        this.addFloatingText(pf.nozzleX, pf.nozzleY + 14, '✂️ 自然斷開！', '#92400E');
+      }
     }
     // Natural per-piece buoyancy variance so some pieces float higher and others hover/tilt mid-water
     const baseBuoy = this.stool.buoyancy ?? 1.0;
@@ -2316,21 +2894,27 @@ class WellPoopGame {
     // 2. Water deep body (behind stool? We draw back water, then stool, then translucent front water!)
     this.drawWaterBody(ctx, pf, true);
 
-    // 3. Stool pieces (falling + active)
+    // 3. Stool pieces (falling + active) & floating toilet paper sheets
     for (const piece of this.fallingPieces) {
-      this.drawStoolPiece(ctx, piece);
+      this.drawStoolPiece(ctx, piece, pf);
     }
     if (this.activePiece) {
-      this.drawStoolPiece(ctx, this.activePiece);
+      this.drawStoolPiece(ctx, this.activePiece, pf);
+    }
+    if (this.tpPieces.length > 0) {
+      this.drawToiletPaper(ctx, pf);
     }
 
-    // 4. Water front translucent shimmer & surface wave
+    // 4. Water front translucent shimmer & surface wave + S-trap rushing flush foam
     this.drawWaterBody(ctx, pf, false);
+    if (this.flushing && this.flushStreamParticles.length > 0) {
+      this.drawFlushStream(ctx, pf);
+    }
 
     // 5. Splash ripples & droplets
     this.drawParticles(ctx);
 
-    // 6. Toilet porcelain rim & butt/sphincter visual cue
+    // 6. Toilet porcelain rim, hinged lid & human silhouette
     this.drawToiletFrontAndNozzle(ctx, pf);
 
     // 7. Floating feedback texts
@@ -2350,8 +2934,10 @@ class WellPoopGame {
 
     ctx.restore();
 
-    // 8. Left & Right Dual Touch Sliders (always crisp on top!)
-    this.drawDualSliders(ctx);
+    // 8. Left & Right Dual Touch Sliders (only during pooping phase!)
+    if (this.ritualPhase === 'poop') {
+      this.drawDualSliders(ctx);
+    }
   }
 
   drawBathroomBg(ctx) {
@@ -2801,12 +3387,25 @@ class WellPoopGame {
     ctx.restore();
   }
 
-  drawStoolPiece(ctx, piece) {
-    const nodes = piece.nodes;
-    if (!nodes || nodes.length === 0) return;
+  drawStoolPiece(ctx, piece, pf) {
+    const rawNodes = piece.nodes;
+    if (!rawNodes || rawNodes.length === 0) return;
+    const nodes = rawNodes.filter((n) => !n.exitedPipe);
+    if (nodes.length === 0) return;
     const st = piece.stool || this.stool;
 
     ctx.save();
+    // Clip smoothly at drain exit so flushing logs disappear cleanly down the pipe!
+    if (pf) {
+      ctx.beginPath();
+      if (this.toilet.id === 'airplane') {
+        ctx.rect(pf.toX(0.18), 0, this.width, pf.floorY + 12);
+      } else {
+        ctx.rect(0, 0, this.width, pf.floorY + 2);
+      }
+      ctx.clip();
+    }
+
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       ctx.beginPath();
@@ -2819,6 +3418,8 @@ class WellPoopGame {
       for (let i = 0; i < nodes.length - 1; i++) {
         const a = nodes[i];
         const b = nodes[i + 1];
+        // Don't draw a stretched bridge across huge gaps if one node exited
+        if (Math.hypot(b.x - a.x, b.y - a.y) > (a.r + b.r) * 3.2) continue;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -2842,6 +3443,100 @@ class WellPoopGame {
       ctx.globalAlpha = 0.52;
       ctx.fill();
       ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  drawToiletPaper(ctx, pf) {
+    ctx.save();
+    if (pf) {
+      ctx.beginPath();
+      if (this.toilet.id === 'airplane') {
+        ctx.rect(pf.toX(0.18), 0, this.width, pf.floorY + 12);
+      } else {
+        ctx.rect(0, 0, this.width, pf.floorY + 2);
+      }
+      ctx.clip();
+    }
+
+    for (const tp of this.tpPieces) {
+      const visible = tp.nodes.filter((n) => !n.exitedPipe);
+      if (visible.length === 0) continue;
+
+      // Draw crumpled soft white tissue lobes joined together
+      if (visible.length >= 2) {
+        const a = visible[0], b = visible[1];
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = (a.r + b.r) * 0.92;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke();
+      }
+
+      for (const n of visible) {
+        ctx.beginPath();
+        ctx.ellipse(n.x, n.y, n.r * 1.15, n.r * 0.78, tp.rot || 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Subtle paper crinkle crease
+        ctx.beginPath();
+        ctx.moveTo(n.x - n.r * 0.45, n.y - 1);
+        ctx.quadraticCurveTo(n.x, n.y + 2, n.x + n.r * 0.45, n.y - 1);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Faint realistic smudge hint on early wipes (snowy clean on the final wipe!)
+      if (tp.stainAmt > 0.12 && visible[0]) {
+        const c = visible[0];
+        ctx.beginPath();
+        ctx.arc(c.x + 2, c.y, Math.max(2, c.r * 0.36 * tp.stainAmt), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(139, 90, 43, ${(0.32 * tp.stainAmt).toFixed(2)})`;
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  drawFlushStream(ctx, pf) {
+    const pipe = this.getFlushPipePath(pf);
+    ctx.save();
+    ctx.beginPath();
+    if (this.toilet.id === 'airplane') {
+      ctx.rect(pf.toX(0.18), 0, this.width, pf.floorY + 12);
+    } else {
+      ctx.rect(0, 0, this.width, pf.floorY + 2);
+    }
+    ctx.clip();
+
+    // Subtle rushing blue water glow inside the pipe during flush
+    ctx.beginPath();
+    pipe.points.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.30)';
+    ctx.lineWidth = pipe.halfWidth * 1.75;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Foam & bubble streaks racing along the S-trap centerline
+    for (const fp of this.flushStreamParticles) {
+      const pt = this.samplePipePoint(pipe, fp.s);
+      const px = pt.x - pt.ty * fp.offset;
+      const py = pt.y + pt.tx * fp.offset;
+      ctx.beginPath();
+      ctx.arc(px, py, fp.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${fp.alpha})`;
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -2915,7 +3610,7 @@ class WellPoopGame {
       ctx.stroke();
     }
 
-    // 2. Clean toilet seat caps on top of rim (rear cap visible behind person, front cap under thigh)
+    // 2. Clean toilet seat caps on top of rim + Animated Hinged Toilet Lid!
     if (t.posture === 'sit') {
       ctx.fillStyle = '#FFFFFF';
       ctx.strokeStyle = '#CBD5E1';
@@ -2926,30 +3621,70 @@ class WellPoopGame {
       this.roundRect(ctx, x(0.76), pf.rimY - 7, pf.width * 0.11, 8, 4);
       ctx.fill();
       ctx.stroke();
+
+      // Animated hinged toilet lid (upright -84 deg while open -> rotates flat 0 deg when closed!)
+      const hingeX = x(0.26);
+      const hingeY = pf.rimY - 6;
+      const lidLen = Math.max(60, x(0.87) - hingeX);
+      const lidAngle = -1.46 * (1 - this.lidProgress); // -84 deg -> 0 deg
+
+      ctx.save();
+      ctx.translate(hingeX, hingeY);
+      ctx.rotate(lidAngle);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = this.lidProgress > 0.85 ? '#6366F1' : '#94A3B8';
+      ctx.lineWidth = this.lidProgress > 0.85 ? 2.2 : 1.7;
+      this.roundRect(ctx, -4, -9, lidLen + 4, 9, 4.5);
+      ctx.fill();
+      ctx.stroke();
+      // Hinge pin dot
+      ctx.beginPath();
+      ctx.arc(0, -4.5, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#94A3B8';
+      ctx.fill();
+      ctx.restore();
     }
 
-    // 3. Draw proportionally accurate side-profile human silhouette!
+    // 3. Draw proportionally accurate side-profile human silhouette (with standing-up animation!)
     this.drawPersonSilhouette(ctx, pf);
 
-    // 4. Clean diagrammatic Aperture Gauge right at the exit nozzle
-    const openHalf = 3.5 + this.aperture * 13.5;
-    const ny = pf.nozzleY + 2;
-    ctx.beginPath();
-    ctx.moveTo(pf.nozzleX - openHalf, ny);
-    ctx.lineTo(pf.nozzleX + openHalf, ny);
-    ctx.strokeStyle = this.aperture > 0.08 ? '#F59E0B' : 'rgba(148, 163, 184, 0.7)';
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = 'round';
-    ctx.stroke();
+    // 3b. Brief wiping tissue motion sweep flash during wipe!
+    if (this.wipeAnimTimer > 0) {
+      const p = 1 - this.wipeAnimTimer / 0.28;
+      const wx = pf.nozzleX - 24 + p * 48;
+      const wy = pf.nozzleY + 4 + Math.sin(p * Math.PI) * 6;
+      ctx.save();
+      ctx.globalAlpha = Math.sin(p * Math.PI);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.5;
+      this.roundRect(ctx, wx - 11, wy - 6, 22, 12, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    ctx.beginPath();
-    ctx.moveTo(pf.nozzleX - openHalf, ny - 4);
-    ctx.lineTo(pf.nozzleX - openHalf, ny + 4);
-    ctx.moveTo(pf.nozzleX + openHalf, ny - 4);
-    ctx.lineTo(pf.nozzleX + openHalf, ny + 4);
-    ctx.strokeStyle = this.aperture > 0.08 ? '#D97706' : '#94A3B8';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    // 4. Clean diagrammatic Aperture Gauge right at the exit nozzle (pooping phase only!)
+    if (this.ritualPhase === 'poop') {
+      const openHalf = 3.5 + this.aperture * 13.5;
+      const ny = pf.nozzleY + 2;
+      ctx.beginPath();
+      ctx.moveTo(pf.nozzleX - openHalf, ny);
+      ctx.lineTo(pf.nozzleX + openHalf, ny);
+      ctx.strokeStyle = this.aperture > 0.08 ? '#F59E0B' : 'rgba(148, 163, 184, 0.7)';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(pf.nozzleX - openHalf, ny - 4);
+      ctx.lineTo(pf.nozzleX - openHalf, ny + 4);
+      ctx.moveTo(pf.nozzleX + openHalf, ny - 4);
+      ctx.lineTo(pf.nozzleX + openHalf, ny + 4);
+      ctx.strokeStyle = this.aperture > 0.08 ? '#D97706' : '#94A3B8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
@@ -2957,18 +3692,18 @@ class WellPoopGame {
   /**
    * Zoomed-in chunky side-profile human silhouette matching the user's reference proportions:
    * Focuses closely on the lower torso, hips, chunky bare thighs, resting elbow, and bunched-up
-   * dropped trousers gathered around the calves — upper torso crops cleanly at the top!
+   * dropped trousers gathered around the calves — smoothly stands up & pulls pants up during ritual!
    */
   drawPersonSilhouette(ctx, pf) {
     const t = this.toilet;
     const shockHop = this.buttShockTimer > 0 ? -Math.sin((this.buttShockTimer / 0.7) * Math.PI) * 10 : 0;
     const strainFrac = Math.min(1, this.strain / 100);
     const leanForward = this.force * 14;
+    const stand = this.standProgress || 0;
 
     const sr = Math.round(40 + strainFrac * 112);
     const sg = Math.round(45 - strainFrac * 18);
     const sb = Math.round(54 - strainFrac * 24);
-    const silColor = `rgb(${sr}, ${sg}, ${sb})`;
     // Smooth editorial fade-out at top edge so the zoomed-in cropped upper torso melts gracefully below HUD
     const fadeTop = pf.hudBottom + 6;
     const fadeSolid = pf.hudBottom + 68;
@@ -2982,10 +3717,50 @@ class WellPoopGame {
     ctx.rect(0, pf.hudBottom + 2, this.width, this.height - (pf.hudBottom + 2));
     ctx.clip();
 
-    ctx.translate(0, shockHop);
     ctx.fillStyle = silFill;
     ctx.strokeStyle = this.buttShockTimer > 0 ? '#38BDF8' : 'rgba(255,255,255,0.16)';
     ctx.lineWidth = this.buttShockTimer > 0 ? 2.6 : 1;
+
+    // Once stood up (> 0.55), draw the crisp standing silhouette beside the toilet (pants pulled neatly up!)
+    if (stand > 0.55) {
+      const alpha = Math.min(1, (stand - 0.55) / 0.45);
+      const floorY = t.posture === 'squat' ? pf.rimY : pf.floorY;
+      const standX = t.posture === 'squat' ? pf.toX(0.86) : pf.toX(1.04);
+      const s = Math.max(0.88, Math.min(1.2, pf.width / 260));
+      const riseEase = (1 - alpha) * 18;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(0, riseEase);
+      // Clean upright standing legs (trousers pulled all the way up!) + lower torso
+      ctx.beginPath();
+      ctx.moveTo(standX - 24 * s, pf.hudBottom - 20);
+      ctx.lineTo(standX + 26 * s, pf.hudBottom - 20);
+      ctx.lineTo(standX + 24 * s, floorY - 16 * s);
+      // Standing shoe
+      ctx.quadraticCurveTo(standX + 42 * s, floorY - 8 * s, standX + 34 * s, floorY + 2);
+      ctx.lineTo(standX - 22 * s, floorY + 2);
+      ctx.quadraticCurveTo(standX - 28 * s, floorY - 4 * s, standX - 22 * s, floorY - 16 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle trouser belt line showing pants pulled cleanly up!
+      ctx.beginPath();
+      ctx.moveTo(standX - 22 * s, pf.rimY - 62 * s);
+      ctx.lineTo(standX + 24 * s, pf.rimY - 62 * s);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // While rising (stand 0 -> 0.55), smoothly lift seated/squatting figure upward & forward-right off the seat!
+    const liftFrac = stand / 0.55;
+    ctx.globalAlpha = 1 - Math.max(0, (liftFrac - 0.5) * 1.4);
+    ctx.translate(liftFrac * 56, shockHop - liftFrac * 72);
 
     if (t.posture === 'squat') {
       // ---- ZOOMED-IN CHUNKY ASIAN SQUAT SILHOUETTE (with bunched-up pants at ankles!) ----

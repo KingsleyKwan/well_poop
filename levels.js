@@ -23,6 +23,10 @@ export const STOOL_TYPES = {
     scatterChance: 0.0,
     baseDensity: 1.0,
     buoyancy: 1.04,
+    wipesNeeded: 2,
+    minBreakGrams: 38,
+    maxBreakGrams: 76,
+    randomBreakChance: 0.24,
   },
   pebbles: {
     id: 'pebbles',
@@ -44,6 +48,10 @@ export const STOOL_TYPES = {
     scatterChance: 0.0,
     baseDensity: 1.35,
     buoyancy: 0.74,
+    wipesNeeded: 1,
+    minBreakGrams: 8,
+    maxBreakGrams: 18,
+    randomBreakChance: 0.55,
   },
   softserve: {
     id: 'softserve',
@@ -65,6 +73,10 @@ export const STOOL_TYPES = {
     scatterChance: 0.18,
     baseDensity: 0.88,
     buoyancy: 1.14,
+    wipesNeeded: 4,
+    minBreakGrams: 24,
+    maxBreakGrams: 52,
+    randomBreakChance: 0.38,
   },
   spicy: {
     id: 'spicy',
@@ -86,6 +98,10 @@ export const STOOL_TYPES = {
     scatterChance: 0.42,
     baseDensity: 0.80,
     buoyancy: 1.10,
+    wipesNeeded: 5,
+    minBreakGrams: 16,
+    maxBreakGrams: 38,
+    randomBreakChance: 0.52,
   },
   python: {
     id: 'python',
@@ -107,6 +123,10 @@ export const STOOL_TYPES = {
     scatterChance: 0.0,
     baseDensity: 1.25,
     buoyancy: 0.92,
+    wipesNeeded: 3,
+    minBreakGrams: 75,
+    maxBreakGrams: 140,
+    randomBreakChance: 0.16,
   }
 };
 
