@@ -762,6 +762,7 @@ body {
 .rank-B { background: #F3E8FF; color: #7E22CE; }
 .rank-C { background: #F5F5F4; color: #57534E; }
 .rank-D { background: #FEE2E2; color: #B91C1C; }
+.rank-F { background: #450A0A; color: #FCA5A5; border: 2px solid #EF4444; }
 
 .result-headline h2 {
   margin: 0;
@@ -803,6 +804,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.total-num.negative {
+  color: var(--accent-danger);
+}
+
 .score-breakdown {
   display: flex;
   flex-direction: column;
@@ -825,6 +830,16 @@ body {
   border-color: #BAE6FD;
 }
 
+.rip-row {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+}
+
+.penalty-row {
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+
 .row-title {
   font-size: 13px;
   font-weight: 800;
@@ -841,6 +856,14 @@ body {
   font-weight: 900;
   color: var(--accent-green);
   font-variant-numeric: tabular-nums;
+}
+
+.row-pts.negative {
+  color: var(--accent-danger);
+}
+
+#hud-dryness.penalty-text {
+  color: var(--accent-danger);
 }
 
 .result-actions {

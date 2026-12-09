@@ -124,6 +124,44 @@ export class SoundEngine {
     }
   }
 
+  // Olympic diving "Rip Entry" (壓水花) muted deep suction-bubble sound + sparkling chime
+  playRipEntry(score10 = 9.0) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // Soft deep underwater "thwip-bloop" (no loud surface slap!)
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+    osc.frequency.exponentialRampToValueAtTime(290, now + 0.13);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+
+    // Subtle Olympic sparkle ping for 8.5+ rip entry
+    if (score10 >= 8.5) {
+      const ping = this.ctx.createOscillator();
+      const pGain = this.ctx.createGain();
+      ping.type = 'triangle';
+      ping.frequency.setValueAtTime(score10 >= 9.6 ? 1046.5 : 880, now + 0.05);
+      pGain.gain.setValueAtTime(0.001, now + 0.05);
+      pGain.gain.linearRampToValueAtTime(0.075, now + 0.065);
+      pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      ping.connect(pGain);
+      pGain.connect(this.ctx.destination);
+      ping.start(now + 0.05);
+      ping.stop(now + 0.25);
+    }
+  }
+
   // Poseidon's kiss alert! Comical cold shock zap
   playSplashHit() {
     if (!this.enabled || !this.ctx) return;

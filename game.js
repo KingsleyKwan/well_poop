@@ -37,9 +37,13 @@ class WellPoopGame {
     this.elapsed = 0;
     this.outputGrams = 0;
     this.remainingGrams = 180;
-    this.dryness = 100; // 0..100
+    this.dryness = 100; // 0..100 visual bar
+    this.totalSplashDamage = 0; // uncapped damage: > 100 enters negative score penalty!
     this.splashHits = 0;
     this.maxSplashHeightPct = 0;
+    this.ripEntryCount = 0;
+    this.diveScores = [];
+    this.ripBonusPts = 0;
     this.strain = 0; // 0..100
     this.overstrainedTimer = 0;
     this.overstrainCount = 0;
@@ -66,6 +70,7 @@ class WellPoopGame {
     this.activePiece = null;
     this.fallingPieces = [];
     this.droplets = [];
+    this.bubbles = [];
     this.ripples = [];
     this.floatingTexts = [];
     this.waterNodes = [];
@@ -148,8 +153,12 @@ class WellPoopGame {
       resTimePts: document.getElementById('res-time-pts'),
       resVolVal: document.getElementById('res-vol-val'),
       resVolPts: document.getElementById('res-vol-pts'),
+      resSplashRow: document.getElementById('res-splash-row'),
       resSplashVal: document.getElementById('res-splash-val'),
       resSplashPts: document.getElementById('res-splash-pts'),
+      resRipRow: document.getElementById('res-rip-row'),
+      resRipVal: document.getElementById('res-rip-val'),
+      resRipPts: document.getElementById('res-rip-pts'),
       resBonusRow: document.getElementById('res-bonus-row'),
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
@@ -493,14 +502,19 @@ class WellPoopGame {
     this.outputGrams = 0;
     this.remainingGrams = targetGrams;
     this.dryness = 100;
+    this.totalSplashDamage = 0;
     this.splashHits = 0;
     this.maxSplashHeightPct = 0;
+    this.ripEntryCount = 0;
+    this.diveScores = [];
+    this.ripBonusPts = 0;
     this.strain = 0;
     this.overstrainedTimer = 0;
     this.overstrainCount = 0;
     this.pinchCount = 0;
     this.longestStreakGrams = 0;
     this.currentPieceGrams = 0;
+    this.zeroSplashDrops = 0;
     this.flushing = false;
     this.flushProgress = 0;
 
@@ -515,6 +529,7 @@ class WellPoopGame {
     this.activePiece = null;
     this.fallingPieces = [];
     this.droplets = [];
+    this.bubbles = [];
     this.ripples = [];
     this.floatingTexts = [];
     this.extrudeAccum = 0;
@@ -779,7 +794,7 @@ class WellPoopGame {
         if (n.y >= pf.waterY && n.x >= pf.poolLeftX - 8 && n.x <= pf.poolRightX + 8) {
           if (!n.inWater) {
             n.inWater = true;
-            this.handleNodeWaterEntry(n, speedPx * 0.42, pf);
+            this.handleNodeWaterEntry(n, speedPx * 0.42, pf, this.activePiece);
           }
           const floorY = pf.basinBottomY - n.r - 2;
           if (n.y > floorY) {
@@ -847,7 +862,7 @@ class WellPoopGame {
         nodes[i].vy *= 0.85;
         if (nodes[i].y >= pf.waterY && !nodes[i].splashed) {
           nodes[i].inWater = true;
-          this.handleNodeWaterEntry(nodes[i], 35, pf);
+          this.handleNodeWaterEntry(nodes[i], 35, pf, this.activePiece);
         }
       }
     }
@@ -910,7 +925,7 @@ class WellPoopGame {
           // Enter water?
           if (n.y >= pf.waterY && n.x >= pf.poolLeftX - 8 && n.x <= pf.poolRightX + 8) {
             n.inWater = true;
-            this.handleNodeWaterEntry(n, n.vy, pf);
+            this.handleNodeWaterEntry(n, n.vy, pf, piece);
           }
         } else {
           // Submerged physics: buoyancy & drag
@@ -1010,31 +1025,128 @@ class WellPoopGame {
     return points[points.length - 1].x;
   }
 
-  handleNodeWaterEntry(node, entryVy, pf) {
+  /**
+   * Olympic Diving "Rip Entry" (壓水花) Evaluator:
+   * Evaluates leading-tip sharpness, streamlined taper (narrow tip widening smoothly),
+   * and vertical entry alignment (low horizontal sway & vertical posture).
+   * High score (>= 7.6) suppresses 70-85% of upward splash jets and triggers underwater cavitation bubbles!
+   */
+  evaluateDiveEntry(piece, leadNode, entryVy) {
+    if (!piece) {
+      return { diveScore: 5.5, isRip: false, isCannonball: false, splashMult: 1.0 };
+    }
+    if (piece.diveResult) return piece.diveResult;
+
+    const nodes = piece.nodes || [leadNode];
+    const tipR = leadNode.r;
+    let maxR = tipR;
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i].r > maxR) maxR = nodes[i].r;
+    }
+
+    // 1. Tip Sharpness & Streamline Taper (0..1)
+    // Slim needle-tip (r <= 8px) breaks surface tension cleanly; blunt fat tip (r >= 14.5px) slams water!
+    const slimScore = Math.max(0, Math.min(1, (15.2 - tipR) / 8.2));
+    // Extra Olympic bonus if user sculpted a true torpedo/tapered tip (started narrow, opened wider)!
+    const taperBonus = (nodes.length >= 3 && tipR < maxR * 0.84) ? 0.16 : 0;
+    const tipScore = Math.min(1.0, slimScore + taperBonus);
+
+    // 2. Vertical Entry Alignment (0..1)
+    let anglePenalty = 0;
+    if (nodes.length >= 2) {
+      const a = nodes[0];
+      const b = nodes[Math.min(2, nodes.length - 1)];
+      const dx = Math.abs(b.x - a.x);
+      const dy = Math.max(4, Math.abs(b.y - a.y));
+      const tiltRatio = dx / dy; // 0 = dead vertical, 1 = 45deg sideways
+      anglePenalty = Math.min(0.65, tiltRatio * 0.72);
+    }
+    const driftPenalty = Math.min(0.4, Math.abs(leadNode.vx) / 140);
+    const verticalScore = Math.max(0.15, 1.0 - anglePenalty - driftPenalty);
+
+    // 3. Entry Control (0..1)
+    const controlled = entryVy < 260 ? 1.0 : Math.max(0.45, 1.0 - (entryVy - 260) / 420);
+
+    const raw10 = (tipScore * 0.56 + verticalScore * 0.30 + controlled * 0.14) * 10;
+    const diveScore = Math.round(Math.max(1.0, Math.min(10.0, raw10)) * 10) / 10;
+
+    const isRip = diveScore >= 7.6;
+    const isCannonball = diveScore < 4.8 && entryVy > 185;
+
+    // Rip Entry suppresses upward splash dramatically (0.16..0.34); Cannonball amplifies Worthington jet (1.35x)!
+    let splashMult = 1.0;
+    if (isRip) {
+      splashMult = 0.34 - Math.min(0.19, (diveScore - 7.6) * 0.08);
+    } else if (isCannonball) {
+      splashMult = 1.36;
+    }
+
+    piece.diveResult = { diveScore, isRip, isCannonball, splashMult };
+    if (piece.grams >= 8 || nodes.length >= 2) {
+      this.diveScores.push(diveScore);
+    }
+    return piece.diveResult;
+  }
+
+  handleNodeWaterEntry(node, entryVy, pf, piece) {
     if (node.splashed) return;
     node.splashed = true;
 
-    // Impact physics:
-    // Slimmer radius + slower entry = silent stealth entry!
-    // Thick chunk + high fall velocity = massive Poseidon's Kiss!
+    const firstNodeOfPiece = piece && !piece.diveEvaluated;
+    const dive = this.evaluateDiveEntry(piece, node, entryVy);
+    if (piece) piece.diveEvaluated = true;
+
+    // Impact physics modulated by Olympic Rip Entry (壓水花) fluid dynamics!
     const speedFactor = Math.max(0, (entryVy - 55) / 380);
     const radiusFactor = Math.pow(node.r / 11.5, 1.48);
     const impact = speedFactor * radiusFactor *
+      dive.splashMult *
       this.stool.splashFactor *
       this.toilet.splashBounce *
       this.waterDepth.splashMult;
 
-    // Disturb 1D water wave springs
+    // Disturb 1D water wave springs (Rip Entry creates minimal surface wave!)
     const poolW = Math.max(10, pf.poolRightX - pf.poolLeftX);
     const normIdx = (node.x - pf.poolLeftX) / poolW;
     const idx = Math.max(1, Math.min(this.waterNodeCount - 2, Math.floor(normIdx * this.waterNodeCount)));
-    const waveImpulse = Math.min(260, 22 + impact * 195) * this.waterDepth.waveHeightMult;
+    const waveImpulse = Math.min(260, (dive.isRip ? 10 : 22) + impact * 190) * this.waterDepth.waveHeightMult;
     this.waterNodes[idx].v += waveImpulse;
     if (idx > 1) this.waterNodes[idx - 1].v += waveImpulse * 0.55;
     if (idx < this.waterNodeCount - 2) this.waterNodes[idx + 1].v += waveImpulse * 0.55;
 
-    // Sound feedback
-    if (impact > 0.08) {
+    // Olympic Rip Entry celebration + underwater cavitation bubble plume!
+    if (firstNodeOfPiece && dive.isRip && (piece.grams >= 8 || piece.nodes.length >= 2)) {
+      this.ripEntryCount++;
+      const highDiveBonus = entryVy > 190 ? 12 : 0;
+      const pts = Math.round(14 + (dive.diveScore - 7.5) * 11 + highDiveBonus);
+      this.ripBonusPts = Math.min(180, this.ripBonusPts + pts);
+      this.sound.playRipEntry(dive.diveScore);
+
+      // Spawn underwater cavitation bubbles pulled down with the clean entry (iconic Olympic diving look!)
+      const bubbleCount = Math.min(16, 7 + Math.floor((dive.diveScore - 7) * 3));
+      for (let b = 0; b < bubbleCount; b++) {
+        this.bubbles.push({
+          x: node.x + (Math.random() - 0.5) * (node.r * 1.6),
+          y: pf.waterY + 4 + Math.random() * 14,
+          vx: (Math.random() - 0.5) * 36,
+          vy: 45 + Math.random() * 95, // initially dragged downward by cavitation wake, then floats up!
+          r: 1.8 + Math.random() * 2.8,
+          life: 0.75 + Math.random() * 0.65,
+          maxLife: 1.4,
+        });
+      }
+
+      const label = dive.diveScore >= 9.5
+        ? `🏅 滿分壓水 ${dive.diveScore.toFixed(1)}!`
+        : dive.diveScore >= 8.5
+          ? `🏅 完美壓水 ${dive.diveScore.toFixed(1)}!`
+          : `✨ 壓水成功 ${dive.diveScore.toFixed(1)}`;
+      const color = dive.diveScore >= 9.5 ? '#D97706' : '#0284C7';
+      this.addFloatingText(node.x, pf.waterY - 16, label, color);
+    } else if (firstNodeOfPiece && dive.isCannonball) {
+      this.sound.playPlop(Math.min(1.5, impact + 0.3));
+      this.addFloatingText(node.x, pf.waterY - 16, '💥 炸彈拍水！', '#EF4444');
+    } else if (impact > 0.08) {
       this.sound.playPlop(Math.min(1.4, impact));
     }
 
@@ -1043,28 +1155,27 @@ class WellPoopGame {
       x: node.x,
       y: pf.waterY,
       r: 4,
-      maxR: 18 + Math.min(48, impact * 42),
-      alpha: 0.75,
+      maxR: dive.isRip ? 16 + Math.min(20, impact * 22) : 18 + Math.min(50, impact * 44),
+      alpha: dive.isRip ? 0.85 : 0.75,
     });
 
-    // Spawn splash droplets if impact exceeds stealth threshold (throttled per burst)
+    // Spawn upward splash droplets if impact exceeds stealth threshold
     const nowT = this.elapsed;
     const recentSplash = (nowT - (this.lastSplashSpawnTime || -1)) < 0.14;
-    if (impact > 0.28) {
+    if (impact > 0.27) {
       this.lastSplashSpawnTime = nowT;
-      const baseCount = Math.min(8, Math.floor(2 + impact * 4.5));
+      const baseCount = Math.min(9, Math.floor(2 + impact * 4.8));
       const count = recentSplash ? Math.max(1, Math.floor(baseCount * 0.35)) : baseCount;
-      // Distance from water surface to butt danger zone
       const distToButt = Math.max(60, pf.waterY - pf.buttDangerY);
       const gDrop = 620;
 
       for (let i = 0; i < count; i++) {
-        // Central jet shoots highest (classic Worthington jet physics!)
-        const isJet = !recentSplash && i === 0 && impact > 0.56;
-        const speedBoost = isJet ? (0.86 + Math.random() * 0.26) : (0.42 + Math.random() * 0.42);
-        const launchVy = -(120 + Math.min(1.35, impact) * 295) * speedBoost * this.waterDepth.waveHeightMult;
+        // Central Worthington jet shoots highest — suppressed during Rip Entry, amplified on Cannonball!
+        const isJet = !dive.isRip && !recentSplash && i === 0 && (impact > 0.52 || dive.isCannonball);
+        const speedBoost = isJet ? (0.90 + Math.random() * 0.28) : (0.42 + Math.random() * 0.42);
+        const launchVy = -(120 + Math.min(1.45, impact) * 305) * speedBoost * this.waterDepth.waveHeightMult;
         const spreadVx = isJet
-          ? (Math.random() - 0.5) * 28
+          ? (Math.random() - 0.5) * 26
           : (Math.random() - 0.5) * (95 + impact * 105);
 
         this.droplets.push({
@@ -1072,19 +1183,18 @@ class WellPoopGame {
           y: pf.waterY - 2,
           vx: spreadVx,
           vy: launchVy,
-          r: isJet ? 4.3 : 2.3 + Math.random() * 2.1,
+          r: isJet ? 4.5 : 2.3 + Math.random() * 2.1,
           alpha: 0.92,
           hitButt: false,
           isJet,
         });
       }
 
-      // Track max estimated splash height percentage
-      const estPeakH = Math.pow(120 + Math.min(1.35, impact) * 295, 2) / (2 * gDrop);
+      const estPeakH = Math.pow(120 + Math.min(1.45, impact) * 305, 2) / (2 * gDrop);
       const pct = Math.min(130, Math.round((estPeakH / distToButt) * 100));
       if (pct > this.maxSplashHeightPct) this.maxSplashHeightPct = pct;
-    } else {
-      // Stealth silent drop!
+    } else if (!dive.isRip) {
+      // Quiet stealth entry
       this.zeroSplashDrops++;
       if (this.zeroSplashDrops % 6 === 1) {
         this.addFloatingText(node.x, pf.waterY - 14, '✨ 零水花！', '#0ea5e9');
@@ -1102,11 +1212,9 @@ class WellPoopGame {
       const accel = -k * nodes[i].h - damp * nodes[i].v;
       nodes[i].v += accel * dt;
       nodes[i].h += nodes[i].v * dt;
-      // Clamp extreme displacement
       nodes[i].h = Math.max(-28, Math.min(28, nodes[i].h));
     }
 
-    // Wave propagation passes
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < nodes.length; i++) {
         if (i > 0) {
@@ -1119,7 +1227,6 @@ class WellPoopGame {
         }
       }
     }
-    // Pin boundary edges softly
     nodes[0].h *= 0.5;
     nodes[nodes.length - 1].h *= 0.5;
   }
@@ -1134,25 +1241,32 @@ class WellPoopGame {
       d.x += d.vx * dt;
       d.y += d.vy * dt;
 
-      // Track live droplet height toward butt
       const distTotal = Math.max(40, playfield.waterY - playfield.buttDangerY);
       const currH = Math.max(0, playfield.waterY - d.y);
       const pct = Math.min(125, Math.round((currH / distTotal) * 100));
       if (pct > this.maxSplashHeightPct) this.maxSplashHeightPct = pct;
 
-      // Poseidon's Kiss hit check with fair 0.38s burst cooldown!
+      // Poseidon's Kiss hit check with fair 0.35s burst cooldown!
+      // Once drenched (totalSplashDamage > 100), extra hits actively deduct NEGATIVE penalty points!
       const nearButtX = Math.abs(d.x - playfield.nozzleX) < playfield.width * 0.24;
       if (!d.hitButt && !this.flushing && d.y <= playfield.buttDangerY && nearButtX) {
         d.hitButt = true;
-        if (this.elapsed - (this.lastButtHitTime || -1) >= 0.38) {
+        if (this.elapsed - (this.lastButtHitTime || -1) >= 0.35) {
           this.lastButtHitTime = this.elapsed;
           this.splashHits++;
-          const dmg = d.isJet ? 18 : 12;
-          this.dryness = Math.max(0, this.dryness - dmg);
+          const dmg = d.isJet ? 20 : 14;
+          this.totalSplashDamage += dmg;
+          this.dryness = Math.max(0, 100 - this.totalSplashDamage);
           this.buttShockTimer = 0.7;
           this.sound.playSplashHit();
           this.triggerShake(0.28, 7);
-          this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, '💦 彈到屎忽！', '#0284c7');
+
+          if (this.totalSplashDamage > 100) {
+            const ptsLost = Math.round(dmg * 3.2);
+            this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, `💦 濕透倒扣 -${ptsLost}分!`, '#EF4444');
+          } else {
+            this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, '💦 彈到身體！', '#0284c7');
+          }
         }
         this.droplets.splice(i, 1);
         continue;
@@ -1160,6 +1274,19 @@ class WellPoopGame {
 
       if (d.y > playfield.waterY + 12) {
         this.droplets.splice(i, 1);
+      }
+    }
+
+    // Update underwater cavitation bubbles (dragged down briefly, then rise buoyantly to surface!)
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const b = this.bubbles[i];
+      b.vy -= 175 * dt; // buoyancy pulls bubbles upward
+      b.vx *= Math.pow(0.25, dt);
+      b.x += (b.vx + Math.sin(this.elapsed * 9 + i) * 12) * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (b.life <= 0 || b.y <= playfield.waterY + 1 || b.y > playfield.basinBottomY - 2) {
+        this.bubbles.splice(i, 1);
       }
     }
 
@@ -1179,7 +1306,7 @@ class WellPoopGame {
   }
 
   addFloatingText(x, y, text, color) {
-    this.floatingTexts.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
+    this.floatingTexts.push({ x, y, text, color, life: 1.1, maxLife: 1.1 });
   }
 
   triggerShake(duration, intensity) {
@@ -1198,36 +1325,52 @@ class WellPoopGame {
     this.sound.playFlushAndWin(previewScore.total >= 620);
   }
 
-  // ---- Scoring Engine ----
+  // ---- Scoring Engine (with Olympic Rip Entry Bonus & Negative Splash Penalty!) ----
   computeScore() {
     const volRatio = Math.min(1, this.outputGrams / Math.max(1, this.targetGrams));
     const volPts = Math.round(volRatio * 400);
 
-    // Speed score (only counts proportionally to how much you actually excreted so instant-flush can't cheese!)
+    // Speed score
     const overTime = Math.max(0, this.elapsed - this.parTime);
     const timeWindow = Math.max(10, this.timeLimit - this.parTime);
     const rawTimeRatio = Math.max(0.15, 1 - (overTime / timeWindow) * 0.85);
     const timePts = Math.round(rawTimeRatio * 300 * Math.pow(volRatio, 1.35));
 
-    // Splash-free score
-    const splashPts = Math.round((this.dryness / 100) * 300);
+    // Splash-free score WITH REAL NEGATIVE PENALTY when too many splashes hit the body!
+    // 0..100 damage -> +300 down to 0; > 100 damage -> negative deduction (-3.2 pts per extra damage)!
+    const splashPts = this.totalSplashDamage <= 100
+      ? Math.round(((100 - this.totalSplashDamage) / 100) * 300)
+      : -Math.round((this.totalSplashDamage - 100) * 3.2);
+
+    const ripPts = Math.min(180, Math.round(this.ripBonusPts));
+    const avgDiveScore = this.diveScores.length > 0
+      ? Math.round((this.diveScores.reduce((a, b) => a + b, 0) / this.diveScores.length) * 10) / 10
+      : 0;
+
     const perfectDryBonus = (this.splashHits === 0 && volRatio >= 0.85) ? 100 : 0;
 
-    const total = volPts + timePts + splashPts + perfectDryBonus;
+    const total = volPts + timePts + splashPts + ripPts + perfectDryBonus;
 
-    let rank = 'D';
-    if (total >= 980) rank = 'S+';
+    let rank = 'F';
+    if (total >= 1020) rank = 'S+';
     else if (total >= 880) rank = 'S';
-    else if (total >= 760) rank = 'A';
-    else if (total >= 620) rank = 'B';
-    else if (total >= 450) rank = 'C';
+    else if (total >= 740) rank = 'A';
+    else if (total >= 580) rank = 'B';
+    else if (total >= 400) rank = 'C';
+    else if (total >= 180) rank = 'D';
 
     // Fun Cantonese title badge
     let badge = '穩陣如廁家';
-    if (volRatio < 0.45) {
+    if (splashPts < 0) {
+      badge = total < 0 ? '🌊 落湯雞・倒扣慘案' : '🌊 濕晒倒扣・海神苦主';
+    } else if (volRatio < 0.45) {
       badge = '急住走人・未痾完';
+    } else if (this.ripEntryCount >= 3 && this.splashHits === 0 && volRatio >= 0.9) {
+      badge = '🏅 奧運壓水花金牌宗師';
     } else if (this.splashHits === 0 && volRatio >= 0.95 && this.elapsed <= this.parTime) {
       badge = '🏆 零水花閃電宗師';
+    } else if (this.ripEntryCount >= 2 && avgDiveScore >= 8.2) {
+      badge = '🏅 跳水壓水花高手';
     } else if (this.splashHits === 0 && volRatio >= 0.9) {
       badge = '✨ 針尖入水・乾爽之神';
     } else if (this.splashHits >= 4) {
@@ -1247,6 +1390,8 @@ class WellPoopGame {
       volPts,
       timePts,
       splashPts,
+      ripPts,
+      avgDiveScore,
       perfectDryBonus,
       total,
       rank,
@@ -1258,10 +1403,9 @@ class WellPoopGame {
     this.state = 'result';
     const sc = this.computeScore();
 
-    // Save high score for campaign
     if (this.mode === 'campaign') {
       const lvl = CAMPAIGN_LEVELS[this.currentLevelIdx];
-      const prevBest = this.saveData.bestScores[lvl.id] || 0;
+      const prevBest = this.saveData.bestScores[lvl.id] ?? -9999;
       if (sc.total > prevBest) {
         this.saveData.bestScores[lvl.id] = sc.total;
         this.saveData.bestRanks[lvl.id] = sc.rank;
@@ -1275,10 +1419,12 @@ class WellPoopGame {
     this.dom.resRank.textContent = sc.rank;
     this.dom.resRank.className = `result-rank rank-${sc.rank.replace('+', 'plus')}`;
     this.dom.resTitle.textContent =
+      sc.splashPts < 0 ? '水花四濺・倒扣慘敗！' :
       this.finishReason === 'timeout' ? '時間到！沖廁結算' :
       sc.volRatio >= 0.95 ? '暢通無阻・完美完廁！' : '提早沖廁結算';
     this.dom.resBadge.textContent = sc.badge;
     this.dom.resTotalScore.textContent = `${sc.total}`;
+    this.dom.resTotalScore.classList.toggle('negative', sc.total < 0);
 
     this.dom.resTimeVal.textContent = `${this.elapsed.toFixed(1)} 秒 (目標 ${this.parTime}秒)`;
     this.dom.resTimePts.textContent = `+${sc.timePts}`;
@@ -1289,8 +1435,24 @@ class WellPoopGame {
     this.dom.resSplashVal.textContent =
       this.splashHits === 0
         ? `零彈中！乾爽度 100% (最高水花 ${this.maxSplashHeightPct}%)`
-        : `彈中屁股 ${this.splashHits} 次 · 乾爽度 ${Math.round(this.dryness)}%`;
-    this.dom.resSplashPts.textContent = `+${sc.splashPts}`;
+        : sc.splashPts < 0
+          ? `彈中身體 ${this.splashHits} 次 · 濕透觸發倒扣分！`
+          : `彈中身體 ${this.splashHits} 次 · 乾爽度 ${Math.round(this.dryness)}%`;
+    this.dom.resSplashPts.textContent = sc.splashPts < 0 ? `${sc.splashPts}` : `+${sc.splashPts}`;
+    this.dom.resSplashPts.classList.toggle('negative', sc.splashPts < 0);
+    if (this.dom.resSplashRow) {
+      this.dom.resSplashRow.classList.toggle('penalty-row', sc.splashPts < 0);
+    }
+
+    if (this.dom.resRipVal && this.dom.resRipPts) {
+      this.dom.resRipVal.textContent =
+        this.ripEntryCount > 0
+          ? `壓水成功 ${this.ripEntryCount} 次 · 入水平均 ${sc.avgDiveScore.toFixed(1)}/10`
+          : this.diveScores.length > 0
+            ? `入水平均 ${sc.avgDiveScore.toFixed(1)}/10 (試吓窄口尖頭垂直入水!)`
+            : '尚未記錄入水動作';
+      this.dom.resRipPts.textContent = `+${sc.ripPts}`;
+    }
 
     if (sc.perfectDryBonus > 0) {
       this.dom.resBonusRow.classList.remove('hidden');
@@ -1317,7 +1479,14 @@ class WellPoopGame {
     this.dom.hudGrams.textContent = `${Math.round(this.outputGrams)}/${this.targetGrams}g (${pct}%)`;
     this.dom.hudProgressFill.style.width = `${pct}%`;
 
-    this.dom.hudDryness.textContent = `${Math.round(this.dryness)}%`;
+    if (this.totalSplashDamage > 100) {
+      const pen = Math.round((this.totalSplashDamage - 100) * 3.2);
+      this.dom.hudDryness.textContent = `濕透 -${pen}分`;
+      this.dom.hudDryness.classList.add('penalty-text');
+    } else {
+      this.dom.hudDryness.textContent = `${Math.round(this.dryness)}%`;
+      this.dom.hudDryness.classList.remove('penalty-text');
+    }
     this.dom.hudDrynessFill.style.width = `${Math.round(this.dryness)}%`;
     this.dom.hudDrynessFill.classList.toggle('danger', this.dryness < 60);
 
@@ -1883,6 +2052,18 @@ class WellPoopGame {
 
   drawParticles(ctx) {
     ctx.save();
+    // Underwater cavitation bubbles (Olympic Rip Entry wake!)
+    for (const b of this.bubbles) {
+      const alpha = Math.max(0, Math.min(0.85, b.life / b.maxLife));
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.55})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(224, 242, 254, ${alpha})`;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
     for (const r of this.ripples) {
       ctx.beginPath();
       ctx.ellipse(r.x, r.y, r.r, r.r * 0.28, 0, 0, Math.PI * 2);

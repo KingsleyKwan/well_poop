@@ -334,7 +334,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 180,
     parTime: 16,
     timeLimit: 45,
-    tip: '左手開細少少 + 右手溫柔推，拉長貼近水面再收緊左手夾斷！'
+    tip: '左手先窄口塑出「尖頭」垂直入水，即可觸發跳水「壓水花」加分！彈濕身體太多次會倒扣分！'
   },
   {
     id: 2,
