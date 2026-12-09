@@ -1209,7 +1209,7 @@ class WellPoopGame {
     const stoolShortTag = stool.tag.includes('·') ? stool.tag.split('·')[1].trim() : stool.tag;
     this.dom.storyComboTags.innerHTML = `
       <span>${stoolShortTag}</span>
-      <span>${depth.name}</span>
+      <span>${toilet.isDryPit ? '無水乾坑' : depth.name}</span>
       <span>目標 ${lvl.targetGrams}g</span>
       <span>達標 ${lvl.parTime}s</span>
     `;
@@ -1640,7 +1640,9 @@ class WellPoopGame {
     const dispPx = Math.max(0, Math.min(maxRise, this.waterDisplacementPx || 0));
     const waveLiftPx = this.toilet.isOpenSea ? (this.oceanWaveSurge || 0) : 0;
     const clogRisePx = this.cloggedActive ? Math.min((baseWaterY - rimY) * 0.52, 42) : 0;
-    const waterY = Math.max(rimY + 14, baseWaterY - dispPx - waveLiftPx - clogRisePx);
+    const waterY = this.toilet.isDryPit
+      ? top + this.toilet.basinBottomY * height
+      : Math.max(rimY + 14, baseWaterY - dispPx - waveLiftPx - clogRisePx);
     const waterNormY = (waterY - top) / height;
 
     return {
@@ -2543,10 +2545,11 @@ class WellPoopGame {
 
   updateToiletPaper(dt, pf) {
     const gravity = 220; // Light fluttering paper!
+    const isDry = Boolean(this.toilet && this.toilet.isDryPit);
     for (const tp of this.tpPieces) {
       const nodes = tp.nodes;
       for (const n of nodes) {
-        const localWaterY = pf.waterY + this.sampleWaterWaveAtX(n.x, pf);
+        const localWaterY = isDry ? (pf.basinBottomY - 4) : (pf.waterY + this.sampleWaterWaveAtX(n.x, pf));
         const overPool = n.x >= pf.poolLeftX - 8 && n.x <= pf.poolRightX + 8;
         if (!n.inWater) {
           n.vy += gravity * dt;
@@ -2556,10 +2559,22 @@ class WellPoopGame {
           n.y += n.vy * dt;
           this.collideNodeWithShelf(n, pf, dt);
           this.collideNodeWithWalls(n, pf);
-          if (n.y + 3 >= localWaterY && overPool) {
+          if (isDry) {
+            if (n.y >= pf.basinBottomY - 4) {
+              n.y = pf.basinBottomY - 4;
+              n.vy = 0;
+              n.vx *= 0.4;
+              n.inWater = true; // settled on dry pit floor
+            }
+          } else if (n.y + 3 >= localWaterY && overPool) {
             n.inWater = true;
             n.vy *= 0.2;
           }
+        } else if (isDry) {
+          // Resting dryly on pit floor
+          n.y = Math.min(n.y, pf.basinBottomY - 4);
+          n.vx *= 0.6;
+          n.vy = 0;
         } else {
           // Floats lightly right on top of the water surface!
           const targetY = localWaterY + 1;
@@ -2989,7 +3004,15 @@ class WellPoopGame {
         this.collideNodeWithShelf(n, pf, dt);
         this.collideNodeWithWalls(n, pf);
 
-        if (n.y >= pf.waterY && n.x >= pf.poolLeftX - 8 && n.x <= pf.poolRightX + 8) {
+        if (this.toilet.isDryPit) {
+          const floorY = pf.basinBottomY - n.r - 2;
+          if (n.y > floorY) {
+            n.y = floorY;
+            n.settledDry = true;
+            // Coil gently sideways on dry pit floor
+            n.x += (i % 2 === 0 ? 1 : -1) * deltaY * 0.45;
+          }
+        } else if (n.y >= pf.waterY && n.x >= pf.poolLeftX - 8 && n.x <= pf.poolRightX + 8) {
           if (!n.inWater) {
             n.inWater = true;
             this.handleNodeWaterEntry(n, speedPx * 0.42, pf, this.activePiece);
@@ -3118,7 +3141,7 @@ class WellPoopGame {
 
         // Weight break check if hanging freely in air
         const lowestNode = this.activePiece.nodes[0];
-        const supported = lowestNode && (lowestNode.inWater || lowestNode.tappedShelf);
+        const supported = lowestNode && (lowestNode.inWater || lowestNode.tappedShelf || lowestNode.settledDry);
         const maxHangingNodes = Math.floor(5 + stool.cohesion * 24);
         if (!supported && count >= maxHangingNodes) {
           this.detachActivePiece(false, true);
@@ -3130,7 +3153,7 @@ class WellPoopGame {
       const nodes = this.activePiece.nodes;
       for (let i = 0; i < nodes.length - 1; i++) {
         nodes[i].vy *= 0.85;
-        if (nodes[i].y >= pf.waterY && !nodes[i].splashed) {
+        if (!this.toilet.isDryPit && nodes[i].y >= pf.waterY && !nodes[i].splashed) {
           nodes[i].inWater = true;
           this.handleNodeWaterEntry(nodes[i], 35, pf, this.activePiece);
         }
@@ -3242,7 +3265,25 @@ class WellPoopGame {
         const localWaterY = pf.waterY + this.sampleWaterWaveAtX(n.x, pf);
         const overPool = n.x >= pf.poolLeftX - 10 && n.x <= pf.poolRightX + 10;
 
-        if (!n.inWater) {
+        if (this.toilet.isDryPit) {
+          // Waterless dry pit: fall freely under gravity and settle/pile cleanly on dry pit floor!
+          n.vy += gravity * dt;
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+          n.vx *= 0.96;
+          this.collideNodeWithWalls(n, pf);
+          const pitFloorY = pf.basinBottomY - n.r - 2;
+          if (n.y >= pitFloorY) {
+            if (!piece.dryLanded && n.vy > 70) {
+              piece.dryLanded = true;
+              this.sound.playCeramicTap();
+            }
+            n.y = pitFloorY;
+            n.vy = 0;
+            n.vx *= 0.65;
+            n.settledDry = true;
+          }
+        } else if (!n.inWater) {
           n.vy += gravity * dt;
           n.x += n.vx * dt;
           n.y += n.vy * dt;
@@ -3422,6 +3463,10 @@ class WellPoopGame {
   }
 
   updateWaterDisplacement(dt, pf) {
+    if (this.toilet && this.toilet.isDryPit) {
+      this.waterDisplacementPx = 0;
+      return;
+    }
     let subArea = 0;
     const addNodes = (nodes) => {
       for (let i = 0; i < nodes.length; i++) {
@@ -3567,6 +3612,7 @@ class WellPoopGame {
   }
 
   handleNodeWaterEntry(node, entryVy, pf, piece) {
+    if (this.toilet && this.toilet.isDryPit) return;
     if (node.splashed) return;
     node.splashed = true;
 
@@ -4621,7 +4667,8 @@ class WellPoopGame {
     ctx.fillText(badgeFit.text, heroX + 18, 276);
 
     // 5. Scene Strip
-    const sceneText = `📍 場景：${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}（${this.waterDepth.name} · ${this.targetGrams}g）`;
+    const depthLabel = this.toilet.isDryPit ? '無水乾坑' : this.waterDepth.name;
+    const sceneText = `📍 場景：${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}（${depthLabel} · ${this.targetGrams}g）`;
     rr(68, 314, W - 136, 66, 18);
     ctx.fillStyle = '#F7F3EC';
     ctx.fill();
@@ -6343,43 +6390,96 @@ class WellPoopGame {
       this.drawWesternCrossSectionBack(ctx, pf, t);
     }
 
-    // Subtle splash danger line right below seat opening
-    ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(pf.toX(0.34), pf.buttDangerY);
-    ctx.lineTo(pf.toX(0.76), pf.buttDangerY);
-    ctx.strokeStyle = this.buttShockTimer > 0
-      ? 'rgba(14, 165, 233, 0.95)'
-      : 'rgba(14, 165, 233, 0.28)';
-    ctx.lineWidth = this.buttShockTimer > 0 ? 2.5 : 1.4;
-    ctx.stroke();
-    ctx.restore();
+    // Subtle splash danger line right below seat opening (omitted on waterless dry pits!)
+    if (!t.isDryPit) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pf.toX(0.34), pf.buttDangerY);
+      ctx.lineTo(pf.toX(0.76), pf.buttDangerY);
+      ctx.strokeStyle = this.buttShockTimer > 0
+        ? 'rgba(14, 165, 233, 0.95)'
+        : 'rgba(14, 165, 233, 0.28)';
+      ctx.lineWidth = this.buttShockTimer > 0 ? 2.5 : 1.4;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.restore();
   }
 
   drawMarathonToiletBack(ctx, pf) {
     const x = (nx) => pf.toX(nx);
-    const ty = (u) => pf.rimY + u * (pf.floorY - pf.rimY);
     ctx.save();
-    // Molded dark blue-grey portable plastic bench & deep chemical tank cutaway
+
+    // Molded dark blue-grey portable plastic squat base enclosing a DRY holding pit underneath!
     ctx.fillStyle = '#475569';
     ctx.strokeStyle = '#1E293B';
     ctx.lineWidth = 2;
-    this.roundRect(ctx, x(0.14), ty(0.0), x(0.86) - x(0.14), pf.floorY - pf.rimY, 10);
+    this.roundRect(ctx, x(0.04), pf.rimY, x(0.96) - x(0.04), pf.floorY - pf.rimY, 8);
     ctx.fill();
     ctx.stroke();
 
-    // Inner dark pit opening
-    ctx.fillStyle = '#1E293B';
+    // Raised plastic squat deck footrest plates on left & right of the drop hole
+    ctx.fillStyle = '#64748B';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.6;
+    this.roundRect(ctx, x(0.05), pf.rimY - 5, x(0.28) - x(0.05), 11, 4);
+    ctx.fill();
+    ctx.stroke();
+    this.roundRect(ctx, x(0.66), pf.rimY - 5, x(0.95) - x(0.66), 11, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Anti-slip molded plastic tread ridges on the right footrest (where feet plant!)
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+    ctx.lineWidth = 1.6;
+    for (let nx = 0.70; nx <= 0.88; nx += 0.045) {
+      ctx.beginPath();
+      ctx.moveTo(x(nx), pf.rimY - 3);
+      ctx.lineTo(x(nx), pf.rimY + 3);
+      ctx.stroke();
+    }
+
+    // Deep DRY dark holding pit cavity (ZERO water!)
+    const pitGrad = ctx.createLinearGradient(0, pf.rimY, 0, pf.basinBottomY);
+    pitGrad.addColorStop(0, '#1E293B');
+    pitGrad.addColorStop(0.6, '#0F172A');
+    pitGrad.addColorStop(1, '#090D16');
+    ctx.fillStyle = pitGrad;
     ctx.beginPath();
-    ctx.moveTo(x(0.30), ty(0.04));
-    ctx.lineTo(x(0.80), ty(0.04));
-    ctx.lineTo(x(0.72), pf.basinBottomY);
-    ctx.lineTo(x(0.33), pf.basinBottomY);
+    ctx.moveTo(x(0.28), pf.rimY + 2);
+    ctx.lineTo(x(0.66), pf.rimY + 2);
+    ctx.lineTo(x(0.69), pf.basinBottomY);
+    ctx.lineTo(x(0.25), pf.basinBottomY);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Subtle dry pit bottom plastic floor line
+    ctx.beginPath();
+    ctx.moveTo(x(0.25), pf.basinBottomY);
+    ctx.lineTo(x(0.69), pf.basinBottomY);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Faint cartoon greenish stink waves rising from the dry pit!
+    const t = performance.now() * 0.0028;
+    ctx.strokeStyle = 'rgba(132, 204, 22, 0.24)';
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const sx = x(0.36 + i * 0.11);
+      const baseY = pf.basinBottomY - 14 - ((t * 16 + i * 18) % 44);
+      ctx.beginPath();
+      ctx.moveTo(sx, baseY + 14);
+      ctx.quadraticCurveTo(sx - 5, baseY + 7, sx, baseY);
+      ctx.quadraticCurveTo(sx + 5, baseY - 7, sx, baseY - 14);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -6715,6 +6815,7 @@ class WellPoopGame {
 
   drawWaterBody(ctx, pf, isBackPass) {
     const t = this.toilet;
+    if (t && t.isDryPit) return; // Waterless dry pit — zero water!
     const x = (nx) => pf.toX(nx);
     const ty = (u) => pf.rimY + u * (pf.floorY - pf.rimY);
     const leftX = pf.poolLeftX;
