@@ -107,10 +107,22 @@ class WellPoopGame {
     this.roachRoll = false;
     this.roachTriggered = false;
     this.roachActive = false;
+    this.roachState = 'idle'; // 'idle' | 'entering' | 'paused' | 'fleeing' | 'squashed'
+    this.roachOutcome = 'none'; // 'none' | 'squashed' | 'missed' | 'escaped'
     this.roachX = 0;
+    this.roachStopX = 0;
     this.roachDir = -1;
     this.roachPauseTimer = 0;
+    this.roachPauseMax = 1.15;
+    this.roachFleeElapsed = 0;
+    this.roachSwatTimer = 0;
+    this.roachSwatX = 0;
+    this.roachSwatHit = false;
+    this.roachSquashFade = 0;
+    this.roachLostBalance = false;
     this.roachTriggerPct = 0.4;
+    this.balanceLossTimer = 0;
+    this.balanceLossDir = 1;
 
     // 7 additional hidden Easter eggs (Blackout, Door Open, Door Knock, Earthquake, Clogged, No Water, Dragonfruit)
     this.blackoutRoll = false;
@@ -715,6 +727,13 @@ class WellPoopGame {
 
     const rect = this.canvas.getBoundingClientRect();
     const localX = e.clientX - rect.left;
+    const localY = e.clientY - rect.top;
+
+    // Interactive Cockroach Easter Egg: tapping the "?!" bubble or roach stomps/slaps it!
+    if (this.tryTapRoach(localX, localY)) {
+      return;
+    }
+
     const isLeft = localX < rect.width * 0.5;
 
     if (isLeft && this.leftPointerId === null) {
@@ -1222,14 +1241,26 @@ class WellPoopGame {
     this.phoneRot = 0;
     this.phoneFade = 0;
 
-    // 6. 3.8% chance on non-airplane toilets for Bathroom Cockroach cameo!
+    // 6. 3.8% chance on non-airplane toilets for Bathroom Cockroach cameo (clickable to stomp/slap!)
     this.roachRoll = (this.toilet.id !== 'airplane' && this.toilet.id !== 'seaside' && !this.phoneRoll && Math.random() < 0.038);
     this.roachTriggered = false;
     this.roachActive = false;
+    this.roachState = 'idle';
+    this.roachOutcome = 'none';
     this.roachX = 0;
+    this.roachStopX = 0;
     this.roachDir = -1;
     this.roachPauseTimer = 0;
+    this.roachPauseMax = 1.15;
+    this.roachFleeElapsed = 0;
+    this.roachSwatTimer = 0;
+    this.roachSwatX = 0;
+    this.roachSwatHit = false;
+    this.roachSquashFade = 0;
+    this.roachLostBalance = false;
     this.roachTriggerPct = 0.25 + Math.random() * 0.35;
+    this.balanceLossTimer = 0;
+    this.balanceLossDir = 1;
 
     // 7. 4.5% chance on non-spicy stools for Dragonfruit RED poop ("昨晚食咗紅肉火龍果!")
     this.dragonfruitActive = (this.stool.id !== 'spicy' && Math.random() < 0.045);
@@ -1350,6 +1381,9 @@ class WellPoopGame {
     const top = hudBottom + (availH - height) * 0.56;
 
     const turbX = this.turbulenceOffset * bowlWidth * 0.04;
+    const balanceSwayX = this.balanceLossTimer > 0
+      ? Math.sin(this.elapsed * 18.5) * 14 * Math.min(1, this.balanceLossTimer / 1.35) * this.balanceLossDir
+      : 0;
     const baseWaterNormY = Math.max(0.46, Math.min(0.84, this.toilet.waterSurfaceY + this.waterDepth.depthOffset));
     const rimY = top + (this.toilet.rimY ?? 0.36) * height;
     const baseWaterY = top + baseWaterNormY * height;
@@ -1368,9 +1402,10 @@ class WellPoopGame {
       width: bowlWidth,
       height,
       turbX,
+      balanceSwayX,
       toX: (nx) => left + nx * bowlWidth + turbX,
       toY: (ny) => top + ny * height,
-      nozzleX: left + (this.toilet.nozzleX ?? 0.49) * bowlWidth + turbX * 0.3,
+      nozzleX: left + (this.toilet.nozzleX ?? 0.49) * bowlWidth + turbX * 0.3 + balanceSwayX,
       nozzleY: top + (this.toilet.nozzleY ?? 0.365) * height,
       buttDangerY: top + (this.toilet.buttDangerY ?? 0.405) * height,
       rimY,
@@ -1426,6 +1461,7 @@ class WellPoopGame {
       this.strain = Math.max(0, this.strain - 40 * dt);
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
       if (this.buttShockTimer > 0) this.buttShockTimer = Math.max(0, this.buttShockTimer - dt);
+      if (this.balanceLossTimer > 0) this.balanceLossTimer = Math.max(0, this.balanceLossTimer - dt);
 
       this.updateFallingPieces(dt, pf);
       this.updateToiletPaper(dt, pf);
@@ -1455,6 +1491,16 @@ class WellPoopGame {
     this.elapsed += dt;
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
     if (this.buttShockTimer > 0) this.buttShockTimer = Math.max(0, this.buttShockTimer - dt);
+    if (this.balanceLossTimer > 0) {
+      this.balanceLossTimer = Math.max(0, this.balanceLossTimer - dt);
+      // Losing balance causes a comical mid-seat wobble: subtle involuntary twitch + water slosh!
+      const wob = Math.sin(this.elapsed * 22) * (this.balanceLossTimer / 1.35);
+      this.force = Math.max(0, Math.min(1, this.force + wob * 0.12));
+      if (this.waterNodes.length >= 6) {
+        this.waterNodes[2].v += wob * 90 * dt;
+        this.waterNodes[this.waterNodes.length - 3].v -= wob * 90 * dt;
+      }
+    }
 
     // Airplane turbulence (dramatically amplified during Severe Turbulence Easter Egg!)
     if (this.toilet.turbulence > 0) {
@@ -1522,7 +1568,9 @@ class WellPoopGame {
     this.updateEasterEggEvents(dt, pf);
 
     // Mood expression
-    if (this.buttShockTimer > 0 || this.severeTurbTimer > 0 || this.phoneState === 'falling') {
+    if (this.balanceLossTimer > 0) {
+      this.expression = '😵';
+    } else if (this.buttShockTimer > 0 || this.severeTurbTimer > 0 || this.phoneState === 'falling') {
       this.expression = '😱';
     } else if (this.overstrainedTimer > 0 || this.strain > 75) {
       this.expression = '🥵';
@@ -1620,34 +1668,55 @@ class WellPoopGame {
       this.phoneFade = Math.max(0, this.phoneFade - dt);
     }
 
-    // 3. Bathroom Cockroach Cameo ("廁所小強路過打招呼!")
+    // 3. Interactive Bathroom Cockroach ("廁所小強路過！快撳 ?! 拍死佢！")
     if (this.roachRoll && !this.roachTriggered && progress >= this.roachTriggerPct) {
       this.roachTriggered = true;
       this.roachActive = true;
+      this.roachState = 'entering';
+      this.roachOutcome = 'none';
       this.roachX = this.width + 18;
+      this.roachStopX = pf.toX(0.79);
       this.roachDir = -1;
       this.roachPauseTimer = 0;
+      this.roachFleeElapsed = 0;
       this.buttShockTimer = Math.max(this.buttShockTimer, 0.55);
       this.sound.playEasterEgg();
-      this.addFloatingText(pf.toX(0.76), pf.floorY - 26, '🪳 隱藏彩蛋！廁所小強路過打招呼！！', '#7C3AED');
+      this.addFloatingText(pf.toX(0.74), pf.floorY - 34, '🪳 小強出現！快撳「?!」拍死佢！', '#7C3AED');
+    }
+    if (this.roachSwatTimer > 0) {
+      this.roachSwatTimer = Math.max(0, this.roachSwatTimer - dt);
     }
     if (this.roachActive) {
       const stopX = pf.toX(0.79);
-      if (this.roachDir < 0) {
-        this.roachX -= 92 * dt;
+      this.roachStopX = stopX;
+      if (this.roachState === 'entering') {
+        this.roachX -= 110 * dt;
         if (this.roachX <= stopX) {
           this.roachX = stopX;
           this.roachDir = 0;
-          this.roachPauseTimer = 1.35; // pauses and stares up curiously with "?!"
+          this.roachState = 'paused';
+          this.roachPauseTimer = this.roachPauseMax; // clickable reaction window with "?!" bubble!
         }
-      } else if (this.roachDir === 0) {
+      } else if (this.roachState === 'paused') {
         this.roachPauseTimer -= dt;
         if (this.roachPauseTimer <= 0) {
+          this.roachState = 'fleeing';
           this.roachDir = 1;
+          this.roachFleeElapsed = 0;
         }
-      } else {
-        this.roachX += 165 * dt; // bolts away!
-        if (this.roachX > this.width + 28) {
+      } else if (this.roachState === 'fleeing') {
+        this.roachFleeElapsed += dt;
+        const fleeSpeed = this.roachOutcome === 'missed' ? 295 : 195;
+        this.roachX += fleeSpeed * dt; // bolts away!
+        if (this.roachX > this.width + 32) {
+          if (this.roachOutcome === 'none') this.roachOutcome = 'escaped';
+          if (this.roachSwatTimer <= 0) {
+            this.roachActive = false;
+          }
+        }
+      } else if (this.roachState === 'squashed') {
+        this.roachSquashFade = Math.max(0, this.roachSquashFade - dt);
+        if (this.roachSquashFade <= 0) {
           this.roachActive = false;
         }
       }
@@ -1776,6 +1845,86 @@ class WellPoopGame {
     this.triggerShake(0.24, 6);
     const pf = this.getPlayfield();
     this.addFloatingText(pf.toX(0.70), pf.rimY - 18, '🦵 砰！神腿頂門成功！+92分！', '#10B981');
+  }
+
+  tryTapRoach(localX, localY) {
+    if (!this.roachActive || this.roachState === 'squashed' || this.roachOutcome !== 'none') {
+      return false;
+    }
+    const pf = this.getPlayfield();
+    const roachY = pf.floorY - 4;
+    const bubbleY = roachY - 30;
+
+    // Generous mobile tap hitbox covering both the roach body and the clickable "?!" bubble
+    const nearRoach = Math.hypot(localX - this.roachX, localY - roachY) <= 56;
+    const nearBubble = Math.hypot(localX - this.roachX, localY - bubbleY) <= 54;
+    // Also catch late taps aimed at where the "?!" bubble just was during early flee!
+    const nearLateSpot = (
+      this.roachState === 'fleeing' &&
+      this.roachFleeElapsed <= 0.95 &&
+      (Math.hypot(localX - this.roachStopX, localY - bubbleY) <= 56 ||
+       Math.hypot(localX - this.roachStopX, localY - roachY) <= 56)
+    );
+
+    if (!nearRoach && !nearBubble && !nearLateSpot) return false;
+
+    // Fast reaction -> SPLAT! Instant KO!
+    const canKillNow = (
+      (this.roachState === 'entering' && this.roachX <= this.width - 8) ||
+      (this.roachState === 'paused' && this.roachPauseTimer > 0.22)
+    );
+
+    if (canKillNow) {
+      this.roachState = 'squashed';
+      this.roachOutcome = 'squashed';
+      this.roachSwatTimer = 0.65;
+      this.roachSwatX = this.roachX;
+      this.roachSwatHit = true;
+      this.roachSquashFade = 4.2;
+      this.sound.playRoachSlap(true);
+      this.triggerShake(0.22, 6.5);
+      this.addFloatingText(this.roachX - 10, pf.floorY - 52, '💥🩴 啪！極速一拍 KO 小強！+128分！', '#10B981');
+      return true;
+    }
+
+    // Too slow (tail end of pause as it twitches to bolt, or already bolting) -> WHIFF MISS!
+    this.roachState = 'fleeing';
+    this.roachDir = 1;
+    this.roachOutcome = 'missed';
+    this.roachSwatTimer = 0.62;
+    this.roachSwatX = nearLateSpot ? this.roachStopX : localX;
+    this.roachSwatHit = false;
+    this.sound.playRoachSlap(false);
+    this.triggerShake(0.18, 4.5);
+
+    // 60% chance of losing balance on the toilet when whiffing a frantic slap/stomp!
+    if (Math.random() < 0.60) {
+      this.triggerBalanceLoss(pf);
+    } else {
+      this.addFloatingText(this.roachSwatX - 10, pf.floorY - 48, '💨 慢咗半拍拍空咗！小強極速閃走！', '#D97706');
+    }
+    return true;
+  }
+
+  triggerBalanceLoss(pf) {
+    this.roachLostBalance = true;
+    this.balanceLossTimer = 1.35;
+    this.balanceLossDir = Math.random() < 0.5 ? 1 : -1;
+    this.buttShockTimer = Math.max(this.buttShockTimer, 0.75);
+    this.sound.playBalanceWobble();
+    this.triggerShake(0.45, 7.5);
+    this.addFloatingText(pf.nozzleX, pf.rimY - 26, '😵 拍空仲失埋平衡！差啲跌落馬桶！', '#EF4444');
+
+    // Physical jolt on any currently extruding stool piece!
+    if (this.activePiece && this.activePiece.nodes.length >= 2) {
+      const dir = this.balanceLossDir;
+      for (const n of this.activePiece.nodes) {
+        n.vx = (n.vx || 0) + dir * 55;
+      }
+      if (Math.random() < 0.5) {
+        this.detachActivePiece(false);
+      }
+    }
   }
 
   enterRitualPhase(reason) {
@@ -3549,7 +3698,10 @@ class WellPoopGame {
     const noPaperBonus = this.noPaperTriggered ? 66 : 0;
     const turbulenceBonus = this.severeTurbTriggered ? 99 : 0;
     const phoneBonus = this.phoneState === 'caught' ? 88 : (this.phoneState === 'floor' ? 44 : 0);
-    const roachBonus = this.roachTriggered ? 68 : 0;
+    const roachBonus = !this.roachTriggered ? 0
+      : this.roachOutcome === 'squashed' ? 128
+      : this.roachOutcome === 'missed' ? 58
+      : 68;
     const blackoutBonus = this.blackoutTriggered ? 78 : 0;
     const doorOpenBonus = this.doorOpenState === 'kicked' ? 92 : (this.doorOpenState === 'escaped' ? 50 : 0);
     const knockBonus = this.knockTriggered ? 66 : 0;
@@ -3658,7 +3810,11 @@ class WellPoopGame {
     if (this.doorOpenState === 'kicked') return byId('door_kick_master');
     if (this.severeTurbTriggered && splashPts >= 0) return byId('turbulence_survivor');
     if (this.phoneState === 'caught') return byId('phone_catcher');
-    if (this.roachTriggered) return byId('roach_roommate');
+    if (this.roachTriggered) {
+      if (this.roachOutcome === 'squashed') return byId('roach_slayer');
+      if (this.roachLostBalance) return byId('roach_balance_fail');
+      return byId('roach_roommate');
+    }
     if (this.knockTriggered) return byId('knock_immune');
     if (this.noPaperTriggered) {
       if (this.noPaperChoice === 'sock') return byId('sock_survivor');
@@ -3858,7 +4014,12 @@ class WellPoopGame {
         if (this.noWaterTriggered) eggParts.push('🚱 停水冇廁所水 (+75)');
         if (this.phoneState === 'caught') eggParts.push('📱🙌 凌空救機神手 (+88)');
         else if (this.phoneState === 'floor') eggParts.push('📱😅 電話彈落地下冇濕 (+44)');
-        if (this.roachTriggered) eggParts.push('🪳 廁所小強路過打招呼 (+68)');
+        if (this.roachTriggered) {
+          if (this.roachOutcome === 'squashed') eggParts.push('💥🩴 極速拍死小強 KO (+128)');
+          else if (this.roachLostBalance) eggParts.push('😵 拍空小強仲失埋平衡 (+58)');
+          else if (this.roachOutcome === 'missed') eggParts.push('💨 慢咗半拍打唔中小強 (+58)');
+          else eggParts.push('🪳 廁所小強路過打招呼 (+68)');
+        }
         if (this.noPaperTriggered) {
           const how = this.noPaperChoice === 'sock' ? '犧牲左腳襪求生' : this.noPaperChoice === 'rescue' ? '隔離格拋紙救命' : '硬漢硬沖逃生';
           eggParts.push(`😱 無廁紙事件·${how} (+66)`);
@@ -3993,7 +4154,11 @@ class WellPoopGame {
     if (this.cloggedTriggered) chips.push('🪠 通渠塞廁');
     if (this.noWaterTriggered) chips.push('🚱 停水危機');
     if (this.phoneState === 'caught') chips.push('📱 救電話');
-    if (this.roachTriggered) chips.push('🪳 小強路過');
+    if (this.roachTriggered) {
+      if (this.roachOutcome === 'squashed') chips.push('🩴 拍死小強 KO');
+      else if (this.roachLostBalance) chips.push('😵 拍蟑失平衡');
+      else chips.push('🪳 小強路過');
+    }
     if (this.noPaperTriggered) chips.push('😱 無廁紙');
     return chips;
   }
@@ -4856,71 +5021,243 @@ class WellPoopGame {
   }
 
   drawRoachEvent(ctx, pf) {
-    if (!this.roachActive) return;
-    ctx.save();
-    const x = this.roachX;
+    if (!this.roachActive && this.roachSwatTimer <= 0) return;
     const y = pf.floorY - 4;
-    const facing = this.roachDir === 0 ? -1 : this.roachDir;
-    const wiggle = Math.sin(this.elapsed * 32) * 2.5;
 
-    ctx.translate(x, y);
-    ctx.scale(facing, 1);
+    // 1. Draw the cockroach (either live scuttling OR flattened KO trophy!)
+    if (this.roachActive) {
+      ctx.save();
+      const x = this.roachX;
 
-    // 6 little scuttling legs
-    ctx.strokeStyle = '#451A03';
-    ctx.lineWidth = 1.3;
-    for (let i = -1; i <= 1; i++) {
-      const lx = i * 4.5;
-      const legLift = (i % 2 === 0 ? wiggle : -wiggle) * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(lx, 0);
-      ctx.lineTo(lx - 2, 5 + legLift);
-      ctx.moveTo(lx, -1);
-      ctx.lineTo(lx + 2, 4.5 - legLift);
-      ctx.stroke();
+      if (this.roachState === 'squashed') {
+        const fade = Math.min(1, this.roachSquashFade / 0.85);
+        ctx.globalAlpha = fade;
+        ctx.translate(x, y + 2);
+
+        // Splat mark underneath
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 16, 4.2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.24)';
+        ctx.fill();
+
+        // Flattened upside-down roach body
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12.5, 3.0, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#78350F';
+        ctx.fill();
+        ctx.strokeStyle = '#451A03';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // Curled little legs pointing upward (KO!)
+        ctx.strokeStyle = '#451A03';
+        ctx.lineWidth = 1.2;
+        for (let i = -1; i <= 1; i++) {
+          const lx = i * 4.8;
+          ctx.beginPath();
+          ctx.moveTo(lx, -1);
+          ctx.quadraticCurveTo(lx - 2, -6, lx - 4, -5);
+          ctx.moveTo(lx, -1);
+          ctx.quadraticCurveTo(lx + 2, -6, lx + 4, -5);
+          ctx.stroke();
+        }
+
+        // Tiny cartoon "X X" eyes & halo/stars
+        ctx.fillStyle = '#FDE047';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('× ×', -5, 1);
+        const starOff = Math.sin(this.elapsed * 10) * 3;
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('💫', starOff, -14);
+        ctx.restore();
+      } else {
+        const facing = this.roachDir === 0 ? -1 : this.roachDir;
+        const speedMult = this.roachState === 'fleeing' ? 48 : 32;
+        const wiggle = Math.sin(this.elapsed * speedMult) * 2.5;
+
+        ctx.translate(x, y);
+
+        // Pulsing clickable floor target ring while entering/paused!
+        if (this.roachState === 'paused' || (this.roachState === 'entering' && x <= this.width - 10)) {
+          const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 14);
+          ctx.beginPath();
+          ctx.ellipse(0, 1, 18 + pulse * 5, 6.5 + pulse * 2, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = this.roachState === 'paused' && this.roachPauseTimer <= 0.35
+            ? `rgba(239, 68, 68, ${0.55 + pulse * 0.4})`
+            : `rgba(245, 158, 11, ${0.45 + pulse * 0.4})`;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.scale(facing, 1);
+
+        // 6 little scuttling legs
+        ctx.strokeStyle = '#451A03';
+        ctx.lineWidth = 1.3;
+        for (let i = -1; i <= 1; i++) {
+          const lx = i * 4.5;
+          const legLift = (i % 2 === 0 ? wiggle : -wiggle) * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(lx, 0);
+          ctx.lineTo(lx - 2, 5 + legLift);
+          ctx.moveTo(lx, -1);
+          ctx.lineTo(lx + 2, 4.5 - legLift);
+          ctx.stroke();
+        }
+
+        // Glossy brown oval carapace
+        ctx.beginPath();
+        ctx.ellipse(0, -1, 10, 4.8, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#78350F';
+        ctx.fill();
+        ctx.strokeStyle = '#451A03';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Specular shell highlight
+        ctx.beginPath();
+        ctx.ellipse(-2, -2.5, 4.5, 1.5, -0.1, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(253, 186, 116, 0.45)';
+        ctx.fill();
+
+        // Two long twitching antennae
+        ctx.strokeStyle = '#451A03';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(9, -2);
+        ctx.quadraticCurveTo(15, -7 + wiggle * 0.6, 20, -10 + wiggle);
+        ctx.moveTo(9, -1);
+        ctx.quadraticCurveTo(15, -3 - wiggle * 0.5, 19, -5 - wiggle * 0.8);
+        ctx.stroke();
+        ctx.restore();
+
+        // Speed dust lines when bolting away!
+        if (this.roachState === 'fleeing') {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.75)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-14, -4);
+          ctx.lineTo(-26, -4);
+          ctx.moveTo(-12, 1);
+          ctx.lineTo(-22, 1);
+          ctx.stroke();
+        }
+
+        // Clickable pulsing "?! 拍!" speech bubble when paused!
+        if (this.roachState === 'paused') {
+          const frac = Math.max(0, Math.min(1, this.roachPauseTimer / Math.max(0.1, this.roachPauseMax)));
+          const urgent = this.roachPauseTimer <= 0.35;
+          const popScale = 1 + Math.sin(this.elapsed * 18) * (urgent ? 0.09 : 0.05);
+          const jitterX = urgent ? (Math.random() - 0.5) * 3 : 0;
+
+          ctx.save();
+          ctx.translate(jitterX, -32);
+          ctx.scale(popScale, popScale);
+
+          // Bubble drop shadow
+          ctx.fillStyle = 'rgba(28, 25, 23, 0.16)';
+          ctx.beginPath();
+          ctx.roundRect(-27, -13, 54, 27, 9);
+          ctx.fill();
+
+          // Speech bubble body
+          ctx.fillStyle = urgent ? '#FEF2F2' : '#FFFBEB';
+          ctx.strokeStyle = urgent ? '#DC2626' : '#D97706';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-27, -15, 54, 27, 9);
+          ctx.fill();
+          ctx.stroke();
+
+          // Little bubble pointer tail toward roach
+          ctx.beginPath();
+          ctx.moveTo(-4, 12);
+          ctx.lineTo(0, 17);
+          ctx.lineTo(4, 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Bold "?! 拍!" label
+          ctx.fillStyle = urgent ? '#DC2626' : '#B45309';
+          ctx.font = '800 12px "Noto Sans TC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('?! 拍!', 0, 0);
+
+          // Shrinking reaction-window bar inside bottom of bubble
+          ctx.fillStyle = 'rgba(0,0,0,0.12)';
+          ctx.fillRect(-20, 5, 40, 3.5);
+          ctx.fillStyle = urgent ? '#EF4444' : '#F59E0B';
+          ctx.fillRect(-20, 5, 40 * frac, 3.5);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
     }
 
-    // Glossy brown oval carapace
-    ctx.beginPath();
-    ctx.ellipse(0, -1, 10, 4.8, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#78350F';
-    ctx.fill();
-    ctx.strokeStyle = '#451A03';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+    // 2. Slipper / Foot Slap Impact Overlay (Hit KO vs Whiff Miss!)
+    if (this.roachSwatTimer > 0) {
+      const tNorm = 1 - Math.min(1, this.roachSwatTimer / 0.65); // 0 -> 1
+      const alpha = this.roachSwatTimer < 0.25 ? this.roachSwatTimer / 0.25 : 1;
+      const slamDrop = tNorm < 0.18 ? (1 - tNorm / 0.18) * 34 : 0;
 
-    // Specular shell highlight
-    ctx.beginPath();
-    ctx.ellipse(-2, -2.5, 4.5, 1.5, -0.1, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(253, 186, 116, 0.45)';
-    ctx.fill();
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(this.roachSwatX, y - slamDrop);
 
-    // Two long twitching antennae
-    ctx.strokeStyle = '#451A03';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(9, -2);
-    ctx.quadraticCurveTo(15, -7 + wiggle * 0.6, 20, -10 + wiggle);
-    ctx.moveTo(9, -1);
-    ctx.quadraticCurveTo(15, -3 - wiggle * 0.5, 19, -5 - wiggle * 0.8);
-    ctx.stroke();
+      if (this.roachSwatHit) {
+        // Comic yellow/orange starburst rays
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2.6;
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + 0.2;
+          const r1 = 10 + tNorm * 8;
+          const r2 = 22 + tNorm * 14;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1 * 0.6);
+          ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2 * 0.6);
+          ctx.stroke();
+        }
+      } else {
+        // Whiff dust puffs!
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
+        ctx.beginPath();
+        ctx.arc(-16 - tNorm * 14, -2, 7 * (1 - tNorm * 0.4), 0, Math.PI * 2);
+        ctx.arc(16 + tNorm * 14, -2, 6 * (1 - tNorm * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-    // Curious "?!" speech bubble when paused!
-    if (this.roachDir === 0) {
-      ctx.scale(facing, 1); // un-mirror text
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = '#78350F';
-      ctx.lineWidth = 1.2;
+      // Cartoon bathroom slipper slapping down!
+      ctx.save();
+      ctx.rotate(this.roachSwatHit ? -0.18 : 0.22);
+      ctx.fillStyle = '#0EA5E9';
+      ctx.strokeStyle = '#0369A1';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(-12, -28, 24, 16, 6);
+      ctx.roundRect(-20, -10, 40, 12, 6);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#B45309';
-      ctx.font = 'bold 11px sans-serif';
+      // Slipper strap
+      ctx.fillStyle = '#E0F2FE';
+      ctx.beginPath();
+      ctx.roundRect(-6, -15, 16, 7, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Comic impact stamp
+      ctx.font = '900 14px "Noto Sans TC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('?!', 0, -16);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#FFFFFF';
+      const stamp = this.roachSwatHit ? '💥 啪！KO!' : '💨 拍空!';
+      ctx.strokeText(stamp, 0, -24 - tNorm * 10);
+      ctx.fillStyle = this.roachSwatHit ? '#DC2626' : '#64748B';
+      ctx.fillText(stamp, 0, -24 - tNorm * 10);
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   drawBathroomBg(ctx) {
@@ -6150,6 +6487,16 @@ class WellPoopGame {
     ctx.globalAlpha = 1 - Math.max(0, (liftFrac - 0.5) * 1.4);
     ctx.translate(liftFrac * 56, shockHop - liftFrac * 72);
 
+    // Comical balance-loss rocking tilt when whiffing the cockroach!
+    if (this.balanceLossTimer > 0 && stand < 0.1) {
+      const decay = Math.min(1, this.balanceLossTimer / 1.35);
+      const tiltAngle = Math.sin(this.elapsed * 18.5) * 0.16 * decay * this.balanceLossDir;
+      const bounceY = -Math.abs(Math.sin(this.elapsed * 18.5)) * 7 * decay;
+      ctx.translate(pf.nozzleX, pf.rimY + bounceY);
+      ctx.rotate(tiltAngle);
+      ctx.translate(-pf.nozzleX, -pf.rimY);
+    }
+
     if (t.posture === 'squat') {
       // ---- ZOOMED-IN CHUNKY ASIAN SQUAT SILHOUETTE (with bunched-up pants at ankles!) ----
       const ox = pf.nozzleX;
@@ -6320,7 +6667,15 @@ class WellPoopGame {
   }
 
   drawSilhouetteReactions(ctx, rx, ry, pf) {
-    if (this.buttShockTimer > 0) {
+    if (this.balanceLossTimer > 0) {
+      const orbit = Math.sin(this.elapsed * 16) * 14;
+      ctx.font = '700 22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('😵', rx, ry);
+      ctx.font = '700 16px sans-serif';
+      ctx.fillText('💫', rx - 22 + orbit, ry - 12);
+      ctx.fillText('💫', rx + 22 - orbit, ry - 6);
+    } else if (this.buttShockTimer > 0) {
       ctx.font = '700 22px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('😱', rx, ry);

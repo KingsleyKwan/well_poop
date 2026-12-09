@@ -735,6 +735,8 @@ export const TITLE_CATALOG = [
   { id: 'enoki_witness', emoji: '🍄', name: '金菇「聽日見」見證者', tier: 'egg', hint: '隱藏彩蛋：喺健康香蕉屎入面偶遇原條消化唔到嘅金菇！' },
   { id: 'corn_collector', emoji: '🌽', name: '黃金粟米收藏家', tier: 'egg', hint: '隱藏彩蛋：發現昨晚食落肚、原粒完好無缺嘅黃金粟米！' },
   { id: 'phone_catcher', emoji: '📱', name: '凌空救機神手', tier: 'egg', hint: '隱藏彩蛋：電話差啲跌落屎坑嗰刻，神速凌空救返部機！' },
+  { id: 'roach_slayer', emoji: '🩴', name: '拖鞋滅蟑神手', tier: 'egg', hint: '隱藏彩蛋：廁所小強彈出「?!」嗰刻極速拍／踩中一嘢 KO！' },
+  { id: 'roach_balance_fail', emoji: '😵', name: '拍蟑失平衡大師', tier: 'egg', hint: '隱藏彩蛋：拍小強慢咗半拍打唔中，仲失埋平衡喺馬桶搖到甩肺！' },
   { id: 'roach_roommate', emoji: '🪳', name: '廁所小強室友', tier: 'egg', hint: '隱藏彩蛋：去廁所期間偶遇路過打招呼嘅廁所小強！' },
   { id: 'sock_survivor', emoji: '🧦', name: '斷襪求生傳奇', tier: 'egg', hint: '隱藏彩蛋：遇上無廁紙絕境，忍痛犧牲左腳隻襪！' },
   { id: 'stall_rescue', emoji: '🆘', name: '隔離格救命恩人', tier: 'egg', hint: '隱藏彩蛋：無廁紙時成功召喚隔離格拋卷新紙！' },

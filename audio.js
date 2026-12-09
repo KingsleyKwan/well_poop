@@ -688,4 +688,90 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.08);
   }
+
+  // Crisp slipper/foot slap impact for cockroach swat (hit = loud smack + victory ding; miss = whoosh + thud)
+  playRoachSlap(hit = true) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Percussive noise burst for the slap/stomp impact
+    const dur = hit ? 0.14 : 0.11;
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const env = Math.pow(1 - i / data.length, hit ? 1.8 : 2.6);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = hit ? 'bandpass' : 'lowpass';
+    filt.frequency.value = hit ? 1400 : 420;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(hit ? 0.34 : 0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(this.ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+
+    if (hit) {
+      // Crisp crunch + triumph two-note chime
+      [587.3, 880].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const og = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + 0.04 + i * 0.07);
+        og.gain.setValueAtTime(0.18, now + 0.04 + i * 0.07);
+        og.gain.exponentialRampToValueAtTime(0.001, now + 0.20 + i * 0.07);
+        osc.connect(og);
+        og.connect(this.ctx.destination);
+        osc.start(now + 0.04 + i * 0.07);
+        osc.stop(now + 0.22 + i * 0.07);
+      });
+    } else {
+      // Hollow floor whiff thud
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(72, now + 0.14);
+      og.gain.setValueAtTime(0.24, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(og);
+      og.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+  }
+
+  // Comical dizzy wobble sound when losing balance after whiffing the cockroach!
+  playBalanceWobble() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(165, now + 0.55);
+
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(11, now);
+    lfoGain.gain.setValueAtTime(52, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.60);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.62);
+    lfo.stop(now + 0.62);
+  }
 }
