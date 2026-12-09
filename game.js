@@ -1241,15 +1241,32 @@ class WellPoopGame {
       d.x += d.vx * dt;
       d.y += d.vy * dt;
 
+      // Physically contain splash droplets inside the toilet's inner ceramic walls!
+      // Water bounces/splatters off inner porcelain and NEVER passes through the bowl onto the calves.
+      const normY = (d.y - playfield.top) / playfield.height;
+      const wallLeftX = playfield.toX(this.sampleWallX(this.toilet.leftWall, Math.max(this.toilet.rimY, normY))) + d.r + 2;
+      const wallRightX = this.toilet.id === 'squat' && d.y < playfield.rimY
+        ? playfield.toX(0.74) - d.r - 2 // blocked by squat front splash hood!
+        : playfield.toX(this.sampleWallX(this.toilet.rightWall, Math.max(this.toilet.rimY, normY))) - d.r - 2;
+
+      if (d.x < wallLeftX) {
+        d.x = wallLeftX;
+        d.vx = Math.abs(d.vx) * 0.30;
+        d.vy *= 0.82;
+      } else if (d.x > wallRightX) {
+        d.x = wallRightX;
+        d.vx = -Math.abs(d.vx) * 0.30;
+        d.vy *= 0.82;
+      }
+
       const distTotal = Math.max(40, playfield.waterY - playfield.buttDangerY);
       const currH = Math.max(0, playfield.waterY - d.y);
       const pct = Math.min(125, Math.round((currH / distTotal) * 100));
       if (pct > this.maxSplashHeightPct) this.maxSplashHeightPct = pct;
 
-      // Poseidon's Kiss hit check with fair 0.35s burst cooldown!
-      // Once drenched (totalSplashDamage > 100), extra hits actively deduct NEGATIVE penalty points!
-      const nearButtX = Math.abs(d.x - playfield.nozzleX) < playfield.width * 0.24;
-      if (!d.hitButt && !this.flushing && d.y <= playfield.buttDangerY && nearButtX) {
+      // Poseidon's Kiss hit check (only over the exposed seated butt/inner-thigh opening inside the bowl!)
+      const inBodyOpeningX = d.x >= playfield.nozzleX - playfield.width * 0.16 && d.x <= playfield.nozzleX + playfield.width * 0.24;
+      if (!d.hitButt && !this.flushing && d.y <= playfield.buttDangerY && inBodyOpeningX) {
         d.hitButt = true;
         if (this.elapsed - (this.lastButtHitTime || -1) >= 0.35) {
           this.lastButtHitTime = this.elapsed;
@@ -1270,6 +1287,13 @@ class WellPoopGame {
         }
         this.droplets.splice(i, 1);
         continue;
+      }
+
+      // If a droplet hits the underside of the porcelain rim outside the body opening, deflect it back down inside the bowl!
+      if (this.toilet.posture === 'sit' && d.y <= playfield.rimY + d.r + 3) {
+        d.y = playfield.rimY + d.r + 3;
+        d.vy = Math.abs(d.vy) * 0.25 + 15;
+        d.vx *= 0.45;
       }
 
       if (d.y > playfield.waterY + 12) {
