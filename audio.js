@@ -375,4 +375,53 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.14);
   }
+
+  // Playful hidden Easter egg sparkle jingle (Enoki mushroom / rescue!)
+  playEasterEgg() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const notes = [587.33, 739.99, 880, 1174.66];
+    notes.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + idx * 0.065;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
+
+  // Comical dramatic "dun-dun-DUUN!" shock chord when out of toilet paper!
+  playNoPaperAlarm() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const hits = [
+      { f: 311.13, t: 0.0, d: 0.14 },
+      { f: 293.66, t: 0.16, d: 0.14 },
+      { f: 220.0, t: 0.32, d: 0.48 },
+    ];
+    hits.forEach(({ f, t, d }) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, now + t);
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 920;
+      gain.gain.setValueAtTime(0.001, now + t);
+      gain.gain.linearRampToValueAtTime(0.14, now + t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + d + 0.02);
+    });
+  }
 }

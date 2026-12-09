@@ -1422,5 +1422,62 @@ body {
   box-shadow: 0 6px 18px rgba(14, 165, 233, 0.34);
 }
 
+.ritual-step.alert {
+  color: #B91C1C;
+  background: #FEE2E2;
+  box-shadow: 0 0 0 1.5px #EF4444;
+}
+
+.no-paper-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nopaper-btn {
+  width: 100%;
+  border: 1.5px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.12s ease;
+}
+
+.nopaper-btn:active {
+  transform: scale(0.98);
+}
+
+.nopaper-rescue {
+  background: linear-gradient(135deg, #0EA5E9, #0284C7);
+  border-color: transparent;
+  color: #FFFFFF;
+}
+
+.nopaper-sock {
+  background: #FEF3C7;
+  border-color: #F59E0B;
+  color: #92400E;
+}
+
+.nopaper-yolo {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
+
+.egg-row {
+  background: linear-gradient(135deg, #F5F3FF, #FDF2F8);
+  border-color: #C4B5FD;
+}
+
+.egg-row .row-pts {
+  color: #7C3AED;
+}
+
+
 
 

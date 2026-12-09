@@ -74,6 +74,14 @@ class WellPoopGame {
     this.lastNaturalBreakTextAt = -10;
     this.ritualSwipeStart = null;
 
+    // Ultra-rare hidden Easter eggs!
+    this.enokiRollActive = false;
+    this.enokiSpawnedCount = 0;
+    this.enokiDiscovered = false;
+    this.noPaperTriggered = false;
+    this.noPaperChoice = null;
+    this.noPaperTubeShake = 0;
+
     // Controls: 0..1
     this.aperture = 0;       // Left screen drag: 0 closed .. 1 wide open
     this.targetAperture = 0;
@@ -273,6 +281,10 @@ class WellPoopGame {
       stepFlush: document.getElementById('step-flush'),
       ritualDesc: document.getElementById('ritual-desc'),
       ritualActionBtn: document.getElementById('ritual-action-btn'),
+      noPaperChoices: document.getElementById('no-paper-choices'),
+      noPaperRescueBtn: document.getElementById('nopaper-rescue-btn'),
+      noPaperSockBtn: document.getElementById('nopaper-sock-btn'),
+      noPaperYoloBtn: document.getElementById('nopaper-yolo-btn'),
 
       // Result
       resRank: document.getElementById('res-rank'),
@@ -300,6 +312,10 @@ class WellPoopGame {
       resRipVal: document.getElementById('res-rip-val'),
       resRipPts: document.getElementById('res-rip-pts'),
       resBonusRow: document.getElementById('res-bonus-row'),
+      resEggRow: document.getElementById('res-egg-row'),
+      resEggTitle: document.getElementById('res-egg-title'),
+      resEggVal: document.getElementById('res-egg-val'),
+      resEggPts: document.getElementById('res-egg-pts'),
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
       shareNameInput: document.getElementById('share-name-input'),
@@ -397,6 +413,25 @@ class WellPoopGame {
       this.dom.ritualActionBtn.addEventListener('click', () => {
         this.sound.init();
         this.performRitualAction();
+      });
+    }
+
+    if (this.dom.noPaperRescueBtn) {
+      this.dom.noPaperRescueBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.resolveNoPaperEvent('rescue');
+      });
+    }
+    if (this.dom.noPaperSockBtn) {
+      this.dom.noPaperSockBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.resolveNoPaperEvent('sock');
+      });
+    }
+    if (this.dom.noPaperYoloBtn) {
+      this.dom.noPaperYoloBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.resolveNoPaperEvent('yolo');
       });
     }
 
@@ -935,6 +970,15 @@ class WellPoopGame {
     this.lastNaturalBreakTextAt = -10;
     this.ritualSwipeStart = null;
 
+    // Roll ultra-rare hidden Easter eggs!
+    // 3.5% chance on healthy banana stool for legendary undigested Enoki mushrooms ("聽日見"金菇!)
+    this.enokiRollActive = (this.stool.id === 'banana' && Math.random() < 0.035);
+    this.enokiSpawnedCount = 0;
+    this.enokiDiscovered = false;
+    this.noPaperTriggered = false;
+    this.noPaperChoice = null;
+    this.noPaperTubeShake = 0;
+
     this.aperture = 0;
     this.targetAperture = 0;
     this.prevAperture = 0;
@@ -970,6 +1014,7 @@ class WellPoopGame {
     this.dom.menuScreen.classList.add('hidden');
     this.dom.resultModal.classList.add('hidden');
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+    if (this.dom.noPaperChoices) this.dom.noPaperChoices.classList.add('hidden');
     if (this.dom.btnFlush) this.dom.btnFlush.classList.remove('hidden');
     this.dom.hud.classList.remove('hidden');
     this.dom.hudLevelTitle.textContent = title;
@@ -1038,6 +1083,7 @@ class WellPoopGame {
 
     // Smoothly animate standing up & closing toilet lid during post-poop ritual / flushing
     if (this.wipeAnimTimer > 0) this.wipeAnimTimer = Math.max(0, this.wipeAnimTimer - dt);
+    if (this.noPaperTubeShake > 0) this.noPaperTubeShake = Math.max(0, this.noPaperTubeShake - dt);
     if (this.standProgress !== this.standingTarget) {
       this.standProgress += (this.standingTarget - this.standProgress) * Math.min(1, dt * 6.8);
       if (Math.abs(this.standingTarget - this.standProgress) < 0.005) this.standProgress = this.standingTarget;
@@ -1066,7 +1112,7 @@ class WellPoopGame {
       this.updateToiletPaper(dt, pf);
       this.updateWater(dt);
       this.updateParticles(dt, pf);
-      this.expression = this.ritualPhase === 'wipe' ? '🧻' : '😇';
+      this.expression = this.ritualPhase === 'no_paper' ? '😱' : (this.ritualPhase === 'wipe' ? '🧻' : '😇');
       this.updateHud();
       return;
     }
@@ -1173,7 +1219,6 @@ class WellPoopGame {
     if (this.ritualPhase !== 'poop') return;
     if (this.activePiece) this.detachActivePiece(false);
     this.finishReason = reason;
-    this.ritualPhase = 'wipe';
     this.wipesDone = 0;
     this.wipesNeeded = this.stool.wipesNeeded ?? 2;
     this.leftPointerId = null;
@@ -1186,12 +1231,24 @@ class WellPoopGame {
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
 
     const pf = this.getPlayfield();
-    const banner = reason === 'complete'
-      ? `🎉 排清晒！（${this.elapsed.toFixed(2)}s）準備抹紙～`
-      : reason === 'timeout'
-        ? '⏰ 時間到！快啲抹紙企起身沖廁！'
-        : '✋ 提早收工！抹乾淨先好沖廁！';
-    this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, banner, '#0284C7');
+
+    // Ultra-rare 3% hidden Easter egg: OUT OF TOILET PAPER horror event!!
+    if (Math.random() < 0.03) {
+      this.noPaperTriggered = true;
+      this.ritualPhase = 'no_paper';
+      this.noPaperTubeShake = 1.8;
+      this.sound.playNoPaperAlarm();
+      this.triggerShake(0.38, 7);
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, '😱 隱藏惡趣味！竟然無廁紙！！', '#EF4444');
+    } else {
+      this.ritualPhase = 'wipe';
+      const banner = reason === 'complete'
+        ? `🎉 排清晒！（${this.elapsed.toFixed(2)}s）準備抹紙～`
+        : reason === 'timeout'
+          ? '⏰ 時間到！快啲抹紙企起身沖廁！'
+          : '✋ 提早收工！抹乾淨先好沖廁！';
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, banner, '#0284C7');
+    }
     this.updateRitualUI();
   }
 
@@ -1199,17 +1256,27 @@ class WellPoopGame {
     if (!this.dom.ritualPanel) return;
     const isSquat = this.toilet.posture === 'squat';
     const phases = isSquat ? ['wipe', 'stand', 'ready_flush'] : ['wipe', 'stand', 'lid', 'ready_flush'];
-    const curIdx = phases.indexOf(this.ritualPhase);
+    const effectivePhase = this.ritualPhase === 'no_paper' ? 'wipe' : this.ritualPhase;
+    const curIdx = phases.indexOf(effectivePhase);
 
     const setStep = (el, key, hidden = false) => {
       if (!el) return;
       el.classList.toggle('hidden', hidden);
       const idx = phases.indexOf(key);
       el.classList.toggle('done', idx >= 0 && curIdx > idx);
-      el.classList.toggle('active', this.ritualPhase === key);
+      el.classList.toggle('active', effectivePhase === key && this.ritualPhase !== 'no_paper');
+      el.classList.remove('alert');
     };
 
     setStep(this.dom.stepWipe, 'wipe');
+    if (this.dom.stepWipe) {
+      if (this.ritualPhase === 'no_paper') {
+        this.dom.stepWipe.textContent = '1.😱 無廁紙!';
+        this.dom.stepWipe.classList.add('alert');
+      } else {
+        this.dom.stepWipe.textContent = '1.🧻 抹紙';
+      }
+    }
     setStep(this.dom.stepStand, 'stand');
     setStep(this.dom.stepLid, 'lid', isSquat);
     // Hide the arrow right before lid if squat
@@ -1221,7 +1288,16 @@ class WellPoopGame {
     const btn = this.dom.ritualActionBtn;
     btn.classList.remove('step-wipe-btn', 'step-stand-btn', 'step-lid-btn', 'step-flush-btn');
 
-    if (this.ritualPhase === 'wipe') {
+    const isNoPaper = this.ritualPhase === 'no_paper';
+    btn.classList.toggle('hidden', isNoPaper);
+    if (this.dom.noPaperChoices) {
+      this.dom.noPaperChoices.classList.toggle('hidden', !isNoPaper);
+    }
+
+    if (isNoPaper) {
+      this.dom.ritualDesc.textContent = '😱 隱藏惡趣味！捲廁紙得返個空紙筒！揀個求生方法：';
+      this.dom.hudTip.textContent = '😱 世紀災難！無廁紙點算好？！快揀求生方案！';
+    } else if (this.ritualPhase === 'wipe') {
       const rem = Math.max(0, this.wipesNeeded - this.wipesDone);
       const stoolHint =
         this.wipesNeeded <= 1 ? `${this.stool.emoji} ${this.stool.name}好乾爽，抹 1 次就乾淨！` :
@@ -1232,10 +1308,10 @@ class WellPoopGame {
       btn.classList.add('step-wipe-btn');
       this.dom.hudTip.textContent = `🧻 排便時間已鎖定 ${this.elapsed.toFixed(2)}s！先欣賞作品再抹紙～`;
     } else if (this.ritualPhase === 'stand') {
-      this.dom.ritualDesc.textContent = '✨ 抹乾淨晒！企起身拉返條褲先～（可撳掣或向上掃）';
+      this.dom.ritualDesc.textContent = '✨ 搞掂晒！企起身拉返條褲先～（可撳掣或向上掃）';
       btn.textContent = '🧍 企起身（拉返條褲！）';
       btn.classList.add('step-stand-btn');
-      this.dom.hudTip.textContent = '🧍 抹乾淨啦！下一步：企起身！';
+      this.dom.hudTip.textContent = '🧍 下一步：企起身拉好褲！';
     } else if (this.ritualPhase === 'lid') {
       this.dom.ritualDesc.textContent = '🦠 衛生常識：閂埋廁板先沖水，防止細菌彈出嚟！（可撳掣或向下掃）';
       btn.textContent = '🚽 閂廁板！';
@@ -1251,8 +1327,52 @@ class WellPoopGame {
     }
   }
 
+  resolveNoPaperEvent(choice) {
+    if (this.state !== 'playing' || this.ritualPhase !== 'no_paper') return;
+    const pf = this.getPlayfield();
+    this.noPaperChoice = choice;
+
+    if (choice === 'rescue') {
+      this.sound.playEasterEgg();
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, '🙌 隔離格好心人拋咗卷新廁紙過嚟！', '#0284C7');
+      this.ritualPhase = 'wipe';
+    } else if (choice === 'sock') {
+      this.sound.playWipe(true);
+      this.wipeAnimTimer = 0.28;
+      this.spawnSock(pf);
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, '🧦 忍痛犧牲左腳隻襪… 光腳返屋企！', '#D97706');
+      this.ritualPhase = 'stand';
+    } else {
+      this.sound.playStandUp();
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, '💨 當冇事發生過，直接硬沖！', '#EF4444');
+      this.ritualPhase = 'stand';
+    }
+    this.updateRitualUI();
+  }
+
+  spawnSock(pf) {
+    const startX = pf.nozzleX + (Math.random() - 0.5) * 18;
+    const startY = pf.nozzleY + 6;
+    this.tpPieces.push({
+      isSock: true,
+      stainAmt: 0.4,
+      rot: (Math.random() - 0.5) * 0.5,
+      nodes: [
+        {
+          x: startX - 8, y: startY, vx: -12, vy: 45, r: 8.5,
+          inWater: false, inPipe: false, pipeS: 0, exitedPipe: false,
+        },
+        {
+          x: startX + 8, y: startY + 3, vx: 12, vy: 40, r: 8.2,
+          inWater: false, inPipe: false, pipeS: 0, exitedPipe: false,
+        },
+      ],
+    });
+  }
+
   performRitualAction() {
     if (this.state !== 'playing' || this.flushing) return;
+    if (this.ritualPhase === 'no_paper') return;
     const pf = this.getPlayfield();
 
     if (this.ritualPhase === 'wipe') {
@@ -1727,6 +1847,26 @@ class WellPoopGame {
         }
 
         const sway = (Math.random() - 0.5) * 1.4;
+        // Ultra-rare hidden Easter egg: intact undigested Enoki mushroom ("聽日見"金菇) inside healthy banana stool!
+        let enoki = null;
+        if (this.enokiRollActive && stool.id === 'banana' && this.enokiSpawnedCount < 6) {
+          const forceFirst = this.enokiSpawnedCount === 0 && this.activePiece.nodes.length >= 2;
+          if (forceFirst || Math.random() < 0.24) {
+            this.enokiSpawnedCount++;
+            enoki = {
+              side: Math.random() < 0.5 ? -1 : 1,
+              angle: (Math.random() - 0.5) * 0.85,
+              len: 13 + Math.random() * 9,
+              capR: 3.3 + Math.random() * 1.1,
+            };
+            if (!this.enokiDiscovered) {
+              this.enokiDiscovered = true;
+              this.sound.playEasterEgg();
+              this.addFloatingText(pf.nozzleX, pf.nozzleY + 18, '🍄 隱藏彩蛋！係「聽日見」金菇！！', '#7C3AED');
+            }
+          }
+        }
+
         // Prepend at nozzle (index 0 is oldest/lowest tip, last index is newest at nozzle)
         this.activePiece.nodes.push({
           x: pf.nozzleX + sway,
@@ -1739,6 +1879,7 @@ class WellPoopGame {
           tappedShelf: false,
           buoyOffset: (Math.random() - 0.5) * 0.08,
           driftDir: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6),
+          enoki,
         });
 
         // Spicy / softserve scatter droplets if pushed way too hard!
@@ -2484,7 +2625,12 @@ class WellPoopGame {
 
     const perfectDryBonus = (this.splashHits === 0 && volRatio >= 0.85) ? 100 : 0;
 
-    const total = volPts + timePts + splashPts + ripPts + perfectDryBonus;
+    // Ultra-rare hidden Easter egg bonuses!
+    const enokiBonus = this.enokiDiscovered ? 88 : 0;
+    const noPaperBonus = this.noPaperTriggered ? 66 : 0;
+    const eggBonusPts = enokiBonus + noPaperBonus;
+
+    const total = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts;
 
     let rank = 'F';
     if (total >= 1120) rank = 'S+';
@@ -2496,7 +2642,17 @@ class WellPoopGame {
 
     // Fun Cantonese title badge
     let badge = '穩陣如廁家';
-    if (splashPts < 0) {
+    if (this.enokiDiscovered && this.noPaperTriggered) {
+      badge = '🍄😱 金菇配無廁紙・天選之人';
+    } else if (this.enokiDiscovered) {
+      badge = '🍄 傳說金菇「聽日見」見證者';
+    } else if (this.noPaperTriggered) {
+      badge = this.noPaperChoice === 'sock'
+        ? '🧦 無廁紙斷襪求生傳奇'
+        : this.noPaperChoice === 'rescue'
+          ? '📱 隔離格救命恩人見證者'
+          : '💨 無廁紙硬漢逃生專家';
+    } else if (splashPts < 0) {
       badge = total < 0 ? '🌊 落湯雞・倒扣慘案' : '🌊 濕晒倒扣・海神苦主';
     } else if (volRatio < 0.45) {
       badge = '急住走人・未痾完';
@@ -2533,6 +2689,9 @@ class WellPoopGame {
       ripPts,
       avgDiveScore,
       perfectDryBonus,
+      enokiBonus,
+      noPaperBonus,
+      eggBonusPts,
       total,
       rank,
       badge,
@@ -2633,6 +2792,23 @@ class WellPoopGame {
       this.dom.resBonusRow.classList.remove('hidden');
     } else {
       this.dom.resBonusRow.classList.add('hidden');
+    }
+
+    if (this.dom.resEggRow) {
+      if (sc.eggBonusPts > 0) {
+        const eggParts = [];
+        if (this.enokiDiscovered) eggParts.push('🍄 原條金菇「聽日見」(+88)');
+        if (this.noPaperTriggered) {
+          const how = this.noPaperChoice === 'sock' ? '犧牲左腳襪求生' : this.noPaperChoice === 'rescue' ? '隔離格拋紙救命' : '硬漢硬沖逃生';
+          eggParts.push(`😱 無廁紙事件·${how} (+66)`);
+        }
+        this.dom.resEggTitle.textContent = '✨ 隱藏惡趣味彩蛋！';
+        this.dom.resEggVal.textContent = eggParts.join(' · ');
+        this.dom.resEggPts.textContent = `+${sc.eggBonusPts}`;
+        this.dom.resEggRow.classList.remove('hidden');
+      } else {
+        this.dom.resEggRow.classList.add('hidden');
+      }
     }
 
     if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
@@ -2756,14 +2932,19 @@ class WellPoopGame {
     const splashStr = this.splashHits === 0 ? '💧 零水花完美！' : `💦 彈中 ${this.splashHits} 次`;
     const ripStr = this.ripEntryCount > 0 ? ` · 🏅 壓水 ${this.ripEntryCount} 次` : '';
     const whoPrefix = this.saveData.playerName ? `${this.saveData.playerName} 剛才拎咗` : '我剛才拎咗';
+    const eggNote = [];
+    if (this.enokiDiscovered) eggNote.push('🍄 竟然痾出原條金菇「聽日見」!');
+    if (this.noPaperTriggered) eggNote.push('😱 仲撞正傳說中「無廁紙事件」!');
 
-    this.lastResultSummary = [
+    const lines = [
       `🚽 順暢大師 Well Poop｜${modeTag}`,
       `${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name} (${this.waterDepth.name})`,
       `🏆 ${whoPrefix} ${sc.total} 分（評級 ${sc.rank}｜${sc.badge}）`,
       `⏱️ ${(sc.elapsedCs / 100).toFixed(2)}s · 💩 ${Math.round(sc.volRatio * 100)}% · ${splashStr}${ripStr}`,
-      `⚔️ 撳入連結用同一配搭同我比拼分數 👉 ${this.lastShareUrl}`,
-    ].join('\n');
+    ];
+    if (eggNote.length > 0) lines.push(eggNote.join(' '));
+    lines.push(`⚔️ 撳入連結用同一配搭同我比拼分數 👉 ${this.lastShareUrl}`);
+    this.lastResultSummary = lines.join('\n');
   }
 
   async copyTextToClipboard(text) {
@@ -3443,6 +3624,39 @@ class WellPoopGame {
       ctx.globalAlpha = 0.52;
       ctx.fill();
       ctx.globalAlpha = 1;
+
+      // Hidden Easter Egg: Intact undigested Enoki mushroom ("聽日見"金菇) poking out!
+      if (n.enoki) {
+        const e = n.enoki;
+        const baseAngle = (e.side > 0 ? 0 : Math.PI) + e.angle;
+        const startX = n.x + Math.cos(baseAngle) * (n.r * 0.52);
+        const startY = n.y + Math.sin(baseAngle) * (n.r * 0.52);
+        const tipX = startX + Math.cos(baseAngle) * e.len;
+        const tipY = startY + Math.sin(baseAngle) * e.len - 2;
+        const ctrlX = (startX + tipX) * 0.5 - Math.sin(baseAngle) * 3.5 * e.side;
+        const ctrlY = (startY + tipY) * 0.5 + Math.cos(baseAngle) * 2.5;
+
+        // Slender pale-cream stem
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+        ctx.strokeStyle = '#C7B88A';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.strokeStyle = '#FEFCE8';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+
+        // Cute tiny rounded enoki mushroom cap
+        ctx.beginPath();
+        ctx.ellipse(tipX, tipY, e.capR * 1.15, e.capR * 0.85, baseAngle, 0, Math.PI * 2);
+        ctx.fillStyle = '#FEF08A';
+        ctx.fill();
+        ctx.strokeStyle = '#B8A05E';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -3462,6 +3676,40 @@ class WellPoopGame {
     for (const tp of this.tpPieces) {
       const visible = tp.nodes.filter((n) => !n.exitedPipe);
       if (visible.length === 0) continue;
+
+      if (tp.isSock) {
+        // Comical sacrificed grey ankle sock (from Out-of-Toilet-Paper Easter egg!)
+        if (visible.length >= 2) {
+          const a = visible[0], b = visible[1];
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = (a.r + b.r) * 0.95;
+          ctx.strokeStyle = '#94A3B8';
+          ctx.stroke();
+        }
+        for (let idx = 0; idx < visible.length; idx++) {
+          const n = visible[idx];
+          ctx.beginPath();
+          ctx.ellipse(n.x, n.y, n.r * 1.12, n.r * 0.82, tp.rot || 0, 0, Math.PI * 2);
+          ctx.fillStyle = idx === 0 ? '#CBD5E1' : '#94A3B8';
+          ctx.fill();
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+          // Ribbed cuff stripe on one end
+          if (idx === 1) {
+            ctx.beginPath();
+            ctx.moveTo(n.x - 3, n.y - n.r * 0.6);
+            ctx.lineTo(n.x - 3, n.y + n.r * 0.6);
+            ctx.strokeStyle = '#EF4444';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        }
+        continue;
+      }
 
       // Draw crumpled soft white tissue lobes joined together
       if (visible.length >= 2) {
@@ -3664,6 +3912,11 @@ class WellPoopGame {
       ctx.restore();
     }
 
+    // 3c. Ultra-rare hidden Easter egg: Shaking EMPTY brown cardboard TP tube on wall!
+    if (this.ritualPhase === 'no_paper') {
+      this.drawEmptyTpTube(ctx, pf);
+    }
+
     // 4. Clean diagrammatic Aperture Gauge right at the exit nozzle (pooping phase only!)
     if (this.ritualPhase === 'poop') {
       const openHalf = 3.5 + this.aperture * 13.5;
@@ -3685,6 +3938,78 @@ class WellPoopGame {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+
+    ctx.restore();
+  }
+
+  drawEmptyTpTube(ctx, pf) {
+    const cx = Math.max(58, pf.left + pf.width * 0.14);
+    const cy = Math.max(pf.hudBottom + 54, pf.rimY - 52);
+    const wobble = this.noPaperTubeShake > 0
+      ? Math.sin(performance.now() * 0.045) * 0.18 * Math.min(1, this.noPaperTubeShake)
+      : Math.sin(performance.now() * 0.006) * 0.04;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(wobble);
+
+    // Chrome wall mount bracket
+    ctx.fillStyle = '#CBD5E1';
+    ctx.strokeStyle = '#64748B';
+    ctx.lineWidth = 1.6;
+    this.roundRect(ctx, -34, -8, 12, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Horizontal chrome holder rod
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.lineTo(28, 0);
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Bare brown cardboard core (ZERO paper left!)
+    ctx.fillStyle = '#B8956A';
+    ctx.strokeStyle = '#785A3A';
+    ctx.lineWidth = 1.8;
+    this.roundRect(ctx, -18, -15, 36, 30, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Spiral cardboard seam lines
+    ctx.beginPath();
+    ctx.moveTo(-10, -14);
+    ctx.lineTo(-2, 14);
+    ctx.moveTo(4, -14);
+    ctx.lineTo(12, 14);
+    ctx.strokeStyle = 'rgba(100, 72, 42, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Tiny sad torn scrap of last paper clinging to the tube
+    ctx.beginPath();
+    ctx.moveTo(-6, 14);
+    ctx.lineTo(6, 14);
+    ctx.lineTo(4, 21);
+    ctx.lineTo(0, 18);
+    ctx.lineTo(-4, 22);
+    ctx.closePath();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Dramatic red alert badge above empty tube
+    ctx.fillStyle = '#EF4444';
+    this.roundRect(ctx, -34, -40, 68, 20, 10);
+    ctx.fill();
+    ctx.font = '900 11px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.fillText('😱 無晒紙!', 0, -26);
 
     ctx.restore();
   }
