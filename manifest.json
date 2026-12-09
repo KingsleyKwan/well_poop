@@ -1,0 +1,24 @@
+{
+  "name": "順暢大師 Well Poop",
+  "short_name": "順暢大師",
+  "description": "雙手拉桿物理如廁挑戰 · 拼速度、拼份量、挑戰零水花！",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF8F3",
+  "theme_color": "#FBF8F3",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

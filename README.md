@@ -1,5 +1,9 @@
 # 順暢大師 Well Poop 🚽✨
 
+![順暢大師 Well Poop Preview](./assets/preview.jpg)
+
+👉 **即刻用手機玩 / Play Now**：https://kingsleykwan.github.io/well_poop/
+
 一隻專為手機雙手操作設計、輕鬆搞笑得嚟又講求技術嘅物理如廁遊戲！
 
 ## 遊戲玩法與操作
