@@ -549,9 +549,9 @@ class WellPoopGame {
   getPlayfield() {
     // Zoomed-in framing shifted slightly left so the front knee, dropped trousers, and phone
     // sit cleanly inside the center stage without overlapping the right-hand push slider!
-    const sideMargin = Math.min(64, Math.max(44, this.width * 0.12));
-    const bowlWidth = Math.min(430, Math.max(230, this.width - sideMargin * 2));
-    const left = (this.width - bowlWidth) * 0.5 - Math.min(20, this.width * 0.045);
+    const sideMargin = Math.min(68, Math.max(46, this.width * 0.125));
+    const bowlWidth = Math.min(420, Math.max(225, this.width - sideMargin * 2));
+    const left = (this.width - bowlWidth) * 0.5 - Math.min(28, this.width * 0.065);
     const hudBottom = Math.max(122, this.height * 0.155);
     const availH = Math.max(360, this.height - hudBottom - 16);
     // Lock height relative to bowlWidth so the cutaway toilet stays plump & authentic
@@ -2077,70 +2077,65 @@ class WellPoopGame {
       const s = toiletH / 260;
 
       const hipX = pf.nozzleX;
-      // Knee bends cleanly right past the front rim nose
-      const kneeX = pf.toX(0.89);
+      // Extend knee past the front rim nose and angle calves forward so legs/pants never touch the toilet!
+      const kneeX = pf.toX(0.95);
       const kneeY = seatY - 14 * s;
-      const footX = kneeX + 6 * s;
+      const footX = kneeX + 26 * s;
       const cropTopY = pf.hudBottom - 30;
 
-      // 1. Bunched-up dropped trousers around lower leg + chunky cartoon shoe (signature look from ref!)
-      const pantsTopY = seatY + 12 * s;
+      // 1. Bunched-up dropped trousers angled forward away from the porcelain bowl (hygiene gap!)
+      const pantsTopY = seatY + 14 * s;
       const shoeTopY = floorY - 22 * s;
-      const legCenterX = kneeX + 6 * s;
+      const topLegX = kneeX + 12 * s;
+      const midLegX = (topLegX + footX) * 0.52;
 
       ctx.beginPath();
-      // Bare knee-to-upper-shin connector entering the dropped waistband
-      ctx.moveTo(kneeX - 16 * s, kneeY + 2 * s);
-      ctx.lineTo(kneeX + 18 * s, kneeY + 2 * s);
-      ctx.lineTo(legCenterX + 16 * s, pantsTopY);
-      // Crumpled, baggy trouser waistband & 3 chunky accordion folds down the front of the shin!
-      ctx.bezierCurveTo(legCenterX + 30 * s, pantsTopY + 14 * s, legCenterX + 28 * s, pantsTopY + 46 * s, legCenterX + 22 * s, pantsTopY + 64 * s);
-      ctx.bezierCurveTo(legCenterX + 32 * s, pantsTopY + 88 * s, legCenterX + 30 * s, shoeTopY - 46 * s, legCenterX + 24 * s, shoeTopY - 26 * s);
-      ctx.bezierCurveTo(legCenterX + 32 * s, shoeTopY - 12 * s, footX + 24 * s, shoeTopY + 4 * s, footX + 18 * s, shoeTopY + 6 * s);
+      // Bare knee-to-upper-shin connector angled forward into the dropped waistband
+      ctx.moveTo(kneeX - 10 * s, kneeY + 4 * s);
+      ctx.lineTo(kneeX + 20 * s, kneeY + 2 * s);
+      ctx.lineTo(topLegX + 18 * s, pantsTopY);
+      // Crumpled front trouser folds angling forward down to shoe
+      ctx.bezierCurveTo(topLegX + 30 * s, pantsTopY + 18 * s, midLegX + 30 * s, pantsTopY + 52 * s, midLegX + 24 * s, pantsTopY + 72 * s);
+      ctx.bezierCurveTo(midLegX + 34 * s, pantsTopY + 98 * s, footX + 28 * s, shoeTopY - 42 * s, footX + 22 * s, shoeTopY - 22 * s);
+      ctx.bezierCurveTo(footX + 28 * s, shoeTopY - 10 * s, footX + 22 * s, shoeTopY + 4 * s, footX + 16 * s, shoeTopY + 6 * s);
       // Chunky cartoon shoe resting solidly on floor!
-      ctx.bezierCurveTo(footX + 42 * s, floorY - 12 * s, footX + 48 * s, floorY + 2, footX + 30 * s, floorY + 2);
+      ctx.bezierCurveTo(footX + 38 * s, floorY - 12 * s, footX + 44 * s, floorY + 2, footX + 26 * s, floorY + 2);
       ctx.lineTo(footX - 18 * s, floorY + 2);
-      ctx.quadraticCurveTo(footX - 28 * s, floorY + 1, footX - 24 * s, shoeTopY + 4 * s);
-      // Crumpled back folds of dropped trousers rising up behind calf to waistband!
-      ctx.bezierCurveTo(legCenterX - 30 * s, shoeTopY - 18 * s, legCenterX - 32 * s, pantsTopY + 94 * s, legCenterX - 22 * s, pantsTopY + 66 * s);
-      ctx.bezierCurveTo(legCenterX - 30 * s, pantsTopY + 42 * s, legCenterX - 26 * s, pantsTopY + 12 * s, legCenterX - 18 * s, pantsTopY);
+      ctx.quadraticCurveTo(footX - 26 * s, floorY + 1, footX - 22 * s, shoeTopY + 4 * s);
+      // Crumpled back folds rising cleanly with a clear sanitary gap in front of the porcelain bowl!
+      ctx.bezierCurveTo(footX - 26 * s, shoeTopY - 18 * s, midLegX - 26 * s, pantsTopY + 96 * s, midLegX - 18 * s, pantsTopY + 68 * s);
+      ctx.bezierCurveTo(midLegX - 26 * s, pantsTopY + 42 * s, topLegX - 20 * s, pantsTopY + 14 * s, topLegX - 14 * s, pantsTopY);
       ctx.closePath();
       ctx.fill();
 
-      // Subtle trouser crease highlight lines so the dropped-pants silhouette reads unmistakably!
+      // Subtle trouser crease highlight lines along the forward-angled dropped pants
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
       ctx.lineWidth = 2 * s;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(legCenterX - 16 * s, pantsTopY + 3 * s);
-      ctx.quadraticCurveTo(legCenterX, pantsTopY + 9 * s, legCenterX + 16 * s, pantsTopY + 2 * s);
-      ctx.moveTo(legCenterX - 18 * s, pantsTopY + 62 * s);
-      ctx.quadraticCurveTo(legCenterX, pantsTopY + 70 * s, legCenterX + 18 * s, pantsTopY + 60 * s);
-      ctx.moveTo(legCenterX - 18 * s, shoeTopY - 22 * s);
-      ctx.quadraticCurveTo(legCenterX + 2 * s, shoeTopY - 14 * s, legCenterX + 18 * s, shoeTopY - 24 * s);
+      ctx.moveTo(topLegX - 12 * s, pantsTopY + 4 * s);
+      ctx.quadraticCurveTo(topLegX + 2 * s, pantsTopY + 10 * s, topLegX + 16 * s, pantsTopY + 2 * s);
+      ctx.moveTo(midLegX - 15 * s, pantsTopY + 68 * s);
+      ctx.quadraticCurveTo(midLegX + 4 * s, pantsTopY + 75 * s, midLegX + 21 * s, pantsTopY + 65 * s);
+      ctx.moveTo(footX - 16 * s, shoeTopY - 20 * s);
+      ctx.quadraticCurveTo(footX + 2 * s, shoeTopY - 12 * s, footX + 18 * s, shoeTopY - 22 * s);
       ctx.stroke();
       ctx.restore();
 
-      // 2. Zoomed-in chunky lower torso + shirt hem + bare thigh + rounded knee!
+      // 2. Zoomed-in chunky lower torso + bare thigh extending past rim to knee!
       ctx.beginPath();
-      // Back rising up and cropping cleanly out the top edge (leaning forward when pushing!)
       ctx.moveTo(hipX - 42 * s + leanForward * 0.6, cropTopY);
-      // Plump rounded back curving down to seated buttock on rear half of seat
       ctx.bezierCurveTo(
         hipX - 64 * s, seatY - 108 * s,
         hipX - 68 * s, seatY - 34 * s,
         hipX - 34 * s, seatY + 2
       );
-      // Seated buttock flush on toilet seat
       ctx.quadraticCurveTo(hipX + 2 * s, seatY + 8, hipX + 34 * s, seatY + 2);
-      // Underside of chunky bare thigh resting along front seat to knee
-      ctx.lineTo(kneeX + 8 * s, seatY + 3);
-      // Big rounded knee curving smoothly into upper shin
+      // Underside of chunky bare thigh clearing the front rim cleanly before bending
+      ctx.lineTo(kneeX + 8 * s, seatY + 2);
       ctx.bezierCurveTo(kneeX + 24 * s, seatY - 4 * s, kneeX + 24 * s, kneeY - 20 * s, kneeX + 8 * s, kneeY - 26 * s);
-      // Top of chunky bare thigh sloping cleanly back to shirt/waist
       ctx.bezierCurveTo(kneeX - 28 * s, kneeY - 32 * s, hipX + 46 * s, seatY - 44 * s, hipX + 36 * s, seatY - 52 * s);
-      // Front torso curving forward & up out the top edge!
       ctx.bezierCurveTo(
         hipX + 52 * s + leanForward * 0.5, seatY - 108 * s,
         hipX + 64 * s + leanForward, cropTopY + 34,
