@@ -1312,3 +1312,24 @@ body {
   padding: 5px 8px;
 }
 
+.timer-chip {
+  font-variant-numeric: tabular-nums;
+}
+
+#hud-timer.on-pace {
+  color: #059669;
+}
+
+.hud-par-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-left: 1px;
+}
+
+.speed-bonus-row {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+}
+
+

@@ -45,7 +45,7 @@
         <div class="hud-center-meta">
           <div id="hud-level-title" class="hud-title">第一關 · 晨早舒暢</div>
           <div class="hud-metrics-strip">
-            <span class="metric-chip">⏱️ <strong id="hud-timer">0.0s</strong></span>
+            <span class="metric-chip timer-chip">⏱️ <strong id="hud-timer">0.00s</strong><span id="hud-par-time" class="hud-par-tag">/16s</span></span>
             <span class="metric-chip mood-chip"><span id="hud-mood">😌</span></span>
             <span class="metric-chip strain-chip" id="hud-strain-wrap">
               <span>腹壓</span>
@@ -245,10 +245,18 @@
         <div class="score-breakdown">
           <div class="score-row">
             <div>
-              <div class="row-title">⏱️ 時間效率</div>
-              <div id="res-time-val" class="row-sub">14.2 秒</div>
+              <div class="row-title">⏱️ 達標時間分</div>
+              <div id="res-time-val" class="row-sub">14.20 秒</div>
             </div>
             <div id="res-time-pts" class="row-pts">+300</div>
+          </div>
+
+          <div id="res-speed-bonus-row" class="score-row speed-bonus-row hidden">
+            <div>
+              <div class="row-title">⚡ 快過達標額外加分</div>
+              <div id="res-speed-bonus-val" class="row-sub">快咗 1.80 秒（每 10ms +1 分）</div>
+            </div>
+            <div id="res-speed-bonus-pts" class="row-pts">+180</div>
           </div>
 
           <div class="score-row">

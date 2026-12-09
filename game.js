@@ -236,6 +236,7 @@ class WellPoopGame {
       // HUD
       hudLevelTitle: document.getElementById('hud-level-title'),
       hudTimer: document.getElementById('hud-timer'),
+      hudParTime: document.getElementById('hud-par-time'),
       hudGrams: document.getElementById('hud-grams'),
       hudProgressFill: document.getElementById('hud-progress-fill'),
       hudDryness: document.getElementById('hud-dryness'),
@@ -262,6 +263,9 @@ class WellPoopGame {
       resVsOppMeta: document.getElementById('res-vs-opp-meta'),
       resTimeVal: document.getElementById('res-time-val'),
       resTimePts: document.getElementById('res-time-pts'),
+      resSpeedBonusRow: document.getElementById('res-speed-bonus-row'),
+      resSpeedBonusVal: document.getElementById('res-speed-bonus-val'),
+      resSpeedBonusPts: document.getElementById('res-speed-bonus-pts'),
       resVolVal: document.getElementById('res-vol-val'),
       resVolPts: document.getElementById('res-vol-pts'),
       resSplashRow: document.getElementById('res-splash-row'),
@@ -616,7 +620,7 @@ class WellPoopGame {
     const splashChip = ch.splashHits === 0 ? '💧 零水花' : `💦 彈中 ${ch.splashHits}次`;
     const ripChip = ch.ripCount > 0 ? `<span>🏅 壓水 ${ch.ripCount}次</span>` : '';
     this.dom.challengeStatsStrip.innerHTML = `
-      <span>⏱️ ${ch.elapsed.toFixed(1)}s</span>
+      <span>⏱️ ${ch.elapsed.toFixed(2)}s</span>
       <span>💩 ${ch.volPct}%</span>
       <span>${splashChip}</span>
       ${ripChip}
@@ -1683,16 +1687,36 @@ class WellPoopGame {
     this.sound.playFlushAndWin(previewScore.total >= 620);
   }
 
-  // ---- Scoring Engine (with Olympic Rip Entry Bonus & Negative Splash Penalty!) ----
+  // ---- Scoring Engine (10ms Speed Precision + Olympic Rip Entry + Negative Splash Penalty!) ----
   computeScore() {
     const volRatio = Math.min(1, this.outputGrams / Math.max(1, this.targetGrams));
     const volPts = Math.round(volRatio * 400);
 
-    // Speed score
-    const overTime = Math.max(0, this.elapsed - this.parTime);
-    const timeWindow = Math.max(10, this.timeLimit - this.parTime);
-    const rawTimeRatio = Math.max(0.15, 1 - (overTime / timeWindow) * 0.85);
-    const timePts = Math.round(rawTimeRatio * 300 * Math.pow(volRatio, 1.35));
+    // 10ms-precision Time Scoring:
+    // - Meeting parTime (達標時間) earns 300 base points (scaled by volume if incomplete).
+    // - Finishing faster than parTime (with >= 95% volume cleared) earns +1 extra point per 10ms (0.01s) saved!
+    // - Slower than parTime smoothly tapers down from 300 toward 45 in 10ms increments.
+    const elapsedCs = Math.max(0, Math.round(this.elapsed * 100)); // 1 unit = 10ms
+    const parCs = Math.max(100, Math.round(this.parTime * 100));
+    const limitCs = Math.max(parCs + 1000, Math.round(this.timeLimit * 100));
+
+    let baseTimePts = 0;
+    let savedCs = 0;
+    let speedBonusPts = 0;
+
+    if (elapsedCs <= parCs) {
+      baseTimePts = Math.round(300 * Math.pow(volRatio, 1.35));
+      if (volRatio >= 0.95 && elapsedCs < parCs) {
+        savedCs = parCs - elapsedCs; // every 10ms faster than parTime = +1 pt!
+        speedBonusPts = savedCs;
+      }
+    } else {
+      const overCs = elapsedCs - parCs;
+      const windowCs = Math.max(1000, limitCs - parCs);
+      const rawTimeRatio = Math.max(0.15, 1 - (overCs / windowCs) * 0.85);
+      baseTimePts = Math.round(rawTimeRatio * 300 * Math.pow(volRatio, 1.35));
+    }
+    const timePts = baseTimePts + speedBonusPts;
 
     // Splash-free score WITH REAL NEGATIVE PENALTY when too many splashes hit the body!
     // 0..100 damage -> +300 down to 0; > 100 damage -> negative deduction (-3.2 pts per extra damage)!
@@ -1710,10 +1734,10 @@ class WellPoopGame {
     const total = volPts + timePts + splashPts + ripPts + perfectDryBonus;
 
     let rank = 'F';
-    if (total >= 1020) rank = 'S+';
-    else if (total >= 880) rank = 'S';
-    else if (total >= 740) rank = 'A';
-    else if (total >= 580) rank = 'B';
+    if (total >= 1120) rank = 'S+';
+    else if (total >= 940) rank = 'S';
+    else if (total >= 760) rank = 'A';
+    else if (total >= 590) rank = 'B';
     else if (total >= 400) rank = 'C';
     else if (total >= 180) rank = 'D';
 
@@ -1725,7 +1749,7 @@ class WellPoopGame {
       badge = '急住走人・未痾完';
     } else if (this.ripEntryCount >= 3 && this.splashHits === 0 && volRatio >= 0.9) {
       badge = '🏅 奧運壓水花金牌宗師';
-    } else if (this.splashHits === 0 && volRatio >= 0.95 && this.elapsed <= this.parTime) {
+    } else if (this.splashHits === 0 && volRatio >= 0.95 && elapsedCs <= parCs) {
       badge = '🏆 零水花閃電宗師';
     } else if (this.ripEntryCount >= 2 && avgDiveScore >= 8.2) {
       badge = '🏅 跳水壓水花高手';
@@ -1739,13 +1763,18 @@ class WellPoopGame {
       badge = '🇩🇪 德式滑梯工藝家';
     } else if (this.longestStreakGrams >= this.targetGrams * 0.65) {
       badge = '🐍 一氣呵成・連貫達人';
-    } else if (this.elapsed <= this.parTime && volRatio >= 0.9) {
-      badge = '⚡ 極速清腸王';
+    } else if (speedBonusPts > 0) {
+      badge = '⚡ 毫秒級極速清腸王';
     }
 
     return {
       volRatio,
       volPts,
+      elapsedCs,
+      parCs,
+      savedCs,
+      baseTimePts,
+      speedBonusPts,
       timePts,
       splashPts,
       ripPts,
@@ -1798,8 +1827,29 @@ class WellPoopGame {
     // Head-to-Head VS Comparison Card (when playing via a shared friend link!)
     this.renderVsComparison(sc);
 
-    this.dom.resTimeVal.textContent = `${this.elapsed.toFixed(1)} 秒 (目標 ${this.parTime}秒)`;
-    this.dom.resTimePts.textContent = `+${sc.timePts}`;
+    const elapsedSecStr = (sc.elapsedCs / 100).toFixed(2);
+    const parSecStr = (sc.parCs / 100).toFixed(2);
+    if (sc.speedBonusPts > 0) {
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・成功達標！）`;
+    } else if (sc.volRatio < 0.95) {
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（未排清 95%，未觸發快過達標加分）`;
+    } else if (sc.elapsedCs === sc.parCs) {
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（啱啱好達標 ${parSecStr} 秒！）`;
+    } else {
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・快過每 10ms +1 分）`;
+    }
+    this.dom.resTimePts.textContent = `+${sc.baseTimePts}`;
+
+    if (this.dom.resSpeedBonusRow && this.dom.resSpeedBonusVal && this.dom.resSpeedBonusPts) {
+      if (sc.speedBonusPts > 0) {
+        const savedSecStr = (sc.savedCs / 100).toFixed(2);
+        this.dom.resSpeedBonusVal.textContent = `快咗 ${savedSecStr} 秒（${sc.savedCs} × 10ms，每 10ms +1 分）`;
+        this.dom.resSpeedBonusPts.textContent = `+${sc.speedBonusPts}`;
+        this.dom.resSpeedBonusRow.classList.remove('hidden');
+      } else {
+        this.dom.resSpeedBonusRow.classList.add('hidden');
+      }
+    }
 
     this.dom.resVolVal.textContent = `${Math.round(this.outputGrams)}g / ${this.targetGrams}g (${Math.round(sc.volRatio * 100)}%)`;
     this.dom.resVolPts.textContent = `+${sc.volPts}`;
@@ -1892,13 +1942,13 @@ class WellPoopGame {
     const mySplashStr = this.splashHits === 0 ? '零水花' : `${this.splashHits}水花`;
     const myRipStr = this.ripEntryCount > 0 ? ` · ${this.ripEntryCount}壓水` : '';
     this.dom.resVsMyScore.textContent = `${sc.total} (${sc.rank})`;
-    this.dom.resVsMyMeta.textContent = `${this.elapsed.toFixed(1)}s · ${myVolPct}%\n${mySplashStr}${myRipStr}`;
+    this.dom.resVsMyMeta.textContent = `${(sc.elapsedCs / 100).toFixed(2)}s · ${myVolPct}%\n${mySplashStr}${myRipStr}`;
 
     const oppSplashStr = ch.splashHits === 0 ? '零水花' : `${ch.splashHits}水花`;
     const oppRipStr = ch.ripCount > 0 ? ` · ${ch.ripCount}壓水` : '';
     this.dom.resVsOppWho.textContent = ch.challengerName;
     this.dom.resVsOppScore.textContent = `${ch.score} (${ch.rank})`;
-    this.dom.resVsOppMeta.textContent = `${ch.elapsed.toFixed(1)}s · ${ch.volPct}%\n${oppSplashStr}${oppRipStr}`;
+    this.dom.resVsOppMeta.textContent = `${ch.elapsed.toFixed(2)}s · ${ch.volPct}%\n${oppSplashStr}${oppRipStr}`;
   }
 
   buildChallengeShareUrl(sc) {
@@ -1916,7 +1966,7 @@ class WellPoopGame {
     params.set('tl', String(Math.round(this.timeLimit)));
     params.set('sc', String(Math.round(sc.total)));
     params.set('rk', sc.rank);
-    params.set('tm', this.elapsed.toFixed(1));
+    params.set('tm', (sc.elapsedCs / 100).toFixed(2));
     params.set('vp', String(Math.round(sc.volRatio * 100)));
     params.set('sh', String(this.splashHits));
     params.set('rp', String(this.ripEntryCount));
@@ -1958,7 +2008,7 @@ class WellPoopGame {
       `🚽 順暢大師 Well Poop｜${modeTag}`,
       `${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name} (${this.waterDepth.name})`,
       `🏆 ${whoPrefix} ${sc.total} 分（評級 ${sc.rank}｜${sc.badge}）`,
-      `⏱️ ${this.elapsed.toFixed(1)}s · 💩 ${Math.round(sc.volRatio * 100)}% · ${splashStr}${ripStr}`,
+      `⏱️ ${(sc.elapsedCs / 100).toFixed(2)}s · 💩 ${Math.round(sc.volRatio * 100)}% · ${splashStr}${ripStr}`,
       `⚔️ 撳入連結用同一配搭同我比拼分數 👉 ${this.lastShareUrl}`,
     ].join('\n');
   }
@@ -2040,8 +2090,12 @@ class WellPoopGame {
   updateHud() {
     const pct = Math.min(100, Math.round((this.outputGrams / this.targetGrams) * 100));
     const remTime = Math.max(0, this.timeLimit - this.elapsed);
-    this.dom.hudTimer.textContent = `${this.elapsed.toFixed(1)}s`;
+    this.dom.hudTimer.textContent = `${this.elapsed.toFixed(2)}s`;
     this.dom.hudTimer.classList.toggle('urgent', remTime <= 8);
+    this.dom.hudTimer.classList.toggle('on-pace', this.elapsed <= this.parTime);
+    if (this.dom.hudParTime) {
+      this.dom.hudParTime.textContent = `/${this.parTime}s`;
+    }
 
     this.dom.hudGrams.textContent = `${Math.round(this.outputGrams)}/${this.targetGrams}g (${pct}%)`;
     this.dom.hudProgressFill.style.width = `${pct}%`;
