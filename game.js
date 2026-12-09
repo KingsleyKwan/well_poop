@@ -406,6 +406,8 @@ class WellPoopGame {
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
       resSharePreview: document.getElementById('res-share-preview'),
+      resShareCardImg: document.getElementById('res-share-card-img'),
+      resShareImgBtn: document.getElementById('res-share-img-btn'),
       shareNameInput: document.getElementById('share-name-input'),
       resShareBtn: document.getElementById('res-share-btn'),
       resCopyLinkBtn: document.getElementById('res-copy-link-btn'),
@@ -554,6 +556,12 @@ class WellPoopGame {
         this.saveData.playerName = this.dom.shareNameInput.value.trim().slice(0, 12);
         this.persistSave();
         this.refreshSharePayload();
+      });
+    }
+
+    if (this.dom.resShareImgBtn) {
+      this.dom.resShareImgBtn.addEventListener('click', () => {
+        this.shareScorecardImage();
       });
     }
 
@@ -3877,17 +3885,21 @@ class WellPoopGame {
       this.dom.resNextBtn.classList.add('hidden');
     }
 
-    // Build shareable challenge URL + message with exact combo & score snapshot!
+    // Build shareable challenge URL + ultra-short 2-line caption + live Scorecard preview PNG!
     this.refreshSharePayload();
 
+    if (this.dom.resShareImgBtn) {
+      this.dom.resShareImgBtn.textContent = '🖼️ 分享／儲存戰績預覽圖';
+      this.dom.resShareImgBtn.classList.remove('copied');
+    }
     if (this.dom.resShareBtn) {
       this.dom.resShareBtn.textContent = this.mode === 'challenge'
-        ? '🔗 分享戰績反挑機'
-        : '🔗 分享戰績挑機';
+        ? '🔗 分享反挑機連結'
+        : '🔗 分享短連結';
       this.dom.resShareBtn.classList.remove('copied');
     }
     if (this.dom.resCopyLinkBtn) {
-      this.dom.resCopyLinkBtn.textContent = '📋 複製戰績＋連結';
+      this.dom.resCopyLinkBtn.textContent = '📋 複製短連結';
       this.dom.resCopyLinkBtn.classList.remove('copied');
     }
     if (this.dom.resShareStatus) {
@@ -3968,6 +3980,326 @@ class WellPoopGame {
     return `${baseUrl}?${params.toString()}`;
   }
 
+  getTriggeredEggChips() {
+    const chips = [];
+    if (this.enokiDiscovered) chips.push('🍄 金菇');
+    if (this.cornDiscovered) chips.push('🌽 黃金粟米');
+    if (this.dragonfruitAnnounced) chips.push('🐉 紅肉火龍果');
+    if (this.severeTurbTriggered) chips.push('✈️ 飛機氣流');
+    if (this.blackoutTriggered) chips.push('🔦 突發停電');
+    if (this.doorOpenState === 'kicked') chips.push('🦵 伸腳頂門');
+    if (this.knockTriggered) chips.push('✊ 狂敲門');
+    if (this.quakeTriggered) chips.push('🌋 突發地震');
+    if (this.cloggedTriggered) chips.push('🪠 通渠塞廁');
+    if (this.noWaterTriggered) chips.push('🚱 停水危機');
+    if (this.phoneState === 'caught') chips.push('📱 救電話');
+    if (this.roachTriggered) chips.push('🪳 小強路過');
+    if (this.noPaperTriggered) chips.push('😱 無廁紙');
+    return chips;
+  }
+
+  buildScorecardCanvas(sc) {
+    const W = 1080;
+    const H = 620;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const rr = (x, y, w, h, r) => {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    };
+
+    const fitText = (text, maxWidth, startSize, minSize, weight = '700') => {
+      let size = startSize;
+      while (size > minSize) {
+        ctx.font = `${weight} ${size}px "PingFang HK", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        if (ctx.measureText(text).width <= maxWidth) break;
+        size -= 1;
+      }
+      ctx.font = `${weight} ${size}px "PingFang HK", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      let out = text;
+      if (ctx.measureText(out).width > maxWidth) {
+        while (out.length > 4 && ctx.measureText(`${out}…`).width > maxWidth) {
+          out = out.slice(0, -1);
+        }
+        out = `${out}…`;
+      }
+      return { text: out, size };
+    };
+
+    // 1. Warm ceramic spa backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, '#FBF7F0');
+    bgGrad.addColorStop(1, '#EFE5D7');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle decorative ambient glows
+    const g1 = ctx.createRadialGradient(W - 90, 70, 10, W - 90, 70, 260);
+    g1.addColorStop(0, 'rgba(245, 158, 11, 0.22)');
+    g1.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, W, H);
+
+    const g2 = ctx.createRadialGradient(110, H - 60, 10, 110, H - 60, 240);
+    g2.addColorStop(0, 'rgba(14, 165, 233, 0.14)');
+    g2.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Main card surface
+    ctx.save();
+    ctx.shadowColor = 'rgba(41, 37, 36, 0.12)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 10;
+    rr(34, 28, W - 68, H - 56, 30);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.restore();
+
+    rr(34, 28, W - 68, H - 56, 30);
+    ctx.strokeStyle = '#E6DACB';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // 3. Top Header Row
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = '800 30px "PingFang HK", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = '#292524';
+    ctx.fillText('🚽 順暢大師 Well Poop', 68, 76);
+
+    const modeTag = this.mode === 'daily'
+      ? `📅 每日隨機 ${this.dailyChallenge.dateKey}`
+      : this.mode === 'challenge'
+        ? '⚔️ 同場挑機賽'
+        : this.mode === 'random'
+          ? '🎲 即場隨機'
+          : this.mode === 'campaign'
+            ? `🎯 ${CAMPAIGN_LEVELS[this.currentLevelIdx].title}`
+            : '🧪 自由實驗';
+    const modeFit = fitText(modeTag, 380, 21, 16, '700');
+    const modeW = Math.min(410, ctx.measureText(modeFit.text).width + 34);
+    rr(W - 68 - modeW, 53, modeW, 46, 23);
+    ctx.fillStyle = '#FEF3C7';
+    ctx.fill();
+    ctx.strokeStyle = '#FCD34D';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#92400E';
+    ctx.textAlign = 'center';
+    ctx.fillText(modeFit.text, W - 68 - modeW / 2, 76);
+
+    // Header divider
+    ctx.beginPath();
+    ctx.moveTo(68, 114);
+    ctx.lineTo(W - 68, 114);
+    ctx.strokeStyle = '#F2EAE0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 4. Hero Rank Box + Player Name + Giant Score + Title Pill
+    const rankPalette = {
+      'S+': ['#F59E0B', '#EA580C'],
+      S: ['#F59E0B', '#D97706'],
+      A: ['#10B981', '#059669'],
+      B: ['#3B82F6', '#2563EB'],
+      C: ['#EAB308', '#CA8A04'],
+      D: ['#F97316', '#C2410C'],
+      F: ['#EF4444', '#B91C1C'],
+    };
+    const [rCol1, rCol2] = rankPalette[sc.rank] || ['#78716C', '#57534E'];
+    const rankGrad = ctx.createLinearGradient(68, 134, 224, 290);
+    rankGrad.addColorStop(0, rCol1);
+    rankGrad.addColorStop(1, rCol2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(234, 88, 12, 0.24)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    rr(68, 134, 156, 156, 28);
+    ctx.fillStyle = rankGrad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `900 ${sc.rank.length > 1 ? 66 : 78}px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif`;
+    ctx.fillText(sc.rank, 146, 200);
+    ctx.font = '700 20px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fillText('綜 合 評 級', 146, 262);
+
+    // Right side of hero row
+    const heroX = 252;
+    const playerName = (this.saveData.playerName || '').trim() || '順暢挑戰者';
+    ctx.textAlign = 'left';
+    const nameFit = fitText(`👤 ${playerName}`, 460, 28, 22, '800');
+    ctx.fillStyle = '#57534E';
+    ctx.fillText(nameFit.text, heroX, 158);
+
+    // Optional VS badge if in challenge mode
+    if (this.mode === 'challenge' && this.incomingChallenge) {
+      const diff = sc.total - this.incomingChallenge.score;
+      const vsLabel = diff > 0
+        ? `🏆 贏 ${this.incomingChallenge.challengerName} +${diff}分`
+        : diff === 0
+          ? `🤝 同 ${this.incomingChallenge.challengerName} 平手`
+          : `⚔️ 對手 ${this.incomingChallenge.score}分`;
+      const vsFit = fitText(vsLabel, 280, 20, 15, '700');
+      const vsW = ctx.measureText(vsFit.text).width + 28;
+      rr(W - 68 - vsW, 138, vsW, 38, 19);
+      ctx.fillStyle = diff > 0 ? '#DCFCE7' : diff === 0 ? '#FEF3C7' : '#FEE2E2';
+      ctx.fill();
+      ctx.fillStyle = diff > 0 ? '#166534' : diff === 0 ? '#92400E' : '#991B1B';
+      ctx.textAlign = 'center';
+      ctx.fillText(vsFit.text, W - 68 - vsW / 2, 157);
+      ctx.textAlign = 'left';
+    }
+
+    // Giant Score
+    ctx.font = '900 72px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    ctx.fillStyle = '#1C1917';
+    const scoreStr = String(Math.round(sc.total));
+    ctx.fillText(scoreStr, heroX, 218);
+    const scoreW = ctx.measureText(scoreStr).width;
+    ctx.font = '800 32px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    ctx.fillStyle = '#78716C';
+    ctx.fillText(' 分', heroX + scoreW + 4, 228);
+
+    // Earned Title Pill
+    const badgeFit = fitText(sc.badge || '🏅 順暢高手', 710, 23, 17, '800');
+    const badgeW = Math.min(745, ctx.measureText(badgeFit.text).width + 36);
+    rr(heroX, 256, badgeW, 40, 20);
+    ctx.fillStyle = '#FFF7ED';
+    ctx.fill();
+    ctx.strokeStyle = '#FDBA74';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = '#C2410C';
+    ctx.fillText(badgeFit.text, heroX + 18, 276);
+
+    // 5. Scene Strip
+    const sceneText = `📍 場景：${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}（${this.waterDepth.name} · ${this.targetGrams}g）`;
+    rr(68, 314, W - 136, 66, 18);
+    ctx.fillStyle = '#F7F3EC';
+    ctx.fill();
+    ctx.strokeStyle = '#E6DDD0';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    const sceneFit = fitText(sceneText, W - 180, 25, 18, '800');
+    ctx.fillStyle = '#292524';
+    ctx.textAlign = 'left';
+    ctx.fillText(sceneFit.text, 90, 347);
+
+    // 6. Four Crisp Stat Pills
+    const stats = [
+      {
+        label: '⏱️ 用時',
+        val: `${(sc.elapsedCs / 100).toFixed(2)}s`,
+        bg: '#F8FAFC',
+        border: '#CBD5E1',
+        valCol: '#0F172A',
+      },
+      {
+        label: '💩 排量',
+        val: `${Math.round(sc.volRatio * 100)}%`,
+        bg: '#F8FAFC',
+        border: '#CBD5E1',
+        valCol: '#0F172A',
+      },
+      {
+        label: this.splashHits === 0 ? '💧 乾爽度' : '💦 水花',
+        val: this.splashHits === 0 ? '零水花!' : `彈中 ${this.splashHits}次`,
+        bg: this.splashHits === 0 ? '#ECFDF5' : '#FEF2F2',
+        border: this.splashHits === 0 ? '#6EE7B7' : '#FCA5A5',
+        valCol: this.splashHits === 0 ? '#047857' : '#B91C1C',
+      },
+      {
+        label: '🏅 壓水入水',
+        val: `${this.ripEntryCount} 次`,
+        bg: this.ripEntryCount > 0 ? '#FFFBEB' : '#F8FAFC',
+        border: this.ripEntryCount > 0 ? '#FCD34D' : '#CBD5E1',
+        valCol: this.ripEntryCount > 0 ? '#B45309' : '#475569',
+      },
+    ];
+    const statGap = 14;
+    const statW = (W - 136 - statGap * 3) / 4;
+    const statY = 398;
+    const statH = 88;
+    stats.forEach((st, idx) => {
+      const sx = 68 + idx * (statW + statGap);
+      rr(sx, statY, statW, statH, 16);
+      ctx.fillStyle = st.bg;
+      ctx.fill();
+      ctx.strokeStyle = st.border;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '700 18px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+      ctx.fillStyle = '#64748B';
+      ctx.fillText(st.label, sx + statW / 2, statY + 26);
+
+      const vFit = fitText(st.val, statW - 20, 29, 20, '900');
+      ctx.fillStyle = st.valCol;
+      ctx.fillText(vFit.text, sx + statW / 2, statY + 60);
+    });
+
+    // 7. Optional Easter Eggs + Footer Call-to-Action
+    const eggChips = this.getTriggeredEggChips();
+    if (eggChips.length > 0) {
+      const eggLine = `✨ 觸發彩蛋：${eggChips.join(' · ')}`;
+      rr(68, 500, W - 136, 38, 12);
+      ctx.fillStyle = '#FEFCE8';
+      ctx.fill();
+      ctx.strokeStyle = '#FDE047';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      const eggFit = fitText(eggLine, W - 172, 19, 14, '700');
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#854D0E';
+      ctx.fillText(eggFit.text, 86, 519);
+
+      ctx.font = '800 21px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+      ctx.fillStyle = '#0F766E';
+      ctx.fillText('⚔️ 撳入連結用同一場景同我挑機！', 68, 566);
+
+      ctx.textAlign = 'right';
+      ctx.font = '600 18px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+      ctx.fillStyle = '#78716C';
+      ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 566);
+    } else {
+      ctx.textAlign = 'left';
+      ctx.font = '800 24px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+      ctx.fillStyle = '#0F766E';
+      ctx.fillText('⚔️ 撳入連結用同一場景同我挑機！', 68, 540);
+
+      ctx.textAlign = 'right';
+      ctx.font = '600 20px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+      ctx.fillStyle = '#78716C';
+      ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 540);
+    }
+
+    return canvas;
+  }
+
+  renderScorecardImagePreview() {
+    const sc = this.lastScoreResult;
+    if (!sc || !this.dom.resShareCardImg) return;
+    try {
+      const canvas = this.buildScorecardCanvas(sc);
+      this.dom.resShareCardImg.src = canvas.toDataURL('image/png');
+    } catch (_) {}
+  }
+
   refreshSharePayload() {
     const sc = this.lastScoreResult;
     if (!sc) return;
@@ -3977,47 +4309,82 @@ class WellPoopGame {
       this.dom.resCopyLinkBtn.dataset.shareUrl = this.lastShareUrl;
     }
 
-    const modeTag = this.mode === 'daily'
-      ? `📅 每日隨機 (${this.dailyChallenge.dateKey})`
-      : this.mode === 'challenge'
-        ? '⚔️ 同場景挑機賽'
-        : this.mode === 'random'
-          ? '🎲 即場隨機挑戰'
-          : this.mode === 'campaign'
-            ? `🎯 ${CAMPAIGN_LEVELS[this.currentLevelIdx].title}`
-            : '🧪 自由實驗';
-    const sceneLine = `📍 場景：${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}（${this.waterDepth.name} · ${this.targetGrams}g）`;
-    const splashStr = this.splashHits === 0 ? '💧 零水花完美！' : `💦 彈中 ${this.splashHits} 次`;
-    const ripStr = this.ripEntryCount > 0 ? ` · 🏅 壓水 ${this.ripEntryCount} 次` : '';
-    const whoPrefix = this.saveData.playerName ? `${this.saveData.playerName} 剛才拎咗` : '我剛才拎咗';
-    const eggNote = [];
-    if (this.enokiDiscovered) eggNote.push('🍄 竟然痾出原條金菇「聽日見」!');
-    if (this.cornDiscovered) eggNote.push('🌽 仲見到昨晚粒粒黃金粟米!');
-    if (this.dragonfruitAnnounced) eggNote.push('🐉 食完紅肉火龍果嚇到以為大出血!');
-    if (this.severeTurbTriggered) eggNote.push('✈️🌩️ 飛機仲突遇劇烈氣流!');
-    if (this.blackoutTriggered) eggNote.push('🔦 突然停電摸黑搞掂!');
-    if (this.doorOpenState === 'kicked') eggNote.push('🦵 有人推門入嚟一腳頂住!');
-    if (this.knockTriggered) eggNote.push('✊ 門外係咁瘋狂敲門催命!');
-    if (this.quakeTriggered) eggNote.push('🌋 突發地震都唔起身!');
-    if (this.cloggedTriggered) eggNote.push('🪠 仲塞埋廁所要狂泵通渠!');
-    if (this.noWaterTriggered) eggNote.push('🚱 沖廁先知停水冇廁所水!');
-    if (this.phoneState === 'caught') eggNote.push('📱🙌 凌空救返差啲跌落屎坑部電話!');
-    if (this.roachTriggered) eggNote.push('🪳 仲有小強路過打招呼!');
-    if (this.noPaperTriggered) eggNote.push('😱 仲撞正傳說中「無廁紙事件」!');
-
-    const lines = [
-      `🚽 順暢大師 Well Poop｜${modeTag}`,
-      sceneLine,
-      `🏆 ${whoPrefix} ${sc.total} 分（評級 ${sc.rank}｜${sc.badge}）`,
-      `⏱️ ${(sc.elapsedCs / 100).toFixed(2)}s · 💩 ${Math.round(sc.volRatio * 100)}% · ${splashStr}${ripStr}`,
-    ];
-    if (eggNote.length > 0) lines.push(eggNote.join(' '));
-    lines.push(`⚔️ 撳入連結用同一場景同我挑機 👉 ${this.lastShareUrl}`);
-    this.lastResultSummary = lines.join('\n');
+    // Ultra-short 2-line share caption: Player Name + Score + Scene + Challenge Link only.
+    // All detailed stats / titles / Easter eggs live cleanly inside the generated Scorecard preview image!
+    const who = (this.saveData.playerName || '').trim() || '我';
+    const shortHeadline = `🚽 ${who}｜${sc.total}分 (${sc.rank})｜${this.stool.emoji}${this.stool.name} × ${this.toilet.emoji}${this.toilet.name}`;
+    this.lastResultSummary = `${shortHeadline}\n⚔️ 同場挑機 👉 ${this.lastShareUrl}`;
 
     if (this.dom.resSharePreview) {
-      this.dom.resSharePreview.textContent =
-        `${sceneLine}\n🏆 戰績：${sc.total} 分（${sc.rank}｜${sc.badge}）· ⏱️ ${(sc.elapsedCs / 100).toFixed(2)}s`;
+      this.dom.resSharePreview.textContent = shortHeadline;
+    }
+
+    // Live-render the rich visual Scorecard preview image (updates immediately when typing name!)
+    this.renderScorecardImagePreview();
+  }
+
+  async shareScorecardImage() {
+    this.refreshSharePayload();
+    const sc = this.lastScoreResult;
+    if (!sc) return;
+
+    try {
+      const canvas = this.buildScorecardCanvas(sc);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) {
+        this.showShareStatus('未能產生戰績圖，請試用下方短連結分享');
+        return;
+      }
+
+      const fileName = `well-poop-${Math.round(sc.total)}pts.png`;
+      const file = new File([blob], fileName, { type: 'image/png' });
+
+      // Native mobile share sheet with image file (+ short 2-line caption & challenge URL!)
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `順暢大師 ${sc.total}分(${sc.rank})`,
+            text: this.lastResultSummary,
+          });
+          this.showShareStatus('✅ 已分享戰績圖＋短連結！');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          // Some browsers disallow combining `files` + `text`: retry image-only share & copy short link
+          try {
+            await this.copyTextToClipboard(this.lastResultSummary);
+            await navigator.share({ files: [file] });
+            this.showShareStatus('✅ 已分享戰績圖！（短連結亦已複製，可直接貼上）');
+            return;
+          } catch (err2) {
+            if (err2 && err2.name === 'AbortError') return;
+          }
+        }
+      }
+
+      // Desktop / fallback: download PNG image + copy ultra-short 2-line link
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+      const copied = await this.copyTextToClipboard(this.lastResultSummary);
+      if (this.dom.resShareImgBtn) {
+        this.dom.resShareImgBtn.textContent = '✅ 已下載戰績圖！';
+        this.dom.resShareImgBtn.classList.add('copied');
+      }
+      this.showShareStatus(
+        copied
+          ? '✅ 已儲存戰績圖並複製短連結！一齊貼去 WhatsApp／Signal 即可'
+          : '✅ 已儲存戰績圖（PNG）！直接傳送俾朋友即可'
+      );
+    } catch (_) {
+      this.showShareStatus('未能產生戰績圖，請試用下方短連結分享');
     }
   }
 
@@ -4057,40 +4424,39 @@ class WellPoopGame {
     if (!this.lastShareUrl || !this.lastResultSummary || !sc) return;
 
     // Put the URL INSIDE `text` (without passing a separate `url` field) so iOS Safari/Chrome
-    // never drops the score + scene text when sharing to WhatsApp / iMessage / Telegram / Copy!
+    // never drops the short Name + Score + Scene line!
     if (navigator.share) {
       try {
         await navigator.share({
           title: `順暢大師 ${sc.total}分(${sc.rank})｜${this.stool.name}×${this.toilet.name}`,
           text: this.lastResultSummary,
         });
-        this.showShareStatus('✅ 已開啟分享（已附帶分數、稱號、場景同連結）！');
+        this.showShareStatus('✅ 已開啟分享（簡短文字＋同場挑機連結）！');
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
       }
     }
 
-    // Desktop / non-WebShare fallback: copy full challenge message + link
+    // Desktop / non-WebShare fallback: copy short 2-line message + link
     const copied = await this.copyTextToClipboard(this.lastResultSummary);
     if (copied) {
-      this.dom.resShareBtn.textContent = '✅ 已複製戰績＋連結！';
+      this.dom.resShareBtn.textContent = '✅ 已複製短連結！';
       this.dom.resShareBtn.classList.add('copied');
-      this.showShareStatus('✅ 已複製分數、場景同連結！直接貼俾朋友即可同場對決');
+      this.showShareStatus('✅ 已複製簡短戰績同連結！直接貼俾朋友即可同場對決');
     } else {
-      this.showShareStatus('請複製網址列或手動截圖分享俾朋友');
+      this.showShareStatus('請複製網址列或用上方「戰績圖」分享俾朋友');
     }
   }
 
   async copyChallengeLinkOnly() {
     this.refreshSharePayload();
     if (!this.lastResultSummary) return;
-    // Copy the full score + scene + clickable challenge URL so pasting anywhere shows everything!
     const copied = await this.copyTextToClipboard(this.lastResultSummary);
     if (copied) {
-      this.dom.resCopyLinkBtn.textContent = '✅ 已複製戰績！';
+      this.dom.resCopyLinkBtn.textContent = '✅ 已複製！';
       this.dom.resCopyLinkBtn.classList.add('copied');
-      this.showShareStatus('✅ 已複製分數、場景、稱號同連結！直接貼去 WhatsApp／Signal 即可');
+      this.showShareStatus('✅ 已複製簡短分數、場景同連結！直接貼去 WhatsApp／Signal 即可');
     } else {
       this.showShareStatus('複製失敗，請長按連結手動複製');
     }
