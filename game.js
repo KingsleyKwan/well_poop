@@ -82,6 +82,7 @@ class WellPoopGame {
     this.floatingTexts = [];
     this.waterNodes = [];
     this.waterNodeCount = 46;
+    this.waterDisplacementPx = 0;
     this.extrudeAccum = 0;
     this.pelletAccum = 0;
     this.turbulenceOffset = 0;
@@ -880,6 +881,7 @@ class WellPoopGame {
 
     // Initialize 1D water spring nodes
     this.waterNodes = [];
+    this.waterDisplacementPx = 0;
     for (let i = 0; i < this.waterNodeCount; i++) {
       this.waterNodes.push({ h: 0, v: 0 });
     }
@@ -912,7 +914,14 @@ class WellPoopGame {
     const top = hudBottom + (availH - height) * 0.56;
 
     const turbX = this.turbulenceOffset * bowlWidth * 0.04;
-    const waterNormY = Math.max(0.46, Math.min(0.84, this.toilet.waterSurfaceY + this.waterDepth.depthOffset));
+    const baseWaterNormY = Math.max(0.46, Math.min(0.84, this.toilet.waterSurfaceY + this.waterDepth.depthOffset));
+    const rimY = top + (this.toilet.rimY ?? 0.36) * height;
+    const baseWaterY = top + baseWaterNormY * height;
+    // Archimedes water rise from submerged stool volume (capped safely below rim!)
+    const maxRise = Math.min(22, Math.max(6, (baseWaterY - rimY) * 0.24));
+    const dispPx = Math.max(0, Math.min(maxRise, this.waterDisplacementPx || 0));
+    const waterY = baseWaterY - dispPx;
+    const waterNormY = (waterY - top) / height;
 
     return {
       left,
@@ -926,9 +935,10 @@ class WellPoopGame {
       nozzleX: left + (this.toilet.nozzleX ?? 0.49) * bowlWidth + turbX * 0.3,
       nozzleY: top + (this.toilet.nozzleY ?? 0.365) * height,
       buttDangerY: top + (this.toilet.buttDangerY ?? 0.405) * height,
-      rimY: top + (this.toilet.rimY ?? 0.36) * height,
+      rimY,
       floorY: top + (this.toilet.floorY ?? 0.89) * height,
-      waterY: top + waterNormY * height,
+      baseWaterY,
+      waterY,
       waterNormY,
       basinBottomY: top + this.toilet.basinBottomY * height,
       poolLeftX: left + this.toilet.poolLeftX * bowlWidth + turbX,
@@ -956,6 +966,7 @@ class WellPoopGame {
 
     if (this.flushing) {
       this.flushProgress += dt * 1.25;
+      this.waterDisplacementPx *= Math.pow(0.08, dt);
       this.updateWater(dt);
       this.updateParticles(dt);
       // Suck falling pieces smoothly through the S-trap weir and down the rear drain pipe!
@@ -1170,6 +1181,8 @@ class WellPoopGame {
           inWater: false,
           splashed: false,
           tappedShelf: false,
+          buoyOffset: (Math.random() - 0.5) * 0.08,
+          driftDir: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6),
         });
 
         // Spicy / softserve scatter droplets if pushed way too hard!
@@ -1211,6 +1224,7 @@ class WellPoopGame {
     this.fallingPieces.push({
       stool: this.stool,
       grams: 0,
+      pieceBuoy: (this.stool.buoyancy ?? 1.0) + (Math.random() - 0.5) * 0.08,
       nodes: [{
         x: pf.nozzleX + (Math.random() - 0.5) * 8,
         y: pf.nozzleY + 8,
@@ -1220,6 +1234,8 @@ class WellPoopGame {
         inWater: false,
         splashed: false,
         tappedShelf: false,
+        buoyOffset: (Math.random() - 0.5) * 0.08,
+        driftDir: spreadVx >= 0 ? 1 : -1,
       }]
     });
   }
@@ -1236,9 +1252,24 @@ class WellPoopGame {
       const tail = this.activePiece.nodes[this.activePiece.nodes.length - 1];
       if (tail) tail.r = Math.max(3.5, tail.r * 0.72);
     }
+    // Natural per-piece buoyancy variance so some pieces float higher and others hover/tilt mid-water
+    const baseBuoy = this.stool.buoyancy ?? 1.0;
+    this.activePiece.pieceBuoy = baseBuoy + (Math.random() - 0.5) * 0.09;
+    this.activePiece.tiltBias = (Math.random() - 0.5) * 0.07;
     this.fallingPieces.push(this.activePiece);
     this.activePiece = null;
     this.currentPieceGrams = 0;
+  }
+
+  sampleWaterWaveAtX(x, pf) {
+    if (!this.waterNodes || this.waterNodes.length === 0) return 0;
+    const poolW = Math.max(10, pf.poolRightX - pf.poolLeftX);
+    const t = Math.max(0, Math.min(1, (x - pf.poolLeftX) / poolW));
+    const idxF = t * (this.waterNodes.length - 1);
+    const i0 = Math.floor(idxF);
+    const i1 = Math.min(this.waterNodes.length - 1, i0 + 1);
+    const frac = idxF - i0;
+    return this.waterNodes[i0].h * (1 - frac) + this.waterNodes[i1].h * frac;
   }
 
   updateFallingPieces(dt, pf) {
@@ -1246,8 +1277,14 @@ class WellPoopGame {
 
     for (const piece of this.fallingPieces) {
       const nodes = piece.nodes;
+      const pieceBuoy = piece.pieceBuoy ?? (this.stool.buoyancy ?? 1.0);
+      const tiltBias = piece.tiltBias ?? 0;
+
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
+        const localWaterY = pf.waterY + this.sampleWaterWaveAtX(n.x, pf);
+        const overPool = n.x >= pf.poolLeftX - 10 && n.x <= pf.poolRightX + 10;
+
         if (!n.inWater) {
           n.vy += gravity * dt;
           n.x += n.vx * dt;
@@ -1261,33 +1298,57 @@ class WellPoopGame {
           this.collideNodeWithWalls(n, pf);
 
           // Enter water?
-          if (n.y >= pf.waterY && n.x >= pf.poolLeftX - 8 && n.x <= pf.poolRightX + 8) {
+          if (n.y + n.r * 0.25 >= localWaterY && overPool) {
             n.inWater = true;
             this.handleNodeWaterEntry(n, n.vy, pf, piece);
           }
         } else {
-          // Submerged physics: buoyancy & drag
-          n.vy += gravity * 0.16 * dt;
-          n.vy *= Math.pow(0.08, dt);
-          n.vx *= Math.pow(0.12, dt);
+          // Real Archimedes Buoyancy + Hydrodynamic Drag!
+          // Submerged fraction (0 = above surface, 1 = fully underwater)
+          const subFrac = Math.max(0, Math.min(1, (n.y + n.r - localWaterY) / Math.max(6, n.r * 2)));
+          // Subtle gradient along piece length gives natural floating tilt instead of rigidly horizontal!
+          const lenT = nodes.length > 1 ? (i / (nodes.length - 1) - 0.5) : 0;
+          const nodeBuoy = pieceBuoy + (n.buoyOffset || 0) + lenT * tiltBias;
+
+          // Net vertical acceleration: positive sinks gently, negative floats up to equilibrium at waterline!
+          const buoyAccel = gravity * (1 - nodeBuoy * subFrac);
+          n.vy += buoyAccel * dt;
+
+          // Gentle surface-wave bobbing & natural horizontal spreading in water
+          if (subFrac > 0.08 && subFrac < 0.98) {
+            const wavePull = (localWaterY + n.r * (0.25 - (nodeBuoy - 1.0) * 1.4) - n.y);
+            n.vy += wavePull * 3.8 * dt;
+            n.vx += (n.driftDir || 0) * 14 * dt;
+          }
+
+          // Water drag proportional to submersion
+          const dragY = subFrac > 0 ? Math.pow(0.055, dt * (0.35 + subFrac * 0.65)) : 0.99;
+          const dragX = subFrac > 0 ? Math.pow(0.11, dt * (0.35 + subFrac * 0.65)) : 0.995;
+          n.vy *= dragY;
+          n.vx *= dragX;
+
           n.x += n.vx * dt;
           n.y += n.vy * dt;
 
-          // Keep inside pool walls & basin floor
-          const minX = pf.poolLeftX + n.r + 3;
-          const maxX = pf.poolRightX - n.r - 3;
-          if (n.x < minX) { n.x = minX; n.vx = Math.abs(n.vx) * 0.2; }
-          if (n.x > maxX) { n.x = maxX; n.vx = -Math.abs(n.vx) * 0.2; }
+          // Prevent buoyant bounce from ejecting high above waterline
+          const surfaceCeilingY = localWaterY - n.r * 0.35;
+          if (n.y < surfaceCeilingY) {
+            n.y = surfaceCeilingY;
+            if (n.vy < 0) n.vy *= 0.25;
+          }
+
+          // Confine inside authentic curved inner ceramic bowl walls & basin floor
+          this.collideNodeWithWalls(n, pf);
           const floorY = pf.basinBottomY - n.r - 2;
           if (n.y > floorY) {
             n.y = floorY;
-            n.vy = 0;
-            n.vx *= 0.8;
+            if (n.vy > 0) n.vy = 0;
+            n.vx *= 0.78;
           }
         }
       }
 
-      // Distance constraints between adjacent nodes so stool bends like a soft chain
+      // Distance constraints between adjacent nodes so stool bends like a soft organic chain
       for (let iter = 0; iter < 3; iter++) {
         for (let i = 0; i < nodes.length - 1; i++) {
           const a = nodes[i];
@@ -1306,6 +1367,120 @@ class WellPoopGame {
         }
       }
     }
+
+    // Volumetric soft-body stacking: stools occupy real physical space & pile up instead of flattening!
+    this.resolveStoolVolumeCollisions(pf);
+
+    // Update Archimedes water displacement (water level visibly rises as stool volume enters!)
+    this.updateWaterDisplacement(dt, pf);
+  }
+
+  resolveStoolVolumeCollisions(pf) {
+    // Gather all falling piece nodes (+ submerged activePiece nodes as light pushers)
+    const entries = [];
+    for (let p = 0; p < this.fallingPieces.length; p++) {
+      const nodes = this.fallingPieces[p].nodes;
+      for (let i = 0; i < nodes.length; i++) {
+        entries.push({ node: nodes[i], pieceId: p, idx: i, movable: true });
+      }
+    }
+    if (this.activePiece && this.activePiece.nodes.length > 0) {
+      const nodes = this.activePiece.nodes;
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i].inWater) {
+          entries.push({ node: nodes[i], pieceId: -1, idx: i, movable: false });
+        }
+      }
+    }
+
+    const count = entries.length;
+    if (count < 2) return;
+
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < count; i++) {
+        const ea = entries[i];
+        const a = ea.node;
+        for (let j = i + 1; j < count; j++) {
+          const eb = entries[j];
+          // Skip adjacent / near-adjacent segments in the same stool piece (handled by chain constraint)
+          if (ea.pieceId === eb.pieceId && Math.abs(ea.idx - eb.idx) <= 2) continue;
+          if (!ea.movable && !eb.movable) continue;
+
+          const b = eb.node;
+          // 0.88 allows slight realistic organic squish while keeping strong physical volume & stacking
+          const minDist = (a.r + b.r) * 0.88;
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          if (Math.abs(dx) >= minDist || Math.abs(dy) >= minDist) continue;
+
+          let distSq = dx * dx + dy * dy;
+          if (distSq >= minDist * minDist) continue;
+
+          let dist = Math.sqrt(distSq);
+          let nx, ny;
+          if (dist < 0.01) {
+            nx = (i % 2 === 0 ? 1 : -1);
+            ny = -0.35;
+            dist = 0.01;
+          } else {
+            nx = dx / dist;
+            ny = dy / dist;
+          }
+
+          const pen = (minDist - dist) * 0.52;
+          if (ea.movable && eb.movable) {
+            a.x -= nx * pen;
+            a.y -= ny * pen;
+            b.x += nx * pen;
+            b.y += ny * pen;
+            // Dampen relative velocity slightly so stacks settle peacefully without jitter
+            a.vx -= nx * pen * 1.4;
+            a.vy -= ny * pen * 1.4;
+            b.vx += nx * pen * 1.4;
+            b.vy += ny * pen * 1.4;
+          } else if (ea.movable) {
+            a.x -= nx * pen * 1.6;
+            a.y -= ny * pen * 1.6;
+          } else if (eb.movable) {
+            b.x += nx * pen * 1.6;
+            b.y += ny * pen * 1.6;
+          }
+        }
+      }
+
+      // Re-confine moved nodes cleanly inside curved toilet bowl walls, shelf & floor
+      for (let i = 0; i < count; i++) {
+        const e = entries[i];
+        if (!e.movable) continue;
+        const n = e.node;
+        if (!n.inWater) this.collideNodeWithShelf(n, pf, 0.016);
+        this.collideNodeWithWalls(n, pf);
+        const floorY = pf.basinBottomY - n.r - 2;
+        if (n.y > floorY) {
+          n.y = floorY;
+          if (n.vy > 0) n.vy = 0;
+        }
+      }
+    }
+  }
+
+  updateWaterDisplacement(dt, pf) {
+    let subArea = 0;
+    const addNodes = (nodes) => {
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (!n.inWater) continue;
+        const subFrac = Math.max(0, Math.min(1, (n.y + n.r - pf.waterY) / Math.max(6, n.r * 2)));
+        subArea += Math.PI * n.r * n.r * subFrac;
+      }
+    };
+    for (const piece of this.fallingPieces) addNodes(piece.nodes);
+    if (this.activePiece) addNodes(this.activePiece.nodes);
+
+    const poolW = Math.max(40, pf.poolRightX - pf.poolLeftX);
+    // Visual Archimedes water rise proportional to submerged cross-sectional volume
+    const targetDisp = Math.min(18, (subArea / poolW) * 0.24);
+    this.waterDisplacementPx += (targetDisp - this.waterDisplacementPx) * Math.min(1, dt * 4.5);
   }
 
   collideNodeWithShelf(n, pf, dt) {
@@ -2503,10 +2678,10 @@ class WellPoopGame {
     ctx.beginPath();
     ctx.moveTo(x(0.30), ty(0.03));
     ctx.lineTo(x(0.80), ty(0.03));
-    ctx.lineTo(x(0.65), pf.waterY + 4);
+    ctx.lineTo(x(0.65), pf.baseWaterY + 4);
     ctx.lineTo(x(0.58), pf.basinBottomY);
     ctx.lineTo(x(0.42), pf.basinBottomY);
-    ctx.lineTo(x(0.36), pf.waterY + 4);
+    ctx.lineTo(x(0.36), pf.baseWaterY + 4);
     ctx.closePath();
 
     const innerGrad = ctx.createLinearGradient(x(0.30), ty(0.04), x(0.80), pf.basinBottomY);
@@ -2715,7 +2890,7 @@ class WellPoopGame {
 
     // 1. Dipping ceramic baffle wall IN FRONT of the water seal
     if (t.id === 'classic' || t.id === 'american') {
-      const baffleTipY = Math.min(pf.basinBottomY - 10, pf.waterY + (pf.floorY - pf.rimY) * 0.14);
+      const baffleTipY = Math.min(pf.basinBottomY - 10, pf.baseWaterY + (pf.floorY - pf.rimY) * 0.14);
       ctx.beginPath();
       ctx.moveTo(x(0.32), ty(0.03));
       ctx.bezierCurveTo(x(0.33), ty(0.26), x(0.36), ty(0.45), x(0.415), baffleTipY);
@@ -2727,10 +2902,10 @@ class WellPoopGame {
       ctx.strokeStyle = '#BDB6AC';
       ctx.stroke();
     } else if (t.id === 'squat') {
-      const baffleTipY = Math.min(pf.basinBottomY - 8, pf.waterY + 18);
+      const baffleTipY = Math.min(pf.basinBottomY - 8, pf.baseWaterY + 18);
       ctx.beginPath();
       ctx.moveTo(x(0.28), pf.rimY + 4);
-      ctx.quadraticCurveTo(x(0.31), pf.waterY - 16, x(0.355), baffleTipY);
+      ctx.quadraticCurveTo(x(0.31), pf.baseWaterY - 16, x(0.355), baffleTipY);
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
       ctx.strokeStyle = '#FFFFFF';

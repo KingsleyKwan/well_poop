@@ -22,6 +22,7 @@ export const STOOL_TYPES = {
     autoPressure: 0.0,
     scatterChance: 0.0,
     baseDensity: 1.0,
+    buoyancy: 1.04,
   },
   pebbles: {
     id: 'pebbles',
@@ -42,6 +43,7 @@ export const STOOL_TYPES = {
     autoPressure: 0.0,
     scatterChance: 0.0,
     baseDensity: 1.35,
+    buoyancy: 0.74,
   },
   softserve: {
     id: 'softserve',
@@ -62,6 +64,7 @@ export const STOOL_TYPES = {
     autoPressure: 0.08,
     scatterChance: 0.18,
     baseDensity: 0.88,
+    buoyancy: 1.14,
   },
   spicy: {
     id: 'spicy',
@@ -82,6 +85,7 @@ export const STOOL_TYPES = {
     autoPressure: 0.46,
     scatterChance: 0.42,
     baseDensity: 0.80,
+    buoyancy: 1.10,
   },
   python: {
     id: 'python',
@@ -102,6 +106,7 @@ export const STOOL_TYPES = {
     autoPressure: 0.0,
     scatterChance: 0.0,
     baseDensity: 1.25,
+    buoyancy: 0.92,
   }
 };
 
