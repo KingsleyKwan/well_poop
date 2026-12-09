@@ -357,9 +357,9 @@ export const CAMPAIGN_LEVELS = [
     toilet: 'classic',
     waterDepth: 'medium',
     targetGrams: 180,
-    parTime: 16,
+    parTime: 12,
     timeLimit: 45,
-    tip: '左手先窄口塑出「尖頭」垂直入水，即可觸發跳水「壓水花」加分！彈濕身體太多次會倒扣分！'
+    tip: '左手先窄口塑出「尖頭」垂直入水，即可觸發跳水「壓水花」加分！零水花有大獎，彈濕身體會重扣分！'
   },
   {
     id: 2,
@@ -369,7 +369,7 @@ export const CAMPAIGN_LEVELS = [
     toilet: 'german',
     waterDepth: 'medium',
     targetGrams: 220,
-    parTime: 20,
+    parTime: 15,
     timeLimit: 50,
     tip: '控制落點輕放上平台，再慢慢借重力滑落前方水池，一滴水花都冇！'
   },
@@ -381,7 +381,7 @@ export const CAMPAIGN_LEVELS = [
     toilet: 'american',
     waterDepth: 'deep',
     targetGrams: 210,
-    parTime: 19,
+    parTime: 14,
     timeLimit: 50,
     tip: '水面極近！保持左手窄口（20-35%），輕輕慢慢流線入水。'
   },
@@ -393,7 +393,7 @@ export const CAMPAIGN_LEVELS = [
     toilet: 'classic',
     waterDepth: 'medium',
     targetGrams: 190,
-    parTime: 24,
+    parTime: 16,
     timeLimit: 55,
     tip: '左手要開夠闊（50%+）先推得郁，但一推郁即刻減力，避免高速飛彈！'
   },
@@ -405,7 +405,7 @@ export const CAMPAIGN_LEVELS = [
     toilet: 'squat',
     waterDepth: 'shallow',
     targetGrams: 280,
-    parTime: 26,
+    parTime: 18,
     timeLimit: 60,
     tip: '巨蟒好重！唔好早斷，盡量一條過慢慢垂落去掂水再夾斷！'
   },
@@ -417,7 +417,7 @@ export const CAMPAIGN_LEVELS = [
     toilet: 'airplane',
     waterDepth: 'deep',
     targetGrams: 240,
-    parTime: 22,
+    parTime: 15,
     timeLimit: 55,
     tip: '麻辣會自己狂湧！左手要似水龍頭咁精準收放，趁亂流停頓先放行！'
   }
@@ -461,8 +461,8 @@ export function getDailyChallenge(date = new Date()) {
   const toilet = toiletKeys[Math.floor(rand() * toiletKeys.length)];
   const waterDepth = depthKeys[Math.floor(rand() * depthKeys.length)];
   const targetGrams = 170 + Math.floor(rand() * 11) * 10; // 170g..270g
-  const parTime = Math.round(14 + (targetGrams - 160) * 0.09);
-  const timeLimit = parTime + 30;
+  const parTime = Math.round(10 + (targetGrams - 160) * 0.06);
+  const timeLimit = parTime + 32;
 
   return {
     dateKey,
@@ -485,8 +485,8 @@ export function getRandomChallenge() {
   const toilet = toiletKeys[Math.floor(Math.random() * toiletKeys.length)];
   const waterDepth = depthKeys[Math.floor(Math.random() * depthKeys.length)];
   const targetGrams = 170 + Math.floor(Math.random() * 11) * 10;
-  const parTime = Math.round(14 + (targetGrams - 160) * 0.09);
-  const timeLimit = parTime + 30;
+  const parTime = Math.round(10 + (targetGrams - 160) * 0.06);
+  const timeLimit = parTime + 32;
 
   return { stool, toilet, waterDepth, targetGrams, parTime, timeLimit };
 }

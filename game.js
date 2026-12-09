@@ -173,12 +173,12 @@ class WellPoopGame {
       const parsedGrams = Number.parseInt(params.get('g') || '200', 10);
       const targetGrams = Number.isFinite(parsedGrams) ? Math.max(100, Math.min(400, parsedGrams)) : 200;
 
-      const defaultPar = Math.round(14 + (targetGrams - 160) * 0.09);
+      const defaultPar = Math.round(10 + (targetGrams - 160) * 0.06);
       const parsedPar = Number.parseInt(params.get('pt') || String(defaultPar), 10);
       const parTime = Number.isFinite(parsedPar) ? Math.max(8, Math.min(45, parsedPar)) : defaultPar;
 
-      const parsedLimit = Number.parseInt(params.get('tl') || String(parTime + 30), 10);
-      const timeLimit = Number.isFinite(parsedLimit) ? Math.max(25, Math.min(90, parsedLimit)) : parTime + 30;
+      const parsedLimit = Number.parseInt(params.get('tl') || String(parTime + 32), 10);
+      const timeLimit = Number.isFinite(parsedLimit) ? Math.max(25, Math.min(90, parsedLimit)) : parTime + 32;
 
       const validRanks = new Set(['S+', 'S', 'A', 'B', 'C', 'D', 'F']);
       const rawRank = params.get('rk') || 'B';
@@ -207,7 +207,7 @@ class WellPoopGame {
         targetGrams,
         parTime,
         timeLimit,
-        score: Math.max(-5000, Math.min(5000, score)),
+        score: Math.max(-9999, Math.min(9999, score)),
         rank,
         elapsed,
         volPct,
@@ -312,6 +312,7 @@ class WellPoopGame {
       resRipVal: document.getElementById('res-rip-val'),
       resRipPts: document.getElementById('res-rip-pts'),
       resBonusRow: document.getElementById('res-bonus-row'),
+      resBonusPts: document.getElementById('res-bonus-pts'),
       resEggRow: document.getElementById('res-egg-row'),
       resEggTitle: document.getElementById('res-egg-title'),
       resEggVal: document.getElementById('res-egg-val'),
@@ -909,7 +910,7 @@ class WellPoopGame {
       toiletId: toilet.id,
       waterDepthId: depth.id,
       targetGrams: this.customConfig.targetGrams,
-      parTime: 20,
+      parTime: 14,
       timeLimit: 55,
       tip: `${stool.desc}`,
     });
@@ -1517,7 +1518,7 @@ class WellPoopGame {
     }
 
     const previewScore = this.computeScore();
-    this.sound.playFlushAndWin(previewScore.total >= 620);
+    this.sound.playFlushAndWin(previewScore.total >= 1350);
   }
 
   /**
@@ -2349,9 +2350,9 @@ class WellPoopGame {
     // Olympic Rip Entry celebration + underwater cavitation bubble plume!
     if (firstNodeOfPiece && dive.isRip && (piece.grams >= 8 || piece.nodes.length >= 2)) {
       this.ripEntryCount++;
-      const highDiveBonus = entryVy > 190 ? 12 : 0;
-      const pts = Math.round(14 + (dive.diveScore - 7.5) * 11 + highDiveBonus);
-      this.ripBonusPts = Math.min(180, this.ripBonusPts + pts);
+      const highDiveBonus = entryVy > 190 ? 28 : 0;
+      const pts = Math.round(35 + (dive.diveScore - 7.5) * 26 + highDiveBonus);
+      this.ripBonusPts = Math.min(450, this.ripBonusPts + pts);
       this.sound.playRipEntry(dive.diveScore);
 
       // Spawn underwater cavitation bubbles pulled down with the clean entry (iconic Olympic diving look!)
@@ -2503,18 +2504,18 @@ class WellPoopGame {
         if (this.elapsed - (this.lastButtHitTime || -1) >= 0.35) {
           this.lastButtHitTime = this.elapsed;
           this.splashHits++;
-          const dmg = d.isJet ? 20 : 14;
+          const dmg = d.isJet ? 34 : 24;
           this.totalSplashDamage += dmg;
           this.dryness = Math.max(0, 100 - this.totalSplashDamage);
           this.buttShockTimer = 0.7;
           this.sound.playSplashHit();
           this.triggerShake(0.28, 7);
 
-          if (this.totalSplashDamage > 100) {
-            const ptsLost = Math.round(dmg * 3.2);
+          const ptsLost = Math.round(dmg * 11);
+          if (this.totalSplashDamage > 55) {
             this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, `💦 濕透倒扣 -${ptsLost}分!`, '#EF4444');
           } else {
-            this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, '💦 彈到身體！', '#0284c7');
+            this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, `💦 彈中身體 -${ptsLost}分!`, '#EA580C');
           }
         }
         this.droplets.splice(i, 1);
@@ -2578,52 +2579,55 @@ class WellPoopGame {
     this.finishReason = reason;
 
     const previewScore = this.computeScore();
-    this.sound.playFlushAndWin(previewScore.total >= 620);
+    this.sound.playFlushAndWin(previewScore.total >= 1350);
   }
 
-  // ---- Scoring Engine (10ms Speed Precision + Olympic Rip Entry + Negative Splash Penalty!) ----
+  // ---- Scoring Engine (Skill-First: Heavy Splash Penalties + Big Zero-Splash Bonus + Rip Entry + 10ms Clean Tiebreaker!) ----
   computeScore() {
     const volRatio = Math.min(1, this.outputGrams / Math.max(1, this.targetGrams));
-    const volPts = Math.round(volRatio * 400);
+    const volPts = Math.round(volRatio * 600);
 
-    // 10ms-precision Time Scoring:
-    // - Meeting parTime (達標時間) earns 300 base points (scaled by volume if incomplete).
-    // - Finishing faster than parTime (with >= 95% volume cleared) earns +1 extra point per 10ms (0.01s) saved!
-    // - Slower than parTime smoothly tapers down from 300 toward 45 in 10ms increments.
+    // Skill-Gated 10ms-precision Time Scoring:
+    // - Meeting parTime (達標時間) earns 400 base points (scaled by volume if incomplete).
+    // - Finishing faster than parTime (with >= 95% volume cleared) earns +1 extra point per 10ms (0.01s) saved
+    //   when splash-free! Each body splash hit reduces this speed bonus by 25% (4+ hits = 0% speed bonus),
+    //   preventing reckless full-speed splashing from outscoring skilled clean play!
+    // - Slower than parTime smoothly tapers down from 400 toward 60 in 10ms increments.
     const elapsedCs = Math.max(0, Math.round(this.elapsed * 100)); // 1 unit = 10ms
     const parCs = Math.max(100, Math.round(this.parTime * 100));
     const limitCs = Math.max(parCs + 1000, Math.round(this.timeLimit * 100));
+    const cleanSpeedMult = Math.max(0, 1 - this.splashHits * 0.25);
 
     let baseTimePts = 0;
     let savedCs = 0;
     let speedBonusPts = 0;
 
     if (elapsedCs <= parCs) {
-      baseTimePts = Math.round(300 * Math.pow(volRatio, 1.35));
+      baseTimePts = Math.round(400 * Math.pow(volRatio, 1.35));
       if (volRatio >= 0.95 && elapsedCs < parCs) {
-        savedCs = parCs - elapsedCs; // every 10ms faster than parTime = +1 pt!
-        speedBonusPts = savedCs;
+        savedCs = parCs - elapsedCs; // every 10ms faster than parTime = +1 pt at 0 splashes!
+        speedBonusPts = Math.round(savedCs * cleanSpeedMult);
       }
     } else {
       const overCs = elapsedCs - parCs;
       const windowCs = Math.max(1000, limitCs - parCs);
       const rawTimeRatio = Math.max(0.15, 1 - (overCs / windowCs) * 0.85);
-      baseTimePts = Math.round(rawTimeRatio * 300 * Math.pow(volRatio, 1.35));
+      baseTimePts = Math.round(rawTimeRatio * 400 * Math.pow(volRatio, 1.35));
     }
     const timePts = baseTimePts + speedBonusPts;
 
-    // Splash-free score WITH REAL NEGATIVE PENALTY when too many splashes hit the body!
-    // 0..100 damage -> +300 down to 0; > 100 damage -> negative deduction (-3.2 pts per extra damage)!
-    const splashPts = this.totalSplashDamage <= 100
-      ? Math.round(((100 - this.totalSplashDamage) / 100) * 300)
-      : -Math.round((this.totalSplashDamage - 100) * 3.2);
+    // Heavy Splash Penalty:
+    // Starts at +600 for 0 splash damage; every body hit deducts heavily (-11 pts per damage)!
+    // 0 hits -> +600 | 1 hit -> +336 (and loses +500 dry bonus) | 3+ hits -> negative deduction!
+    const splashPts = 600 - Math.round(this.totalSplashDamage * 11);
 
-    const ripPts = Math.min(180, Math.round(this.ripBonusPts));
+    const ripPts = Math.min(450, Math.round(this.ripBonusPts));
     const avgDiveScore = this.diveScores.length > 0
       ? Math.round((this.diveScores.reduce((a, b) => a + b, 0) / this.diveScores.length) * 10) / 10
       : 0;
 
-    const perfectDryBonus = (this.splashHits === 0 && volRatio >= 0.85) ? 100 : 0;
+    // Big Zero-Splash Master Bonus (+500!) to strongly reward completely dry technique
+    const perfectDryBonus = (this.splashHits === 0 && volRatio >= 0.85) ? 500 : 0;
 
     // Ultra-rare hidden Easter egg bonuses!
     const enokiBonus = this.enokiDiscovered ? 88 : 0;
@@ -2633,12 +2637,12 @@ class WellPoopGame {
     const total = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts;
 
     let rank = 'F';
-    if (total >= 1120) rank = 'S+';
-    else if (total >= 940) rank = 'S';
-    else if (total >= 760) rank = 'A';
-    else if (total >= 590) rank = 'B';
-    else if (total >= 400) rank = 'C';
-    else if (total >= 180) rank = 'D';
+    if (total >= 2600) rank = 'S+';
+    else if (total >= 2200) rank = 'S';
+    else if (total >= 1800) rank = 'A';
+    else if (total >= 1350) rank = 'B';
+    else if (total >= 900) rank = 'C';
+    else if (total >= 400) rank = 'D';
 
     // Fun Cantonese title badge
     let badge = '穩陣如廁家';
@@ -2664,7 +2668,7 @@ class WellPoopGame {
       badge = '🏅 跳水壓水花高手';
     } else if (this.splashHits === 0 && volRatio >= 0.9) {
       badge = '✨ 針尖入水・乾爽之神';
-    } else if (this.splashHits >= 4) {
+    } else if (this.splashHits >= 3) {
       badge = '🌊 海神之吻・全濕苦主';
     } else if (this.overstrainCount >= 2) {
       badge = '🥵 面紅耳赤・爆氣戰士';
@@ -2682,6 +2686,7 @@ class WellPoopGame {
       elapsedCs,
       parCs,
       savedCs,
+      cleanSpeedMult,
       baseTimePts,
       speedBonusPts,
       timePts,
@@ -2741,21 +2746,26 @@ class WellPoopGame {
 
     const elapsedSecStr = (sc.elapsedCs / 100).toFixed(2);
     const parSecStr = (sc.parCs / 100).toFixed(2);
-    if (sc.speedBonusPts > 0) {
+    if (sc.savedCs > 0 && sc.cleanSpeedMult <= 0) {
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・彈水 ≥4 次取消極速加分）`;
+    } else if (sc.speedBonusPts > 0) {
       this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・成功達標！）`;
     } else if (sc.volRatio < 0.95) {
       this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（未排清 95%，未觸發快過達標加分）`;
     } else if (sc.elapsedCs === sc.parCs) {
       this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（啱啱好達標 ${parSecStr} 秒！）`;
     } else {
-      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・快過每 10ms +1 分）`;
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・零水花快過每 10ms +1 分）`;
     }
     this.dom.resTimePts.textContent = `+${sc.baseTimePts}`;
 
     if (this.dom.resSpeedBonusRow && this.dom.resSpeedBonusVal && this.dom.resSpeedBonusPts) {
       if (sc.speedBonusPts > 0) {
         const savedSecStr = (sc.savedCs / 100).toFixed(2);
-        this.dom.resSpeedBonusVal.textContent = `快咗 ${savedSecStr} 秒（${sc.savedCs} × 10ms，每 10ms +1 分）`;
+        const pct = Math.round(sc.cleanSpeedMult * 100);
+        this.dom.resSpeedBonusVal.textContent = this.splashHits === 0
+          ? `快咗 ${savedSecStr} 秒（${sc.savedCs} × 10ms，零水花全額 +1 分/10ms）`
+          : `快咗 ${savedSecStr} 秒（彈水 ${this.splashHits} 次，控水折算 ${pct}%）`;
         this.dom.resSpeedBonusPts.textContent = `+${sc.speedBonusPts}`;
         this.dom.resSpeedBonusRow.classList.remove('hidden');
       } else {
@@ -2770,8 +2780,8 @@ class WellPoopGame {
       this.splashHits === 0
         ? `零彈中！乾爽度 100% (最高水花 ${this.maxSplashHeightPct}%)`
         : sc.splashPts < 0
-          ? `彈中身體 ${this.splashHits} 次 · 濕透觸發倒扣分！`
-          : `彈中身體 ${this.splashHits} 次 · 乾爽度 ${Math.round(this.dryness)}%`;
+          ? `彈中身體 ${this.splashHits} 次 · 濕透重罰倒扣分！`
+          : `彈中身體 ${this.splashHits} 次 · 乾爽度 ${Math.round(this.dryness)}%（失去零水花獎）`;
     this.dom.resSplashPts.textContent = sc.splashPts < 0 ? `${sc.splashPts}` : `+${sc.splashPts}`;
     this.dom.resSplashPts.classList.toggle('negative', sc.splashPts < 0);
     if (this.dom.resSplashRow) {
@@ -2789,6 +2799,7 @@ class WellPoopGame {
     }
 
     if (sc.perfectDryBonus > 0) {
+      if (this.dom.resBonusPts) this.dom.resBonusPts.textContent = `+${sc.perfectDryBonus}`;
       this.dom.resBonusRow.classList.remove('hidden');
     } else {
       this.dom.resBonusRow.classList.add('hidden');
@@ -2843,6 +2854,7 @@ class WellPoopGame {
     }
 
     this.dom.resultModal.classList.remove('hidden');
+    this.dom.resultModal.scrollTop = 0;
   }
 
   renderVsComparison(sc) {
@@ -3034,8 +3046,8 @@ class WellPoopGame {
     this.dom.hudGrams.textContent = `${Math.round(this.outputGrams)}/${this.targetGrams}g (${pct}%)`;
     this.dom.hudProgressFill.style.width = `${pct}%`;
 
-    if (this.totalSplashDamage > 100) {
-      const pen = Math.round((this.totalSplashDamage - 100) * 3.2);
+    if (this.totalSplashDamage > 55) {
+      const pen = Math.round(this.totalSplashDamage * 11 - 600);
       this.dom.hudDryness.textContent = `濕透 -${pen}分`;
       this.dom.hudDryness.classList.add('penalty-text');
     } else {
