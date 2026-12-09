@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#FBF8F3" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="description" content="順暢大師 Well Poop — 專為手機設計嘅輕鬆搞笑雙手物理痾屎遊戲！左邊拉高拉低控開閂，右邊拉高拉低控力度，挑戰極速零水花完美入水！" />
+  <title>順暢大師 Well Poop · 零水花如廁挑戰</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main id="app-shell">
+    <!-- Full-bleed Game Canvas -->
+    <canvas id="game-canvas" aria-label="順暢大師遊戲畫面"></canvas>
+
+    <!-- In-Game Top HUD -->
+    <header id="game-hud" class="hud hidden">
+      <div class="hud-top-row">
+        <button id="btn-menu" class="icon-btn" type="button" title="返回選單" aria-label="返回選單">←</button>
+        <div class="hud-center-meta">
+          <div id="hud-level-title" class="hud-title">第一關 · 晨早舒暢</div>
+          <div class="hud-metrics-strip">
+            <span class="metric-chip">⏱️ <strong id="hud-timer">0.0s</strong></span>
+            <span class="metric-chip mood-chip"><span id="hud-mood">😌</span></span>
+            <span class="metric-chip strain-chip" id="hud-strain-wrap">
+              <span>腹壓</span>
+              <span class="mini-bar"><span id="hud-strain-fill" class="mini-fill strain-fill"></span></span>
+            </span>
+          </div>
+        </div>
+        <div class="hud-right-actions">
+          <button id="btn-sound" class="icon-btn" type="button" title="音效開關" aria-label="音效開關">🔊</button>
+          <button id="btn-flush" class="flush-btn" type="button" title="提早沖廁結算">沖廁</button>
+        </div>
+      </div>
+
+      <div class="hud-bars-row">
+        <div class="stat-bar-group">
+          <div class="stat-label">
+            <span>💩 排出量</span>
+            <strong id="hud-grams">0/180g (0%)</strong>
+          </div>
+          <div class="bar-track">
+            <div id="hud-progress-fill" class="bar-fill progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="stat-bar-group">
+          <div class="stat-label">
+            <span>💧 乾爽度</span>
+            <strong id="hud-dryness">100%</strong>
+          </div>
+          <div class="bar-track">
+            <div id="hud-dryness-fill" class="bar-fill dryness-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="hud-tip" class="hud-tip">💡 左手開細少少 + 右手溫柔推，貼近水面再夾斷！</div>
+    </header>
+
+    <!-- First-Touch Dual Controls Overlay Hint -->
+    <div id="controls-hint" class="controls-hint hidden" aria-hidden="true">
+      <div class="hint-side hint-left">
+        <div class="hint-arrow">⬆️⬇️</div>
+        <div class="hint-title">左邊上下拉</div>
+        <div class="hint-sub">控制開閂幅度<br />放手／拉低即夾斷</div>
+      </div>
+      <div class="hint-side hint-right">
+        <div class="hint-arrow">⬆️⬇️</div>
+        <div class="hint-title">右邊上下拉</div>
+        <div class="hint-sub">控制擠出力度<br />太大力易彈水花！</div>
+      </div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <section id="menu-screen" class="menu-screen">
+      <div class="menu-inner">
+        <div class="hero-header">
+          <div class="hero-emblem" aria-hidden="true">🚽</div>
+          <h1 class="hero-title">順暢大師 <span>Well Poop</span></h1>
+          <p class="hero-subtitle">雙手拉桿物理如廁挑戰 · 拼速度、拼份量、挑戰零水花！</p>
+        </div>
+
+        <!-- Quick Visual Control Guide -->
+        <div class="guide-strip">
+          <div class="guide-item">
+            <span class="guide-key left-key">左邊上下拉</span>
+            <span class="guide-desc">控開閂大小與夾斷時機</span>
+          </div>
+          <div class="guide-divider"></div>
+          <div class="guide-item">
+            <span class="guide-key right-key">右邊上下拉</span>
+            <span class="guide-desc">控擠出力度與憋氣節奏</span>
+          </div>
+        </div>
+
+        <!-- Mode Switch Tabs -->
+        <div class="mode-tabs" role="tablist">
+          <button id="tab-campaign" class="mode-tab active" type="button" role="tab">🎯 挑戰關卡</button>
+          <button id="tab-custom" class="mode-tab" type="button" role="tab">🧪 自由配搭</button>
+        </div>
+
+        <!-- Campaign Level List -->
+        <div id="campaign-list" class="campaign-list"></div>
+
+        <!-- Custom Lab Panel -->
+        <div id="custom-panel" class="custom-panel hidden">
+          <div class="custom-section">
+            <div class="custom-label">1. 揀選「屎」嘅狀態</div>
+            <div id="stool-options" class="choice-grid"></div>
+          </div>
+
+          <div class="custom-section">
+            <div class="custom-label">2. 揀選馬桶與水池設計</div>
+            <div id="toilet-options" class="choice-grid"></div>
+          </div>
+
+          <div class="custom-section">
+            <div class="custom-label">3. 水深設定</div>
+            <div id="depth-options" class="depth-row"></div>
+          </div>
+
+          <button id="start-custom-btn" class="primary-cta" type="button">開坐！開始挑戰 🚽</button>
+        </div>
+
+        <footer class="menu-footer">
+          📱 支援手機雙指同時滑動 · 💻 電腦亦可用鍵盤 <code>W/S</code> + <code>↑/↓</code>（空白鍵夾斷）
+        </footer>
+      </div>
+    </section>
+
+    <!-- Result Scorecard Modal -->
+    <section id="result-modal" class="result-modal hidden" role="dialog" aria-modal="true">
+      <div class="result-card">
+        <div class="result-top">
+          <div id="res-rank" class="result-rank rank-S">S</div>
+          <div class="result-headline">
+            <h2 id="res-title">暢通無阻・完美完廁！</h2>
+            <div id="res-badge" class="result-badge">✨ 針尖入水・乾爽之神</div>
+          </div>
+        </div>
+
+        <div class="result-total-box">
+          <span class="total-label">綜合評分</span>
+          <strong id="res-total-score" class="total-num">920</strong>
+        </div>
+
+        <div class="score-breakdown">
+          <div class="score-row">
+            <div>
+              <div class="row-title">⏱️ 時間效率</div>
+              <div id="res-time-val" class="row-sub">14.2 秒</div>
+            </div>
+            <div id="res-time-pts" class="row-pts">+300</div>
+          </div>
+
+          <div class="score-row">
+            <div>
+              <div class="row-title">💩 排出份量</div>
+              <div id="res-vol-val" class="row-sub">180g / 180g (100%)</div>
+            </div>
+            <div id="res-vol-pts" class="row-pts">+400</div>
+          </div>
+
+          <div class="score-row">
+            <div>
+              <div class="row-title">💧 零水花乾爽度</div>
+              <div id="res-splash-val" class="row-sub">零彈中！</div>
+            </div>
+            <div id="res-splash-pts" class="row-pts">+300</div>
+          </div>
+
+          <div id="res-bonus-row" class="score-row bonus-row hidden">
+            <div>
+              <div class="row-title">✨ 零水花完美獎勵</div>
+              <div class="row-sub">一滴水花都冇彈到屁股！</div>
+            </div>
+            <div class="row-pts">+100</div>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button id="res-retry-btn" class="secondary-btn" type="button">再挑戰</button>
+          <button id="res-next-btn" class="primary-cta" type="button">下一關 →</button>
+        </div>
+        <button id="res-menu-btn" class="text-link-btn" type="button">返回關卡選單</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
