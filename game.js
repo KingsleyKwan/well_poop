@@ -417,6 +417,7 @@ class WellPoopGame {
       resEggPts: document.getElementById('res-egg-pts'),
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
+      resStoryFinaleBtn: document.getElementById('res-story-finale-btn'),
       resSharePreview: document.getElementById('res-share-preview'),
       resShareCardImg: document.getElementById('res-share-card-img'),
       resShareImgBtn: document.getElementById('res-share-img-btn'),
@@ -426,13 +427,44 @@ class WellPoopGame {
       resShareStatus: document.getElementById('res-share-status'),
       resMenuBtn: document.getElementById('res-menu-btn'),
 
+      // Story Mode Pre-Chapter Briefing Modal
+      storyModal: document.getElementById('story-modal'),
+      closeStoryBtn: document.getElementById('close-story-btn'),
+      storyChapterPill: document.getElementById('story-chapter-pill'),
+      storyTimePlace: document.getElementById('story-time-place'),
+      storyTitle: document.getElementById('story-title'),
+      storyMoodIcon: document.getElementById('story-mood-icon'),
+      storyText: document.getElementById('story-text'),
+      storyComboIcons: document.getElementById('story-combo-icons'),
+      storyComboName: document.getElementById('story-combo-name'),
+      storyComboTags: document.getElementById('story-combo-tags'),
+      storyTip: document.getElementById('story-tip'),
+      storyBestRow: document.getElementById('story-best-row'),
+      storyStartBtn: document.getElementById('story-start-btn'),
+      storyBackBtn: document.getElementById('story-back-btn'),
+
       // Title Collection Modal
       openTitlesBtn: document.getElementById('open-titles-btn'),
       titlesProgressPill: document.getElementById('titles-progress-pill'),
       titlesModal: document.getElementById('titles-modal'),
       closeTitlesBtn: document.getElementById('close-titles-btn'),
       titlesSummary: document.getElementById('titles-summary'),
+      titlesShareAllBtn: document.getElementById('titles-share-all-btn'),
+      titlesCopyAllBtn: document.getElementById('titles-copy-all-btn'),
       titlesList: document.getElementById('titles-list'),
+
+      // Universal Share Card Preview Modal (Story Total / Whole Collection / Single Title)
+      uShareModal: document.getElementById('universal-share-modal'),
+      closeUShareBtn: document.getElementById('close-u-share-btn'),
+      uShareTitle: document.getElementById('u-share-title'),
+      uShareSub: document.getElementById('u-share-sub'),
+      uShareCardImg: document.getElementById('u-share-card-img'),
+      uSharePreview: document.getElementById('u-share-preview'),
+      uShareNameInput: document.getElementById('u-share-name-input'),
+      uShareImgBtn: document.getElementById('u-share-img-btn'),
+      uShareTextBtn: document.getElementById('u-share-text-btn'),
+      uShareCopyBtn: document.getElementById('u-share-copy-btn'),
+      uShareStatus: document.getElementById('u-share-status'),
     };
   }
 
@@ -554,7 +586,8 @@ class WellPoopGame {
     this.dom.resNextBtn.addEventListener('click', () => {
       this.sound.init();
       if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
-        this.startCampaignLevel(this.currentLevelIdx + 1);
+        this.dom.resultModal.classList.add('hidden');
+        this.openStoryBriefing(this.currentLevelIdx + 1);
       } else if (this.mode === 'daily' || this.mode === 'random' || this.mode === 'challenge') {
         this.startRandomRound();
       } else {
@@ -562,10 +595,17 @@ class WellPoopGame {
       }
     });
 
+    if (this.dom.resStoryFinaleBtn) {
+      this.dom.resStoryFinaleBtn.addEventListener('click', () => {
+        this.openUniversalShare({ type: 'story' });
+      });
+    }
+
     if (this.dom.shareNameInput) {
       this.dom.shareNameInput.value = this.saveData.playerName || '';
       this.dom.shareNameInput.addEventListener('input', () => {
         this.saveData.playerName = this.dom.shareNameInput.value.trim().slice(0, 12);
+        if (this.dom.uShareNameInput) this.dom.uShareNameInput.value = this.saveData.playerName;
         this.persistSave();
         this.refreshSharePayload();
       });
@@ -591,6 +631,33 @@ class WellPoopGame {
       this.openMenu();
     });
 
+    // Story Mode Pre-Chapter Briefing Modal events
+    if (this.dom.storyStartBtn) {
+      this.dom.storyStartBtn.addEventListener('click', () => {
+        this.sound.init();
+        const idx = this.pendingStoryIdx ?? 0;
+        this.closeStoryBriefing();
+        this.startCampaignLevel(idx);
+      });
+    }
+    if (this.dom.closeStoryBtn) {
+      this.dom.closeStoryBtn.addEventListener('click', () => this.closeStoryBriefing());
+    }
+    if (this.dom.storyBackBtn) {
+      this.dom.storyBackBtn.addEventListener('click', () => {
+        this.closeStoryBriefing();
+        if (this.state !== 'menu') {
+          this.openMenu();
+          this.switchTab('campaign');
+        }
+      });
+    }
+    if (this.dom.storyModal) {
+      this.dom.storyModal.addEventListener('click', (e) => {
+        if (e.target === this.dom.storyModal) this.closeStoryBriefing();
+      });
+    }
+
     if (this.dom.openTitlesBtn) {
       this.dom.openTitlesBtn.addEventListener('click', () => {
         this.openTitlesModal();
@@ -605,6 +672,51 @@ class WellPoopGame {
       this.dom.titlesModal.addEventListener('click', (e) => {
         if (e.target === this.dom.titlesModal) this.closeTitlesModal();
       });
+    }
+    if (this.dom.titlesShareAllBtn) {
+      this.dom.titlesShareAllBtn.addEventListener('click', () => {
+        this.openUniversalShare({ type: 'collection' });
+      });
+    }
+    if (this.dom.titlesCopyAllBtn) {
+      this.dom.titlesCopyAllBtn.addEventListener('click', async () => {
+        const text = this.buildUniversalShareText({ type: 'collection' });
+        const ok = await this.copyTextToClipboard(text);
+        if (ok) {
+          this.dom.titlesCopyAllBtn.textContent = '✅ 已複製！';
+          setTimeout(() => {
+            if (this.dom.titlesCopyAllBtn) this.dom.titlesCopyAllBtn.textContent = '📋 複製進度';
+          }, 1800);
+        }
+      });
+    }
+
+    // Universal Share Card Preview Modal events
+    if (this.dom.closeUShareBtn) {
+      this.dom.closeUShareBtn.addEventListener('click', () => this.closeUniversalShare());
+    }
+    if (this.dom.uShareModal) {
+      this.dom.uShareModal.addEventListener('click', (e) => {
+        if (e.target === this.dom.uShareModal) this.closeUniversalShare();
+      });
+    }
+    if (this.dom.uShareNameInput) {
+      this.dom.uShareNameInput.value = this.saveData.playerName || '';
+      this.dom.uShareNameInput.addEventListener('input', () => {
+        this.saveData.playerName = this.dom.uShareNameInput.value.trim().slice(0, 12);
+        if (this.dom.shareNameInput) this.dom.shareNameInput.value = this.saveData.playerName;
+        this.persistSave();
+        this.refreshUniversalShare();
+      });
+    }
+    if (this.dom.uShareImgBtn) {
+      this.dom.uShareImgBtn.addEventListener('click', () => this.shareUniversalImage());
+    }
+    if (this.dom.uShareTextBtn) {
+      this.dom.uShareTextBtn.addEventListener('click', () => this.shareUniversalText());
+    }
+    if (this.dom.uShareCopyBtn) {
+      this.dom.uShareCopyBtn.addEventListener('click', () => this.copyUniversalText());
     }
     if (this.dom.phoneCatchBtn) {
       this.dom.phoneCatchBtn.addEventListener('click', () => {
@@ -833,8 +945,43 @@ class WellPoopGame {
     // Daily Random Challenge (Default tab)
     this.renderDailyCard();
 
-    // Campaign Cards
+    // Story Mode: Summary Progress / Total Score Card + 10 Hong Kong Daily Chapters!
     this.dom.campaignList.innerHTML = '';
+    const storyStats = this.getStoryStats();
+    const summaryCard = document.createElement('div');
+    summaryCard.className = 'story-summary-card';
+    summaryCard.innerHTML = `
+      <div class="story-summary-top">
+        <div class="story-summary-title">📖 《普通香港人嘅如廁日常》</div>
+        <span class="story-summary-badge ${storyStats.isAllCleared ? 'cleared' : ''}">
+          ${storyStats.isAllCleared ? '🏆 全 10 章通關！' : `進度 ${storyStats.completedCount} / ${storyStats.totalChapters} 章`}
+        </span>
+      </div>
+      <div class="story-summary-sub">
+        跟住普通香港打工仔「阿明」由返工、行街、跑馬拉松到飛日本，體驗 10 場香港人日常如廁故事！
+      </div>
+      <div class="story-summary-stats">
+        <div class="story-summary-score"><span>故事總分</span>${storyStats.totalScore.toLocaleString()} 分</div>
+        ${storyStats.completedCount > 0
+          ? `<div class="rank-pill rank-${storyStats.overallRank.replace('+', 'plus')}">${storyStats.overallRank}</div>`
+          : `<span class="story-summary-badge">尚未開局</span>`}
+      </div>
+      <button type="button" class="story-summary-share-btn" ${storyStats.completedCount === 0 ? 'disabled' : ''}>
+        ${storyStats.isAllCleared
+          ? '🖼️ 分享全 10 章故事總分戰績圖！'
+          : storyStats.completedCount > 0
+            ? `🖼️ 分享故事進度＆總分（${storyStats.completedCount}/10章）`
+            : '完成第 1 章後即可分享故事總分！'}
+      </button>
+    `;
+    const shareStoryBtn = summaryCard.querySelector('.story-summary-share-btn');
+    if (shareStoryBtn && storyStats.completedCount > 0) {
+      shareStoryBtn.addEventListener('click', () => {
+        this.openUniversalShare({ type: 'story' });
+      });
+    }
+    this.dom.campaignList.appendChild(summaryCard);
+
     CAMPAIGN_LEVELS.forEach((lvl, idx) => {
       const stool = STOOL_TYPES[lvl.stool];
       const toilet = TOILET_DESIGNS[lvl.toilet];
@@ -846,12 +993,13 @@ class WellPoopGame {
       card.className = 'level-card';
       card.innerHTML = `
         <div class="level-card-left">
-          <div class="level-badge-icons">${stool.emoji}<span>×</span>${toilet.emoji}</div>
+          <div class="level-badge-icons">${lvl.storyMood || stool.emoji}<span>×</span>${toilet.emoji}</div>
           <div class="level-meta">
+            <div class="story-card-timeplace">${lvl.timePlace || ''}</div>
             <div class="level-title">${lvl.title}</div>
             <div class="level-sub">${lvl.subtitle}</div>
             <div class="level-tags">
-              <span>${stool.name}</span>
+              <span>${stool.emoji} ${stool.name}</span>
               <span>${toilet.name}</span>
               <span>${lvl.targetGrams}g</span>
             </div>
@@ -860,12 +1008,12 @@ class WellPoopGame {
         <div class="level-card-right">
           ${bestRank
             ? `<div class="rank-pill rank-${bestRank.replace('+', 'plus')}">${bestRank}</div><div class="best-pts">${bestScore}分</div>`
-            : `<div class="play-arrow">開玩 →</div>`}
+            : `<div class="play-arrow">睇故事 →</div>`}
         </div>
       `;
       card.addEventListener('click', () => {
         this.sound.init();
-        this.startCampaignLevel(idx);
+        this.openStoryBriefing(idx);
       });
       this.dom.campaignList.appendChild(card);
     });
@@ -996,7 +1144,94 @@ class WellPoopGame {
     if (this.dom.doorKickBtn) this.dom.doorKickBtn.classList.add('hidden');
     this.dom.resultModal.classList.add('hidden');
     if (this.dom.titlesModal) this.dom.titlesModal.classList.add('hidden');
+    if (this.dom.storyModal) this.dom.storyModal.classList.add('hidden');
+    if (this.dom.uShareModal) this.dom.uShareModal.classList.add('hidden');
     this.renderMenu();
+  }
+
+  getStoryStats() {
+    const chapters = CAMPAIGN_LEVELS.map((lvl) => {
+      const score = this.saveData.bestScores?.[lvl.id];
+      const rank = this.saveData.bestRanks?.[lvl.id] || null;
+      const cleared = score !== undefined && score !== null;
+      return {
+        id: lvl.id,
+        chapter: lvl.chapter || `第 ${lvl.id} 章`,
+        mood: lvl.storyMood || '🚽',
+        cleared,
+        score: cleared ? Math.round(score) : 0,
+        rank,
+      };
+    });
+    const completedCount = chapters.filter((c) => c.cleared).length;
+    const totalChapters = CAMPAIGN_LEVELS.length;
+    const totalScore = chapters.reduce((acc, c) => acc + c.score, 0);
+    const avgScore = completedCount > 0 ? totalScore / completedCount : 0;
+
+    let overallRank = 'C';
+    if (avgScore >= 2500) overallRank = 'S+';
+    else if (avgScore >= 2150) overallRank = 'S';
+    else if (avgScore >= 1750) overallRank = 'A';
+    else if (avgScore >= 1300) overallRank = 'B';
+    else if (avgScore >= 850) overallRank = 'C';
+    else if (avgScore >= 400) overallRank = 'D';
+    else overallRank = 'F';
+
+    return {
+      chapters,
+      completedCount,
+      totalChapters,
+      totalScore,
+      avgScore: Math.round(avgScore),
+      overallRank,
+      isAllCleared: completedCount >= totalChapters,
+    };
+  }
+
+  openStoryBriefing(idx) {
+    const lvl = CAMPAIGN_LEVELS[idx];
+    if (!lvl || !this.dom.storyModal) {
+      this.startCampaignLevel(idx);
+      return;
+    }
+    this.pendingStoryIdx = idx;
+    const stool = STOOL_TYPES[lvl.stool];
+    const toilet = TOILET_DESIGNS[lvl.toilet];
+    const depth = WATER_DEPTHS[lvl.waterDepth];
+
+    this.dom.storyChapterPill.textContent = `📖 ${lvl.chapter || `第 ${idx + 1} 章`} / ${CAMPAIGN_LEVELS.length}`;
+    this.dom.storyTimePlace.textContent = lvl.timePlace || '';
+    this.dom.storyTitle.textContent = lvl.title.includes('·') ? lvl.title.split('·')[1].trim() : lvl.title;
+    this.dom.storyMoodIcon.textContent = lvl.storyMood || stool.emoji;
+    this.dom.storyText.textContent = lvl.storyText || lvl.subtitle;
+    this.dom.storyComboIcons.innerHTML = `${stool.emoji}<span>×</span>${toilet.emoji}`;
+    this.dom.storyComboName.textContent = `${stool.name} × ${toilet.name}`;
+    const stoolShortTag = stool.tag.includes('·') ? stool.tag.split('·')[1].trim() : stool.tag;
+    this.dom.storyComboTags.innerHTML = `
+      <span>${stoolShortTag}</span>
+      <span>${depth.name}</span>
+      <span>目標 ${lvl.targetGrams}g</span>
+      <span>達標 ${lvl.parTime}s</span>
+    `;
+    this.dom.storyTip.textContent = `💡 攻略貼士：${lvl.tip}`;
+
+    const bestScore = this.saveData.bestScores?.[lvl.id];
+    const bestRank = this.saveData.bestRanks?.[lvl.id];
+    if (bestRank && bestScore !== undefined) {
+      this.dom.storyBestRow.textContent = `🏆 今章最佳紀錄：${bestScore} 分（評級 ${bestRank}）`;
+      this.dom.storyBestRow.classList.remove('hidden');
+    } else {
+      this.dom.storyBestRow.classList.add('hidden');
+    }
+
+    this.dom.storyModal.classList.remove('hidden');
+    this.dom.storyModal.scrollTop = 0;
+  }
+
+  closeStoryBriefing() {
+    if (this.dom.storyModal) {
+      this.dom.storyModal.classList.add('hidden');
+    }
   }
 
   updateTitlesProgressUi() {
@@ -1025,9 +1260,10 @@ class WellPoopGame {
     if (!this.dom.titlesList) return;
     const unlocked = new Set(this.saveData.unlockedTitles || []);
     const count = TITLE_CATALOG.filter((t) => unlocked.has(t.id)).length;
+    const pct = Math.round((count / Math.max(1, TITLE_CATALOG.length)) * 100);
     if (this.dom.titlesSummary) {
       this.dom.titlesSummary.textContent =
-        `已收集 ${count} / ${TITLE_CATALOG.length} 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！`;
+        `已收集 ${count} / ${TITLE_CATALOG.length} 個稱號（${pct}%）· 每個已解鎖稱號或整個圖鑑都可以一鍵分享！`;
     }
     this.dom.titlesList.innerHTML = '';
     for (const t of TITLE_CATALOG) {
@@ -1045,11 +1281,23 @@ class WellPoopGame {
         <div class="title-item-body">
           <div class="title-item-name-row">
             <span class="title-item-name">${displayName}</span>
-            <span class="title-item-status">${isUnlocked ? '已解鎖' : '未解鎖'}</span>
+            <div class="title-item-actions">
+              ${isUnlocked ? `<button type="button" class="title-share-mini-btn">📤 分享</button>` : ''}
+              <span class="title-item-status">${isUnlocked ? '已解鎖' : '未解鎖'}</span>
+            </div>
           </div>
           <div class="title-item-hint">${displayHint}</div>
         </div>
       `;
+      if (isUnlocked) {
+        const shareBtn = item.querySelector('.title-share-mini-btn');
+        if (shareBtn) {
+          shareBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.openUniversalShare({ type: 'title', titleObj: t });
+          });
+        }
+      }
       this.dom.titlesList.appendChild(item);
     }
   }
@@ -3905,6 +4153,11 @@ class WellPoopGame {
       if (this.currentLevelIdx + 1 >= this.saveData.unlockedLevel) {
         this.saveData.unlockedLevel = Math.min(CAMPAIGN_LEVELS.length, this.currentLevelIdx + 2);
       }
+      // Unlock Legend achievement "📖 香港如廁生活大師" once all 10 Story chapters are cleared!
+      if (this.getStoryStats().isAllCleared && !this.saveData.unlockedTitles.includes('story_complete')) {
+        this.saveData.unlockedTitles.push('story_complete');
+        this.updateTitlesProgressUi();
+      }
       this.persistSave();
     } else if (this.mode === 'daily') {
       const dateKey = this.dailyChallenge.dateKey;
@@ -4040,7 +4293,7 @@ class WellPoopGame {
 
     if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
       this.dom.resNextBtn.classList.remove('hidden');
-      this.dom.resNextBtn.textContent = '下一關 →';
+      this.dom.resNextBtn.textContent = '下一章 →';
     } else if (this.mode === 'daily' || this.mode === 'challenge') {
       this.dom.resNextBtn.classList.remove('hidden');
       this.dom.resNextBtn.textContent = '🎲 隨機試一局';
@@ -4049,6 +4302,17 @@ class WellPoopGame {
       this.dom.resNextBtn.textContent = '🎲 再抽新一局';
     } else {
       this.dom.resNextBtn.classList.add('hidden');
+    }
+
+    if (this.dom.resStoryFinaleBtn) {
+      const st = this.getStoryStats();
+      const showFinale = this.mode === 'campaign' && (st.isAllCleared || this.currentLevelIdx + 1 >= CAMPAIGN_LEVELS.length);
+      this.dom.resStoryFinaleBtn.classList.toggle('hidden', !showFinale);
+      if (showFinale) {
+        this.dom.resStoryFinaleBtn.textContent = st.isAllCleared
+          ? `🏆 全 10 章通關（總分 ${st.totalScore.toLocaleString()}）！分享故事總分圖`
+          : `📖 睇故事進度總分（${st.completedCount}/10章 · ${st.totalScore.toLocaleString()}分）`;
+      }
     }
 
     // Build shareable challenge URL + ultra-short 2-line caption + live Scorecard preview PNG!
@@ -4629,6 +4893,683 @@ class WellPoopGame {
       this.showShareStatus('✅ 已複製簡短分數、場景同連結！直接貼去 WhatsApp／Signal 即可');
     } else {
       this.showShareStatus('複製失敗，請長按連結手動複製');
+    }
+  }
+
+  // ---- Universal Share Card Engine (Story Total Score / Whole Collection / Individual Achievement) ----
+  getShareBaseUrl() {
+    const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+    return isWeb
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://kingsleykwan.github.io/well_poop/';
+  }
+
+  openUniversalShare(payload) {
+    if (!this.dom.uShareModal) return;
+    this.universalSharePayload = payload;
+
+    if (this.dom.uShareNameInput) {
+      this.dom.uShareNameInput.value = this.saveData.playerName || '';
+    }
+    if (this.dom.uShareStatus) {
+      this.dom.uShareStatus.classList.add('hidden');
+      this.dom.uShareStatus.textContent = '';
+    }
+    if (this.dom.uShareImgBtn) {
+      this.dom.uShareImgBtn.textContent = '🖼️ 分享／儲存預覽圖';
+      this.dom.uShareImgBtn.classList.remove('copied');
+    }
+    if (this.dom.uShareTextBtn) {
+      this.dom.uShareTextBtn.textContent = '🔗 分享短文字';
+      this.dom.uShareTextBtn.classList.remove('copied');
+    }
+    if (this.dom.uShareCopyBtn) {
+      this.dom.uShareCopyBtn.textContent = '📋 複製短文字';
+      this.dom.uShareCopyBtn.classList.remove('copied');
+    }
+
+    if (payload.type === 'story') {
+      const st = this.getStoryStats();
+      this.dom.uShareTitle.textContent = st.isAllCleared ? '🏆 故事模式全通關總分卡' : '📖 故事模式總分戰績卡';
+      this.dom.uShareSub.textContent = st.isAllCleared
+        ? '恭喜完成《普通香港人嘅如廁日常》全部 10 章！一鍵分享總分俾朋友！'
+        : `目前已完成 ${st.completedCount} / ${st.totalChapters} 章，可以隨時分享進度同總分！`;
+    } else if (payload.type === 'collection') {
+      this.dom.uShareTitle.textContent = '🏅 整個稱號圖鑑戰績圖';
+      this.dom.uShareSub.textContent = '一圖睇晒你嘅稱號收集進度同稀有勳章牆！';
+    } else if (payload.type === 'title' && payload.titleObj) {
+      this.dom.uShareTitle.textContent = `🎖️ 分享成就：${payload.titleObj.emoji} ${payload.titleObj.name}`;
+      this.dom.uShareSub.textContent = '一鍵分享呢個專屬稱號榮譽卡俾朋友睇！';
+    }
+
+    this.refreshUniversalShare();
+    this.dom.uShareModal.classList.remove('hidden');
+    this.dom.uShareModal.scrollTop = 0;
+  }
+
+  closeUniversalShare() {
+    if (this.dom.uShareModal) {
+      this.dom.uShareModal.classList.add('hidden');
+    }
+  }
+
+  buildUniversalShareHeadline(payload) {
+    const who = (this.saveData.playerName || '').trim() || '我';
+    const unlocked = new Set(this.saveData.unlockedTitles || []);
+    const count = TITLE_CATALOG.filter((t) => unlocked.has(t.id)).length;
+    const total = TITLE_CATALOG.length;
+
+    if (payload.type === 'story') {
+      const st = this.getStoryStats();
+      const prog = st.isAllCleared ? '全10章通關' : `${st.completedCount}/${st.totalChapters}章`;
+      return `📖 ${who}｜故事模式${prog}｜總分 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
+    }
+    if (payload.type === 'collection') {
+      const pct = Math.round((count / Math.max(1, total)) * 100);
+      return `🏅 ${who}｜順暢大師稱號圖鑑：${count}/${total} (${pct}%)`;
+    }
+    if (payload.type === 'title' && payload.titleObj) {
+      return `🎖️ ${who} 解鎖稱號【${payload.titleObj.emoji} ${payload.titleObj.name}】｜圖鑑 ${count}/${total}`;
+    }
+    return `🚽 順暢大師 Well Poop`;
+  }
+
+  buildUniversalShareText(payload) {
+    const headline = this.buildUniversalShareHeadline(payload);
+    const url = this.getShareBaseUrl();
+    const cta = payload.type === 'story'
+      ? `⚔️ 嚟體驗香港人如廁日常 👉 ${url}`
+      : `🚽 嚟順暢大師收集稱號 👉 ${url}`;
+    return `${headline}\n${cta}`;
+  }
+
+  buildUniversalCardCanvas(payload) {
+    if (payload.type === 'story') return this.buildStoryTotalCardCanvas();
+    if (payload.type === 'collection') return this.buildCollectionCardCanvas();
+    return this.buildSingleTitleCardCanvas(payload.titleObj);
+  }
+
+  createCardCanvasBase(headerRightPill) {
+    const W = 1080;
+    const H = 620;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const rr = (x, y, w, h, r) => {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    };
+
+    const fitText = (text, maxWidth, startSize, minSize, weight = '700') => {
+      let size = startSize;
+      while (size > minSize) {
+        ctx.font = `${weight} ${size}px "PingFang HK", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        if (ctx.measureText(text).width <= maxWidth) break;
+        size -= 1;
+      }
+      ctx.font = `${weight} ${size}px "PingFang HK", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      let out = text;
+      if (ctx.measureText(out).width > maxWidth) {
+        while (out.length > 4 && ctx.measureText(`${out}…`).width > maxWidth) {
+          out = out.slice(0, -1);
+        }
+        out = `${out}…`;
+      }
+      return { text: out, size };
+    };
+
+    // Warm spa backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, '#FBF7F0');
+    bgGrad.addColorStop(1, '#EFE5D7');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const g1 = ctx.createRadialGradient(W - 90, 70, 10, W - 90, 70, 260);
+    g1.addColorStop(0, 'rgba(245, 158, 11, 0.22)');
+    g1.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, W, H);
+
+    const g2 = ctx.createRadialGradient(110, H - 60, 10, 110, H - 60, 240);
+    g2.addColorStop(0, 'rgba(14, 165, 233, 0.14)');
+    g2.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, H);
+
+    // Main white card
+    ctx.save();
+    ctx.shadowColor = 'rgba(41, 37, 36, 0.12)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 10;
+    rr(34, 28, W - 68, H - 56, 30);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.restore();
+
+    rr(34, 28, W - 68, H - 56, 30);
+    ctx.strokeStyle = '#E6DACB';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Header
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = '800 30px "PingFang HK", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = '#292524';
+    ctx.fillText('🚽 順暢大師 Well Poop', 68, 76);
+
+    const pillFit = fitText(headerRightPill, 400, 21, 16, '800');
+    const pillW = Math.min(430, ctx.measureText(pillFit.text).width + 36);
+    rr(W - 68 - pillW, 53, pillW, 46, 23);
+    ctx.fillStyle = '#FEF3C7';
+    ctx.fill();
+    ctx.strokeStyle = '#FCD34D';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#92400E';
+    ctx.textAlign = 'center';
+    ctx.fillText(pillFit.text, W - 68 - pillW / 2, 76);
+
+    // Header divider
+    ctx.beginPath();
+    ctx.moveTo(68, 114);
+    ctx.lineTo(W - 68, 114);
+    ctx.strokeStyle = '#F2EAE0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    return { canvas, ctx, W, H, rr, fitText };
+  }
+
+  buildStoryTotalCardCanvas() {
+    const st = this.getStoryStats();
+    const { canvas, ctx, W, rr, fitText } = this.createCardCanvasBase(
+      st.isAllCleared ? '🏆 故事模式 · 全 10 章通關' : `📖 故事模式 · ${st.completedCount}/10 章`
+    );
+
+    const rankPalette = {
+      'S+': ['#F59E0B', '#EA580C'],
+      S: ['#F59E0B', '#D97706'],
+      A: ['#10B981', '#059669'],
+      B: ['#3B82F6', '#2563EB'],
+      C: ['#EAB308', '#CA8A04'],
+      D: ['#F97316', '#C2410C'],
+      F: ['#EF4444', '#B91C1C'],
+    };
+    const [r1, r2] = rankPalette[st.overallRank] || ['#78716C', '#57534E'];
+    const rGrad = ctx.createLinearGradient(68, 134, 224, 290);
+    rGrad.addColorStop(0, r1);
+    rGrad.addColorStop(1, r2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(234, 88, 12, 0.24)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    rr(68, 134, 156, 156, 28);
+    ctx.fillStyle = rGrad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `900 ${st.overallRank.length > 1 ? 64 : 76}px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif`;
+    ctx.fillText(st.completedCount > 0 ? st.overallRank : '—', 146, 200);
+    ctx.font = '700 20px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillText('故 事 評 級', 146, 262);
+
+    // Right hero stats
+    const hx = 252;
+    const playerName = (this.saveData.playerName || '').trim() || '香港打工仔阿明';
+    ctx.textAlign = 'left';
+    const nameFit = fitText(`👤 ${playerName} · 《普通香港人嘅如廁日常》`, 740, 26, 20, '800');
+    ctx.fillStyle = '#57534E';
+    ctx.fillText(nameFit.text, hx, 158);
+
+    ctx.font = '900 70px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    ctx.fillStyle = '#1C1917';
+    const totalStr = st.totalScore.toLocaleString();
+    ctx.fillText(totalStr, hx, 218);
+    const sw = ctx.measureText(totalStr).width;
+    ctx.font = '800 30px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    ctx.fillStyle = '#78716C';
+    ctx.fillText(' 總分', hx + sw + 4, 228);
+
+    const statusLabel = st.isAllCleared
+      ? `🏆 全 10 章通關！均分 ${st.avgScore} · 📖 香港如廁生活大師`
+      : `📖 已完成 ${st.completedCount} / 10 章 · 目前章均 ${st.avgScore} 分`;
+    const stFit = fitText(statusLabel, 710, 22, 16, '800');
+    const stW = Math.min(750, ctx.measureText(stFit.text).width + 34);
+    rr(hx, 256, stW, 40, 20);
+    ctx.fillStyle = st.isAllCleared ? '#FFF7ED' : '#F0FDFA';
+    ctx.fill();
+    ctx.strokeStyle = st.isAllCleared ? '#FDBA74' : '#99F6E4';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = st.isAllCleared ? '#C2410C' : '#0F766E';
+    ctx.fillText(stFit.text, hx + 17, 276);
+
+    // 10-Chapter Mini-Grid (2 rows x 5 cols)
+    const cols = 5;
+    const gapX = 12;
+    const gapY = 12;
+    const cellW = (W - 136 - gapX * (cols - 1)) / cols;
+    const cellH = 84;
+    const gridY = 318;
+    st.chapters.forEach((ch, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const cx = 68 + col * (cellW + gapX);
+      const cy = gridY + row * (cellH + gapY);
+
+      rr(cx, cy, cellW, cellH, 14);
+      ctx.fillStyle = ch.cleared ? '#FAF7F2' : '#F8FAFC';
+      ctx.fill();
+      ctx.strokeStyle = ch.cleared ? '#E6D5BE' : '#E2E8F0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.font = '800 17px "PingFang HK", "Noto Sans TC", sans-serif';
+      ctx.fillStyle = ch.cleared ? '#57534E' : '#94A3B8';
+      ctx.fillText(`${ch.mood} 第${ch.id}章`, cx + 12, cy + 25);
+
+      if (ch.cleared) {
+        const [c1] = rankPalette[ch.rank] || ['#64748B'];
+        ctx.textAlign = 'right';
+        ctx.font = '900 20px "PingFang HK", "Noto Sans TC", sans-serif';
+        ctx.fillStyle = c1;
+        ctx.fillText(ch.rank, cx + cellW - 12, cy + 25);
+
+        ctx.textAlign = 'left';
+        ctx.font = '900 24px "PingFang HK", "Noto Sans TC", sans-serif';
+        ctx.fillStyle = '#1C1917';
+        ctx.fillText(`${ch.score}分`, cx + 12, cy + 60);
+      } else {
+        ctx.textAlign = 'left';
+        ctx.font = '700 18px "PingFang HK", "Noto Sans TC", sans-serif';
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillText('尚未挑戰', cx + 12, cy + 58);
+      }
+    });
+
+    // Footer
+    ctx.textAlign = 'left';
+    ctx.font = '800 23px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#0F766E';
+    ctx.fillText('⚔️ 嚟體驗普通香港人嘅 10 場如廁日常！', 68, 544);
+    ctx.textAlign = 'right';
+    ctx.font = '600 19px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#78716C';
+    ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 544);
+
+    return canvas;
+  }
+
+  buildCollectionCardCanvas() {
+    const unlockedSet = new Set(this.saveData.unlockedTitles || []);
+    const unlockedList = TITLE_CATALOG.filter((t) => unlockedSet.has(t.id));
+    const count = unlockedList.length;
+    const total = TITLE_CATALOG.length;
+    const pct = Math.round((count / Math.max(1, total)) * 100);
+
+    const { canvas, ctx, W, rr, fitText } = this.createCardCanvasBase(`🏅 稱號圖鑑 · ${count}/${total}`);
+
+    // Left hero completion box
+    const boxGrad = ctx.createLinearGradient(68, 134, 232, 274);
+    boxGrad.addColorStop(0, '#F59E0B');
+    boxGrad.addColorStop(1, '#EA580C');
+    ctx.save();
+    ctx.shadowColor = 'rgba(234, 88, 12, 0.24)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    rr(68, 134, 168, 140, 26);
+    ctx.fillStyle = boxGrad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 54px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillText(`${pct}%`, 152, 190);
+    ctx.font = '800 22px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.fillText(`${count} / ${total} 個`, 152, 242);
+
+    // Right hero: player name + progress bar + 5 tier pills
+    const hx = 262;
+    const playerName = (this.saveData.playerName || '').trim() || '順暢收藏家';
+    ctx.textAlign = 'left';
+    const nameFit = fitText(`👤 ${playerName} 嘅稱號圖鑑`, 730, 32, 22, '900');
+    ctx.fillStyle = '#1C1917';
+    ctx.fillText(nameFit.text, hx, 158);
+
+    // Progress bar
+    const barW = W - 68 - hx;
+    rr(hx, 186, barW, 20, 10);
+    ctx.fillStyle = '#F1EAE0';
+    ctx.fill();
+    if (pct > 0) {
+      rr(hx, 186, Math.max(20, barW * (count / Math.max(1, total))), 20, 10);
+      ctx.fillStyle = '#F59E0B';
+      ctx.fill();
+    }
+
+    // Tier breakdown pills
+    const tiers = [
+      { key: 'legend', label: '👑傳奇', bg: '#FFFBEB', border: '#FCD34D', col: '#92400E' },
+      { key: 'master', label: '🏆專精', bg: '#F0F9FF', border: '#BAE6FD', col: '#0369A1' },
+      { key: 'style', label: '✨風格', bg: '#ECFDF5', border: '#A7F3D0', col: '#047857' },
+      { key: 'funny', label: '🤡惡搞', bg: '#FEF2F2', border: '#FECACA', col: '#B91C1C' },
+      { key: 'egg', label: '🥚彩蛋', bg: '#F5F3FF', border: '#DDD6FE', col: '#6D28D9' },
+    ];
+    const pillGap = 10;
+    const pillW = (barW - pillGap * (tiers.length - 1)) / tiers.length;
+    tiers.forEach((tr, i) => {
+      const tAll = TITLE_CATALOG.filter((t) => t.tier === tr.key).length;
+      const tHas = unlockedList.filter((t) => t.tier === tr.key).length;
+      const px = hx + i * (pillW + pillGap);
+      rr(px, 222, pillW, 50, 12);
+      ctx.fillStyle = tr.bg;
+      ctx.fill();
+      ctx.strokeStyle = tr.border;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '800 17px "PingFang HK", "Noto Sans TC", sans-serif';
+      ctx.fillStyle = tr.col;
+      ctx.fillText(`${tr.label} ${tHas}/${tAll}`, px + pillW / 2, 247);
+    });
+
+    // Unlocked Showcase Badge Wall (prioritize rare egg / legend / master!)
+    const tierOrder = { egg: 0, legend: 1, master: 2, funny: 3, style: 4 };
+    const sorted = [...unlockedList].sort((a, b) => (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9));
+
+    rr(68, 296, W - 136, 212, 20);
+    ctx.fillStyle = '#FAF7F2';
+    ctx.fill();
+    ctx.strokeStyle = '#E8DEC8';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    if (sorted.length === 0) {
+      ctx.textAlign = 'center';
+      ctx.font = '800 26px "PingFang HK", "Noto Sans TC", sans-serif';
+      ctx.fillStyle = '#A8A29E';
+      ctx.fillText('🚽 仲未解鎖稱號，快啲去玩一局收集第一個徽章！', W / 2, 402);
+    } else {
+      const maxSlots = 12;
+      const shown = sorted.slice(0, maxSlots);
+      const cols = 3;
+      const sGapX = 12;
+      const sGapY = 10;
+      const sW = (W - 172 - sGapX * (cols - 1)) / cols;
+      const sH = 40;
+      shown.forEach((t, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const sx = 86 + col * (sW + sGapX);
+        const sy = 312 + row * (sH + sGapY);
+        const tierStyle = tiers.find((x) => x.key === t.tier) || tiers[2];
+        rr(sx, sy, sW, sH, 12);
+        ctx.fillStyle = tierStyle.bg;
+        ctx.fill();
+        ctx.strokeStyle = tierStyle.border;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        const label = idx === maxSlots - 1 && sorted.length > maxSlots
+          ? `✨ 仲有另外 +${sorted.length - maxSlots + 1} 個稱號！`
+          : `${t.emoji} ${t.name}`;
+        const f = fitText(label, sW - 18, 19, 14, '800');
+        ctx.textAlign = 'left';
+        ctx.fillStyle = tierStyle.col;
+        ctx.fillText(f.text, sx + 12, sy + sH / 2);
+      });
+    }
+
+    // Footer
+    ctx.textAlign = 'left';
+    ctx.font = '800 23px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#0F766E';
+    ctx.fillText(`🏅 嚟順暢大師挑戰解鎖全部 ${total} 個稱號！`, 68, 548);
+    ctx.textAlign = 'right';
+    ctx.font = '600 19px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#78716C';
+    ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 548);
+
+    return canvas;
+  }
+
+  buildSingleTitleCardCanvas(titleObj) {
+    const t = titleObj || TITLE_CATALOG[0];
+    const unlockedSet = new Set(this.saveData.unlockedTitles || []);
+    const count = TITLE_CATALOG.filter((x) => unlockedSet.has(x.id)).length;
+    const total = TITLE_CATALOG.length;
+
+    const tierMeta = {
+      legend: { name: '👑 傳奇稱號', c1: '#F59E0B', c2: '#EA580C', bg: '#FFFBEB', border: '#FCD34D', text: '#92400E' },
+      master: { name: '🏆 專精稱號', c1: '#0EA5E9', c2: '#2563EB', bg: '#F0F9FF', border: '#93C5FD', text: '#0369A1' },
+      style: { name: '✨ 風格稱號', c1: '#10B981', c2: '#059669', bg: '#ECFDF5', border: '#6EE7B7', text: '#047857' },
+      funny: { name: '🤡 惡搞稱號', c1: '#F43F5E', c2: '#DC2626', bg: '#FEF2F2', border: '#FCA5A5', text: '#B91C1C' },
+      egg: { name: '🥚 隱藏彩蛋稱號', c1: '#8B5CF6', c2: '#6D28D9', bg: '#F5F3FF', border: '#C4B5FD', text: '#5B21B6' },
+    };
+    const tm = tierMeta[t.tier] || tierMeta.style;
+
+    const { canvas, ctx, W, rr, fitText } = this.createCardCanvasBase(tm.name);
+
+    // Giant medal emblem on left
+    const mGrad = ctx.createLinearGradient(68, 146, 258, 336);
+    mGrad.addColorStop(0, tm.c1);
+    mGrad.addColorStop(1, tm.c2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(41, 37, 36, 0.22)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
+    rr(68, 146, 190, 190, 38);
+    ctx.fillStyle = mGrad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 ${t.emoji.length > 2 ? 64 : 84}px sans-serif`;
+    ctx.fillText(t.emoji, 163, 232);
+    ctx.font = '800 20px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillText('已 解 鎖 成 就', 163, 306);
+
+    // Right side: Player Name + Giant Title Name + Collection progress
+    const hx = 290;
+    const playerName = (this.saveData.playerName || '').trim() || '順暢挑戰者';
+    ctx.textAlign = 'left';
+    const whoFit = fitText(`👤 ${playerName} 成功解鎖專屬稱號！`, 710, 27, 20, '800');
+    ctx.fillStyle = '#57534E';
+    ctx.fillText(whoFit.text, hx, 174);
+
+    const titleFit = fitText(t.name, 710, 56, 32, '900');
+    ctx.fillStyle = '#1C1917';
+    ctx.fillText(titleFit.text, hx, 240);
+
+    const progStr = `🏅 圖鑑進度：${count} / ${total}（${Math.round((count / Math.max(1, total)) * 100)}%）`;
+    const pFit = fitText(progStr, 680, 23, 18, '800');
+    const pW = ctx.measureText(pFit.text).width + 34;
+    rr(hx, 288, pW, 44, 22);
+    ctx.fillStyle = tm.bg;
+    ctx.fill();
+    ctx.strokeStyle = tm.border;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = tm.text;
+    ctx.fillText(pFit.text, hx + 17, 310);
+
+    // Achievement Story / Condition Box
+    rr(68, 366, W - 136, 126, 20);
+    ctx.fillStyle = '#FAF7F2';
+    ctx.fill();
+    ctx.strokeStyle = '#E6DACB';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.font = '800 20px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#A16207';
+    ctx.fillText('✨ 成就由來／達成條件', 94, 400);
+
+    const hintFit = fitText(t.hint || '', W - 188, 28, 19, '800');
+    ctx.fillStyle = '#292524';
+    ctx.fillText(hintFit.text, 94, 450);
+
+    // Footer
+    ctx.textAlign = 'left';
+    ctx.font = '800 24px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#0F766E';
+    ctx.fillText('⚔️ 你又解鎖到呢個稱號未？快啲嚟挑機！', 68, 544);
+    ctx.textAlign = 'right';
+    ctx.font = '600 19px "PingFang HK", "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#78716C';
+    ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 544);
+
+    return canvas;
+  }
+
+  refreshUniversalShare() {
+    const payload = this.universalSharePayload;
+    if (!payload) return;
+
+    this.universalShareText = this.buildUniversalShareText(payload);
+    if (this.dom.uSharePreview) {
+      this.dom.uSharePreview.textContent = this.buildUniversalShareHeadline(payload);
+    }
+    if (this.dom.uShareCardImg) {
+      try {
+        const canvas = this.buildUniversalCardCanvas(payload);
+        this.dom.uShareCardImg.src = canvas.toDataURL('image/png');
+      } catch (_) {}
+    }
+  }
+
+  showUniversalShareStatus(msg) {
+    if (!this.dom.uShareStatus) return;
+    this.dom.uShareStatus.textContent = msg;
+    this.dom.uShareStatus.classList.remove('hidden');
+  }
+
+  async shareUniversalImage() {
+    const payload = this.universalSharePayload;
+    if (!payload) return;
+    this.refreshUniversalShare();
+
+    try {
+      const canvas = this.buildUniversalCardCanvas(payload);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) {
+        this.showUniversalShareStatus('未能產生圖片，請試用下方文字分享');
+        return;
+      }
+
+      const fileName = payload.type === 'story'
+        ? 'well-poop-story-total.png'
+        : payload.type === 'collection'
+          ? 'well-poop-collection.png'
+          : `well-poop-title-${payload.titleObj?.id || 'badge'}.png`;
+      const file = new File([blob], fileName, { type: 'image/png' });
+
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: this.buildUniversalShareHeadline(payload),
+            text: this.universalShareText,
+          });
+          this.showUniversalShareStatus('✅ 已分享戰績圖＋短文字！');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          try {
+            await this.copyTextToClipboard(this.universalShareText);
+            await navigator.share({ files: [file] });
+            this.showUniversalShareStatus('✅ 已分享戰績圖！（短文字亦已複製）');
+            return;
+          } catch (err2) {
+            if (err2 && err2.name === 'AbortError') return;
+          }
+        }
+      }
+
+      // Desktop / fallback: download PNG + copy short 2-line caption
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+      const copied = await this.copyTextToClipboard(this.universalShareText);
+      if (this.dom.uShareImgBtn) {
+        this.dom.uShareImgBtn.textContent = '✅ 已下載預覽圖！';
+        this.dom.uShareImgBtn.classList.add('copied');
+      }
+      this.showUniversalShareStatus(
+        copied
+          ? '✅ 已儲存 PNG 戰績圖並複製短文字！一齊貼去 WhatsApp／Signal 即可'
+          : '✅ 已儲存 PNG 戰績圖！直接傳送俾朋友即可'
+      );
+    } catch (_) {
+      this.showUniversalShareStatus('未能產生圖片，請試用下方文字分享');
+    }
+  }
+
+  async shareUniversalText() {
+    const payload = this.universalSharePayload;
+    if (!payload) return;
+    this.refreshUniversalShare();
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: this.buildUniversalShareHeadline(payload),
+          text: this.universalShareText,
+        });
+        this.showUniversalShareStatus('✅ 已開啟分享！');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    const copied = await this.copyTextToClipboard(this.universalShareText);
+    if (copied) {
+      if (this.dom.uShareTextBtn) {
+        this.dom.uShareTextBtn.textContent = '✅ 已複製短文字！';
+        this.dom.uShareTextBtn.classList.add('copied');
+      }
+      this.showUniversalShareStatus('✅ 已複製簡短戰績同連結！直接貼俾朋友即可');
+    } else {
+      this.showUniversalShareStatus('複製失敗，請試用上方分享預覽圖');
+    }
+  }
+
+  async copyUniversalText() {
+    const payload = this.universalSharePayload;
+    if (!payload) return;
+    this.refreshUniversalShare();
+    const copied = await this.copyTextToClipboard(this.universalShareText);
+    if (copied) {
+      if (this.dom.uShareCopyBtn) {
+        this.dom.uShareCopyBtn.textContent = '✅ 已複製！';
+        this.dom.uShareCopyBtn.classList.add('copied');
+      }
+      this.showUniversalShareStatus('✅ 已複製簡短戰績同連結！直接貼去 WhatsApp／Signal 即可');
+    } else {
+      this.showUniversalShareStatus('複製失敗，請手動截圖分享');
     }
   }
 

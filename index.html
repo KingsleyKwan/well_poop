@@ -209,7 +209,7 @@
         <!-- Mode Switch Tabs (Default: Daily Random Challenge!) -->
         <div class="mode-tabs" role="tablist">
           <button id="tab-daily" class="mode-tab active" type="button" role="tab" aria-selected="true">📅 每日隨機</button>
-          <button id="tab-campaign" class="mode-tab" type="button" role="tab" aria-selected="false">🎯 挑戰關卡</button>
+          <button id="tab-campaign" class="mode-tab" type="button" role="tab" aria-selected="false">📖 故事模式</button>
           <button id="tab-custom" class="mode-tab" type="button" role="tab" aria-selected="false">🧪 自由配搭</button>
         </div>
 
@@ -359,8 +359,12 @@
 
         <div class="result-actions">
           <button id="res-retry-btn" class="secondary-btn" type="button">再挑戰</button>
-          <button id="res-next-btn" class="primary-cta" type="button">下一關 →</button>
+          <button id="res-next-btn" class="primary-cta" type="button">下一章 →</button>
         </div>
+
+        <button id="res-story-finale-btn" class="primary-cta story-finale-cta hidden" type="button">
+          🏆 全 10 章通關！睇故事總分＆分享戰績圖
+        </button>
 
         <!-- Share Challenge Link Box -->
         <div class="share-box">
@@ -380,7 +384,34 @@
           <div id="res-share-status" class="share-status hidden"></div>
         </div>
 
-        <button id="res-menu-btn" class="text-link-btn" type="button">返回關卡選單</button>
+        <button id="res-menu-btn" class="text-link-btn" type="button">返回主選單</button>
+      </div>
+    </section>
+
+    <!-- Story Mode Pre-Chapter Briefing Modal (故事背景) -->
+    <section id="story-modal" class="titles-modal story-modal hidden" role="dialog" aria-modal="true" aria-label="故事背景">
+      <div class="titles-card story-card">
+        <div class="story-card-head">
+          <span id="story-chapter-pill" class="story-chapter-pill">📖 第 1 章 / 10</span>
+          <button id="close-story-btn" class="titles-close-btn" type="button" aria-label="關閉故事">✕</button>
+        </div>
+        <div id="story-time-place" class="story-time-place">⏰ 星期一 07:45 · 屋企標準坐廁</div>
+        <h2 id="story-title" class="story-title">晨早出門黃金十分鐘</h2>
+        <div class="story-narrative-box">
+          <div id="story-mood-icon" class="story-mood-icon">🌅</div>
+          <p id="story-text" class="story-text"></p>
+        </div>
+        <div class="story-combo-strip">
+          <div id="story-combo-icons" class="story-combo-icons">🍌<span>×</span>🚽</div>
+          <div class="story-combo-meta">
+            <div id="story-combo-name" class="story-combo-name">黃金香蕉 × 家居標準坐廁</div>
+            <div id="story-combo-tags" class="story-combo-tags"></div>
+          </div>
+        </div>
+        <div id="story-tip" class="story-tip"></div>
+        <div id="story-best-row" class="story-best-row hidden"></div>
+        <button id="story-start-btn" class="primary-cta story-start-btn" type="button">🚽 開坐！開始今章</button>
+        <button id="story-back-btn" class="text-link-btn" type="button">返回章節列表</button>
       </div>
     </section>
 
@@ -391,8 +422,37 @@
           <h2>🏅 稱號圖鑑</h2>
           <button id="close-titles-btn" class="titles-close-btn" type="button" aria-label="關閉圖鑑">✕</button>
         </div>
-        <p id="titles-summary" class="titles-sub">已收集 0 / 46 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！</p>
+        <p id="titles-summary" class="titles-sub">已收集 0 / 49 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！</p>
+        <div class="titles-share-bar">
+          <button id="titles-share-all-btn" class="share-btn share-img-btn titles-share-all-btn" type="button">🖼️ 分享整個稱號圖鑑</button>
+          <button id="titles-copy-all-btn" class="share-btn share-copy-btn titles-copy-all-btn" type="button">📋 複製進度</button>
+        </div>
         <div id="titles-list" class="titles-list"></div>
+      </div>
+    </section>
+
+    <!-- Universal Share Card Preview Modal (故事總分 / 整個圖鑑 / 單一成就分享) -->
+    <section id="universal-share-modal" class="titles-modal u-share-modal hidden" role="dialog" aria-modal="true" aria-label="分享戰績圖">
+      <div class="titles-card u-share-card">
+        <div class="titles-head">
+          <h2 id="u-share-title">🖼️ 分享戰績預覽圖</h2>
+          <button id="close-u-share-btn" class="titles-close-btn" type="button" aria-label="關閉分享">✕</button>
+        </div>
+        <p id="u-share-sub" class="titles-sub">長按或撳下方按鈕即可直接分享圖片＋短文字！</p>
+        <div class="share-card-preview-wrap">
+          <img id="u-share-card-img" class="share-card-preview-img" alt="分享預覽圖" />
+        </div>
+        <div id="u-share-preview" class="share-preview-box"></div>
+        <div class="share-name-row">
+          <label for="u-share-name-input" class="share-name-label">🏷️ 署名</label>
+          <input id="u-share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選）" autocomplete="nickname" />
+        </div>
+        <button id="u-share-img-btn" class="share-btn share-img-btn" type="button">🖼️ 分享／儲存預覽圖</button>
+        <div class="share-btn-row">
+          <button id="u-share-text-btn" class="share-btn share-primary-btn" type="button">🔗 分享短文字</button>
+          <button id="u-share-copy-btn" class="share-btn share-copy-btn" type="button">📋 複製短文字</button>
+        </div>
+        <div id="u-share-status" class="share-status hidden"></div>
       </div>
     </section>
   </main>

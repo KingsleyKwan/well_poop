@@ -1819,12 +1819,299 @@ body {
   box-shadow: 0 6px 14px rgba(234, 88, 12, 0.26);
 }
 
+/* ---- Story Mode Summary Card & Chapter Enhancements ---- */
+.story-summary-card {
+  background: linear-gradient(135deg, #FFFBEB, #FFF7ED);
+  border: 1.5px solid #FDBA74;
+  border-radius: 16px;
+  padding: 13px 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.08);
+}
 
+.story-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
 
+.story-summary-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #9A3412;
+}
 
+.story-summary-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FFEDD5;
+  color: #C2410C;
+  white-space: nowrap;
+}
 
+.story-summary-badge.cleared {
+  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  color: #FFFFFF;
+}
 
+.story-summary-sub {
+  font-size: 11.5px;
+  color: #78716C;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
 
+.story-summary-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #FED7AA;
+  border-radius: 11px;
+  padding: 8px 11px;
+  margin-bottom: 9px;
+}
 
+.story-summary-score {
+  font-size: 18px;
+  font-weight: 900;
+  color: #1C1917;
+}
 
+.story-summary-score span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #78716C;
+  margin-right: 4px;
+}
 
+.story-summary-share-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: none;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.24);
+}
+
+.story-summary-share-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: #D6D3D1;
+  color: #57534E;
+  box-shadow: none;
+}
+
+.story-card-timeplace {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #B45309;
+  margin-bottom: 2px;
+}
+
+/* ---- Pre-Chapter Story Briefing Modal ---- */
+.story-modal {
+  z-index: 45;
+}
+
+.story-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.story-chapter-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  border: 1px solid #FCD34D;
+  color: #92400E;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.story-time-place {
+  font-size: 12px;
+  font-weight: 700;
+  color: #B45309;
+  margin-bottom: 3px;
+}
+
+.story-title {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 900;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.story-narrative-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #FBF7F0;
+  border: 1.5px solid #EAE0D2;
+  border-radius: 14px;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+}
+
+.story-mood-icon {
+  font-size: 28px;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.story-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.58;
+  color: #292524;
+  font-weight: 600;
+}
+
+.story-combo-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #F5F2EC;
+  border-radius: 12px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+}
+
+.story-combo-icons {
+  font-size: 20px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.story-combo-icons span {
+  font-size: 12px;
+  color: #78716C;
+  margin: 0 2px;
+}
+
+.story-combo-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.story-combo-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--text-main);
+}
+
+.story-combo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.story-combo-tags span {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #E2DDD5;
+  color: #57534E;
+}
+
+.story-tip {
+  font-size: 11.5px;
+  color: #0F766E;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin-bottom: 9px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+
+.story-best-row {
+  font-size: 12px;
+  font-weight: 800;
+  color: #B45309;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.story-start-btn {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.story-finale-cta {
+  width: 100%;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.28);
+}
+
+/* ---- Title Collection Whole Share Bar & Per-Achievement Share Button ---- */
+.titles-share-bar {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 11px;
+}
+
+.titles-share-all-btn {
+  flex: 1.5;
+  margin-bottom: 0;
+  font-size: 12.5px;
+  padding: 9px 10px;
+}
+
+.titles-copy-all-btn {
+  flex: 1;
+  font-size: 12.5px;
+  padding: 9px 8px;
+}
+
+.title-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.title-share-mini-btn {
+  border: 1px solid #F59E0B;
+  background: #FFFBEB;
+  color: #B45309;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.title-share-mini-btn:active {
+  transform: scale(0.95);
+}
+
+/* ---- Universal Share Card Modal ---- */
+.u-share-modal {
+  z-index: 55;
+}
+
+.u-share-card .share-preview-box {
+  margin-bottom: 8px;
+}
