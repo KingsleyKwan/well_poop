@@ -206,6 +206,16 @@ class WellPoopGame {
       const rawName = (params.get('by') || '').trim().slice(0, 12);
       const challengerName = rawName || '朋友';
       const dateKey = (params.get('dk') || '').trim().slice(0, 10);
+      const rawBadgeId = (params.get('bd') || '').trim().slice(0, 32);
+      const badgeObj = rawBadgeId ? getTitleById(rawBadgeId) : null;
+      const badgeLabel = badgeObj ? `${badgeObj.emoji} ${badgeObj.name}` : '';
+
+      const clampedScore = Math.max(-9999, Math.min(9999, score));
+      const stoolObj = STOOL_TYPES[stoolId];
+      const toiletObj = TOILET_DESIGNS[toiletId];
+      if (stoolObj && toiletObj) {
+        document.title = `⚔️ ${challengerName} ${clampedScore}分(${rank}) · ${stoolObj.name}×${toiletObj.name}｜順暢大師`;
+      }
 
       return {
         stool: stoolId,
@@ -214,13 +224,14 @@ class WellPoopGame {
         targetGrams,
         parTime,
         timeLimit,
-        score: Math.max(-9999, Math.min(9999, score)),
+        score: clampedScore,
         rank,
         elapsed,
         volPct,
         splashHits,
         ripCount,
         challengerName,
+        badgeLabel,
         dateKey,
       };
     } catch (_) {
@@ -327,6 +338,7 @@ class WellPoopGame {
       resEggPts: document.getElementById('res-egg-pts'),
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
+      resSharePreview: document.getElementById('res-share-preview'),
       shareNameInput: document.getElementById('share-name-input'),
       resShareBtn: document.getElementById('res-share-btn'),
       resCopyLinkBtn: document.getElementById('res-copy-link-btn'),
@@ -753,11 +765,13 @@ class WellPoopGame {
 
     const splashChip = ch.splashHits === 0 ? '💧 零水花' : `💦 彈中 ${ch.splashHits}次`;
     const ripChip = ch.ripCount > 0 ? `<span>🏅 壓水 ${ch.ripCount}次</span>` : '';
+    const badgeChip = ch.badgeLabel ? `<span>${ch.badgeLabel}</span>` : '';
     this.dom.challengeStatsStrip.innerHTML = `
       <span>⏱️ ${ch.elapsed.toFixed(2)}s</span>
       <span>💩 ${ch.volPct}%</span>
       <span>${splashChip}</span>
       ${ripChip}
+      ${badgeChip}
     `;
 
     this.dom.challengeIcons.innerHTML = `${stool.emoji}<span>×</span>${toilet.emoji}`;
@@ -3135,12 +3149,12 @@ class WellPoopGame {
 
     if (this.dom.resShareBtn) {
       this.dom.resShareBtn.textContent = this.mode === 'challenge'
-        ? '🔗 分享連結反挑機'
-        : '🔗 分享連結挑機';
+        ? '🔗 分享戰績反挑機'
+        : '🔗 分享戰績挑機';
       this.dom.resShareBtn.classList.remove('copied');
     }
     if (this.dom.resCopyLinkBtn) {
-      this.dom.resCopyLinkBtn.textContent = '📋 複製連結';
+      this.dom.resCopyLinkBtn.textContent = '📋 複製戰績＋連結';
       this.dom.resCopyLinkBtn.classList.remove('copied');
     }
     if (this.dom.resShareStatus) {
@@ -3206,6 +3220,9 @@ class WellPoopGame {
     params.set('vp', String(Math.round(sc.volRatio * 100)));
     params.set('sh', String(this.splashHits));
     params.set('rp', String(this.ripEntryCount));
+    if (sc.badgeId) {
+      params.set('bd', sc.badgeId);
+    }
 
     const playerName = (this.saveData.playerName || '').trim().slice(0, 12);
     if (playerName) {
@@ -3230,12 +3247,13 @@ class WellPoopGame {
     const modeTag = this.mode === 'daily'
       ? `📅 每日隨機 (${this.dailyChallenge.dateKey})`
       : this.mode === 'challenge'
-        ? '⚔️ 同配搭挑機賽'
+        ? '⚔️ 同場景挑機賽'
         : this.mode === 'random'
           ? '🎲 即場隨機挑戰'
           : this.mode === 'campaign'
             ? `🎯 ${CAMPAIGN_LEVELS[this.currentLevelIdx].title}`
-            : '🧪 自由配搭';
+            : '🧪 自由實驗';
+    const sceneLine = `📍 場景：${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}（${this.waterDepth.name} · ${this.targetGrams}g）`;
     const splashStr = this.splashHits === 0 ? '💧 零水花完美！' : `💦 彈中 ${this.splashHits} 次`;
     const ripStr = this.ripEntryCount > 0 ? ` · 🏅 壓水 ${this.ripEntryCount} 次` : '';
     const whoPrefix = this.saveData.playerName ? `${this.saveData.playerName} 剛才拎咗` : '我剛才拎咗';
@@ -3245,13 +3263,18 @@ class WellPoopGame {
 
     const lines = [
       `🚽 順暢大師 Well Poop｜${modeTag}`,
-      `${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name} (${this.waterDepth.name})`,
+      sceneLine,
       `🏆 ${whoPrefix} ${sc.total} 分（評級 ${sc.rank}｜${sc.badge}）`,
       `⏱️ ${(sc.elapsedCs / 100).toFixed(2)}s · 💩 ${Math.round(sc.volRatio * 100)}% · ${splashStr}${ripStr}`,
     ];
     if (eggNote.length > 0) lines.push(eggNote.join(' '));
-    lines.push(`⚔️ 撳入連結用同一配搭同我比拼分數 👉 ${this.lastShareUrl}`);
+    lines.push(`⚔️ 撳入連結用同一場景同我挑機 👉 ${this.lastShareUrl}`);
     this.lastResultSummary = lines.join('\n');
+
+    if (this.dom.resSharePreview) {
+      this.dom.resSharePreview.textContent =
+        `${sceneLine}\n🏆 戰績：${sc.total} 分（${sc.rank}｜${sc.badge}）· ⏱️ ${(sc.elapsedCs / 100).toFixed(2)}s`;
+    }
   }
 
   async copyTextToClipboard(text) {
@@ -3286,18 +3309,18 @@ class WellPoopGame {
 
   async shareChallengeLink() {
     this.refreshSharePayload();
-    if (!this.lastShareUrl || !this.lastResultSummary) return;
+    const sc = this.lastScoreResult;
+    if (!this.lastShareUrl || !this.lastResultSummary || !sc) return;
 
-    // Prefer native OS share sheet on mobile (WhatsApp / iMessage / Telegram / AirDrop)
+    // Put the URL INSIDE `text` (without passing a separate `url` field) so iOS Safari/Chrome
+    // never drops the score + scene text when sharing to WhatsApp / iMessage / Telegram / Copy!
     if (navigator.share) {
       try {
-        const shareText = this.lastResultSummary.replace(`\n⚔️ 撳入連結用同一配搭同我比拼分數 👉 ${this.lastShareUrl}`, '');
         await navigator.share({
-          title: '順暢大師 Well Poop · 同配搭挑機！🚽⚔️',
-          text: `${shareText}\n⚔️ 撳入連結用同一配搭同我比拼分數！`,
-          url: this.lastShareUrl,
+          title: `順暢大師 ${sc.total}分(${sc.rank})｜${this.stool.name}×${this.toilet.name}`,
+          text: this.lastResultSummary,
         });
-        this.showShareStatus('✅ 已開啟分享！等朋友入連結同你對決！');
+        this.showShareStatus('✅ 已開啟分享（已附帶分數、稱號、場景同連結）！');
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -3307,9 +3330,9 @@ class WellPoopGame {
     // Desktop / non-WebShare fallback: copy full challenge message + link
     const copied = await this.copyTextToClipboard(this.lastResultSummary);
     if (copied) {
-      this.dom.resShareBtn.textContent = '✅ 已複製挑機訊息＋連結！';
+      this.dom.resShareBtn.textContent = '✅ 已複製戰績＋連結！';
       this.dom.resShareBtn.classList.add('copied');
-      this.showShareStatus('✅ 朋友撳入連結就會自動鎖定同一配搭並對比你嘅分數！');
+      this.showShareStatus('✅ 已複製分數、場景同連結！直接貼俾朋友即可同場對決');
     } else {
       this.showShareStatus('請複製網址列或手動截圖分享俾朋友');
     }
@@ -3317,12 +3340,13 @@ class WellPoopGame {
 
   async copyChallengeLinkOnly() {
     this.refreshSharePayload();
-    if (!this.lastShareUrl) return;
-    const copied = await this.copyTextToClipboard(this.lastShareUrl);
+    if (!this.lastResultSummary) return;
+    // Copy the full score + scene + clickable challenge URL so pasting anywhere shows everything!
+    const copied = await this.copyTextToClipboard(this.lastResultSummary);
     if (copied) {
-      this.dom.resCopyLinkBtn.textContent = '✅ 已複製！';
+      this.dom.resCopyLinkBtn.textContent = '✅ 已複製戰績！';
       this.dom.resCopyLinkBtn.classList.add('copied');
-      this.showShareStatus('✅ 已複製專屬挑機連結！直接貼俾朋友即可同配搭對決');
+      this.showShareStatus('✅ 已複製分數、場景、稱號同連結！直接貼去 WhatsApp／Signal 即可');
     } else {
       this.showShareStatus('複製失敗，請長按連結手動複製');
     }
