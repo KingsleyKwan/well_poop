@@ -90,14 +90,27 @@
       <div class="turb-pa-text">✈️ 機長廣播：「航機突遇劇烈氣流！抓緊扶手，小心水花！」</div>
     </div>
 
+    <!-- Earthquake Alert Banner (Hidden Easter Egg!) -->
+    <div id="quake-banner" class="turb-banner quake-banner hidden" role="status">
+      <div class="turb-seatbelt-pill">🌋 緊急地震速報 · EARTHQUAKE!</div>
+      <div class="turb-pa-text">⚠️ 發生地震啦！全場劇烈搖晃！坐穩定起身走？！</div>
+    </div>
+
     <!-- Phone Slip Quick-Save Button (Hidden Easter Egg!) -->
     <button id="phone-catch-btn" class="phone-catch-btn hidden" type="button">
       📱 哎呀！部電話跌落去啦！快撳接住！！
     </button>
 
-    <!-- Post-Poop Hygienic Finishing Ritual Bar (Wipe -> Stand Up -> Close Lid -> Flush!) -->
+    <!-- Door Open Quick-Kick Button (Hidden Easter Egg!) -->
+    <button id="door-kick-btn" class="phone-catch-btn door-kick-btn hidden" type="button">
+      🚪🦵 有人推開度門呀！快伸腳頂住！！
+    </button>
+
+    <!-- Post-Poop Hygienic Finishing Ritual Bar (Optional Bidet -> Wipe -> Stand Up -> Close Lid -> Flush!) -->
     <div id="ritual-panel" class="ritual-panel hidden">
       <div class="ritual-steps">
+        <span id="step-bidet" class="ritual-step hidden">🫧 洗屁股</span>
+        <span id="arrow-bidet" class="ritual-arrow hidden">›</span>
         <span id="step-wipe" class="ritual-step active">1.🧻 抹紙</span>
         <span class="ritual-arrow">›</span>
         <span id="step-stand" class="ritual-step">2.🧍 企起身</span>
@@ -109,10 +122,17 @@
       <div id="ritual-desc" class="ritual-desc">排完啦！先欣賞作品，再逐張用廁紙抹乾淨～</div>
       <button id="ritual-action-btn" class="primary-cta ritual-action-btn" type="button">🧻 抹一張廁紙（0 / 2）</button>
       <div id="no-paper-choices" class="no-paper-choices hidden">
-        <button id="nopaper-rescue-btn" class="nopaper-btn nopaper-rescue" type="button">📱 叫隔離格拋卷新廁紙救命！</button>
+        <button id="nopaper-rescue-btn" class="nopaper-btn nopaper-rescue" type="button">🆘 叫隔離格拋卷新廁紙救命！</button>
         <button id="nopaper-sock-btn" class="nopaper-btn nopaper-sock" type="button">🧦 忍痛犧牲左腳隻襪頂住先…</button>
         <button id="nopaper-yolo-btn" class="nopaper-btn nopaper-yolo" type="button">💨 唔理咁多，當冇事企起身硬沖！</button>
       </div>
+      <div id="no-water-choices" class="no-paper-choices hidden">
+        <button id="nowater-bucket-btn" class="nopaper-btn nopaper-rescue" type="button">🪣 去洗手盆裝桶水倒落去沖！</button>
+        <button id="nowater-flee-btn" class="nopaper-btn nopaper-yolo" type="button">🏃 扮冇事留低作品靜靜雞走人…</button>
+      </div>
+      <button id="clog-action-btn" class="primary-cta ritual-action-btn step-clog-btn hidden" type="button">
+        🪠 塞咗廁所！狂撳泵通渠！！（0 / 3）
+      </button>
     </div>
 
     <!-- First-Touch Dual Controls Overlay Hint -->
@@ -139,7 +159,7 @@
           <h1 class="hero-title">順暢大師 <span>Well Poop</span></h1>
           <p class="hero-subtitle">雙手拉桿物理如廁挑戰 · 拼速度、拼份量、挑戰零水花！</p>
           <button id="open-titles-btn" class="titles-trigger-btn" type="button">
-            🏅 稱號圖鑑 <span id="titles-progress-pill" class="titles-progress-pill">0 / 35</span>
+            🏅 稱號圖鑑 <span id="titles-progress-pill" class="titles-progress-pill">0 / 46</span>
           </button>
         </div>
 
@@ -367,7 +387,7 @@
           <h2>🏅 稱號圖鑑</h2>
           <button id="close-titles-btn" class="titles-close-btn" type="button" aria-label="關閉圖鑑">✕</button>
         </div>
-        <p id="titles-summary" class="titles-sub">已收集 0 / 35 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！</p>
+        <p id="titles-summary" class="titles-sub">已收集 0 / 46 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！</p>
         <div id="titles-list" class="titles-list"></div>
       </div>
     </section>

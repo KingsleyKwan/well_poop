@@ -87,6 +87,8 @@ class WellPoopGame {
     this.cornRollActive = false;
     this.cornSpawnedCount = 0;
     this.cornDiscovered = false;
+    this.dragonfruitActive = false;
+    this.dragonfruitAnnounced = false;
     this.noPaperTriggered = false;
     this.noPaperChoice = null;
     this.noPaperTubeShake = 0;
@@ -109,6 +111,39 @@ class WellPoopGame {
     this.roachDir = -1;
     this.roachPauseTimer = 0;
     this.roachTriggerPct = 0.4;
+
+    // 7 additional hidden Easter eggs (Blackout, Door Open, Door Knock, Earthquake, Clogged, No Water, Dragonfruit)
+    this.blackoutRoll = false;
+    this.blackoutTriggered = false;
+    this.blackoutTimer = 0;
+    this.blackoutTriggerPct = 0.4;
+    this.doorOpenRoll = false;
+    this.doorOpenState = 'idle'; // 'idle' | 'open' | 'kicked' | 'escaped'
+    this.doorOpenTimer = 0;
+    this.doorOpenTriggerPct = 0.45;
+    this.knockRoll = false;
+    this.knockTriggered = false;
+    this.knockTimer = 0;
+    this.knockTriggerPct = 0.36;
+    this.quakeRoll = false;
+    this.quakeTriggered = false;
+    this.quakeTimer = 0;
+    this.quakeTriggerPct = 0.42;
+    this.cloggedRoll = false;
+    this.cloggedTriggered = false;
+    this.cloggedActive = false;
+    this.clogPumpsDone = 0;
+    this.plungerAnim = 0;
+    this.noWaterTriggered = false;
+    this.noWaterChoice = null;
+
+    // New toilet scenario mechanics (Japanese bidet, Old-school bucket, Seaside waves)
+    this.bidetDone = false;
+    this.bidetAnimTimer = 0;
+    this.bucketPourTimer = 0;
+    this.oceanWavePhase = 0;
+    this.oceanWaveSurge = 0;
+    this.oceanWaveNoticeAt = -10;
 
     // Controls: 0..1
     this.aperture = 0;       // Left screen drag: 0 closed .. 1 wide open
@@ -315,6 +350,8 @@ class WellPoopGame {
 
       // Post-Poop Finishing Ritual
       ritualPanel: document.getElementById('ritual-panel'),
+      stepBidet: document.getElementById('step-bidet'),
+      arrowBidet: document.getElementById('arrow-bidet'),
       stepWipe: document.getElementById('step-wipe'),
       stepStand: document.getElementById('step-stand'),
       stepLid: document.getElementById('step-lid'),
@@ -325,8 +362,14 @@ class WellPoopGame {
       noPaperRescueBtn: document.getElementById('nopaper-rescue-btn'),
       noPaperSockBtn: document.getElementById('nopaper-sock-btn'),
       noPaperYoloBtn: document.getElementById('nopaper-yolo-btn'),
+      noWaterChoices: document.getElementById('no-water-choices'),
+      noWaterBucketBtn: document.getElementById('nowater-bucket-btn'),
+      noWaterFleeBtn: document.getElementById('nowater-flee-btn'),
+      clogActionBtn: document.getElementById('clog-action-btn'),
       turbBanner: document.getElementById('turb-banner'),
+      quakeBanner: document.getElementById('quake-banner'),
       phoneCatchBtn: document.getElementById('phone-catch-btn'),
+      doorKickBtn: document.getElementById('door-kick-btn'),
 
       // Result
       resRank: document.getElementById('res-rank'),
@@ -547,6 +590,30 @@ class WellPoopGame {
       this.dom.phoneCatchBtn.addEventListener('click', () => {
         this.sound.init();
         this.catchFallingPhone();
+      });
+    }
+    if (this.dom.doorKickBtn) {
+      this.dom.doorKickBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.kickDoorShut();
+      });
+    }
+    if (this.dom.noWaterBucketBtn) {
+      this.dom.noWaterBucketBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.resolveNoWaterEvent('bucket');
+      });
+    }
+    if (this.dom.noWaterFleeBtn) {
+      this.dom.noWaterFleeBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.resolveNoWaterEvent('flee');
+      });
+    }
+    if (this.dom.clogActionBtn) {
+      this.dom.clogActionBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.pumpPlunger();
       });
     }
 
@@ -897,7 +964,9 @@ class WellPoopGame {
     this.dom.controlsHint.classList.add('hidden');
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
     if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
+    if (this.dom.quakeBanner) this.dom.quakeBanner.classList.add('hidden');
     if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
+    if (this.dom.doorKickBtn) this.dom.doorKickBtn.classList.add('hidden');
     this.dom.resultModal.classList.add('hidden');
     if (this.dom.titlesModal) this.dom.titlesModal.classList.add('hidden');
     this.renderMenu();
@@ -1146,7 +1215,7 @@ class WellPoopGame {
     this.phoneFade = 0;
 
     // 6. 3.8% chance on non-airplane toilets for Bathroom Cockroach cameo!
-    this.roachRoll = (this.toilet.id !== 'airplane' && !this.phoneRoll && Math.random() < 0.038);
+    this.roachRoll = (this.toilet.id !== 'airplane' && this.toilet.id !== 'seaside' && !this.phoneRoll && Math.random() < 0.038);
     this.roachTriggered = false;
     this.roachActive = false;
     this.roachX = 0;
@@ -1154,8 +1223,61 @@ class WellPoopGame {
     this.roachPauseTimer = 0;
     this.roachTriggerPct = 0.25 + Math.random() * 0.35;
 
+    // 7. 4.5% chance on non-spicy stools for Dragonfruit RED poop ("昨晚食咗紅肉火龍果!")
+    this.dragonfruitActive = (this.stool.id !== 'spicy' && Math.random() < 0.045);
+    this.dragonfruitAnnounced = false;
+
+    const midBusy = this.severeTurbRoll || this.phoneRoll || this.roachRoll;
+    const isIndoor = (this.toilet.id !== 'seaside');
+
+    // 8. 3.8% chance on lit indoor toilets for Sudden Power Blackout ("突然停電!")
+    this.blackoutRoll = (isIndoor && !this.toilet.hasDarkInterior && !midBusy && Math.random() < 0.038);
+    this.blackoutTriggered = false;
+    this.blackoutTimer = 0;
+    this.blackoutTriggerPct = 0.28 + Math.random() * 0.32;
+
+    // 9. 3.8% chance on indoor toilets for Someone Suddenly Opening the Door ("有人突襲開門!")
+    this.doorOpenRoll = (isIndoor && !midBusy && !this.blackoutRoll && Math.random() < 0.038);
+    this.doorOpenState = 'idle';
+    this.doorOpenTimer = 0;
+    this.doorOpenTriggerPct = 0.32 + Math.random() * 0.30;
+
+    // 10. Door Knocking ("有人係咁敲門催促!" — higher 18% chance in Marathon portable toilet!)
+    const knockProb = this.toilet.id === 'marathon' ? 0.18 : 0.045;
+    this.knockRoll = (isIndoor && !midBusy && !this.blackoutRoll && !this.doorOpenRoll && Math.random() < knockProb);
+    this.knockTriggered = false;
+    this.knockTimer = 0;
+    this.knockTriggerPct = 0.24 + Math.random() * 0.34;
+
+    // 11. 3.5% chance on ground toilets for Sudden Earthquake ("突發地震!")
+    this.quakeRoll = (this.toilet.id !== 'airplane' && !midBusy && !this.blackoutRoll && !this.doorOpenRoll && !this.knockRoll && Math.random() < 0.035);
+    this.quakeTriggered = false;
+    this.quakeTimer = 0;
+    this.quakeTriggerPct = 0.28 + Math.random() * 0.30;
+
+    // 12 & 13. Flush-phase Easter eggs: Clogged Toilet (4.5%) & No Water (4%)
+    this.cloggedRoll = (!this.toilet.isOpenSea && Math.random() < 0.045);
+    this.cloggedTriggered = false;
+    this.cloggedActive = false;
+    this.clogPumpsDone = 0;
+    this.plungerAnim = 0;
+    this.noWaterTriggered = false;
+    this.noWaterChoice = null;
+
+    // Scenario-specific mechanics: Japanese bidet, Old-School red bucket, Seaside waves
+    this.bidetDone = false;
+    this.bidetAnimTimer = 0;
+    this.bucketPourTimer = 0;
+    this.oceanWavePhase = Math.random() * Math.PI * 2;
+    this.oceanWaveSurge = 0;
+    this.oceanWaveNoticeAt = -10;
+
     if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
+    if (this.dom.quakeBanner) this.dom.quakeBanner.classList.add('hidden');
     if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
+    if (this.dom.doorKickBtn) this.dom.doorKickBtn.classList.add('hidden');
+    if (this.dom.noWaterChoices) this.dom.noWaterChoices.classList.add('hidden');
+    if (this.dom.clogActionBtn) this.dom.clogActionBtn.classList.add('hidden');
 
     this.aperture = 0;
     this.targetAperture = 0;
@@ -1195,6 +1317,7 @@ class WellPoopGame {
     if (this.dom.noPaperChoices) this.dom.noPaperChoices.classList.add('hidden');
     if (this.dom.btnFlush) this.dom.btnFlush.classList.remove('hidden');
     this.dom.hud.classList.remove('hidden');
+    this.dom.hud.classList.toggle('dark-theme', Boolean(this.toilet.hasDarkInterior));
     this.dom.hudLevelTitle.textContent = title;
     this.dom.hudTip.textContent = `💡 ${tip}`;
     this.dom.controlsHint.classList.remove('hidden');
@@ -1222,10 +1345,12 @@ class WellPoopGame {
     const baseWaterNormY = Math.max(0.46, Math.min(0.84, this.toilet.waterSurfaceY + this.waterDepth.depthOffset));
     const rimY = top + (this.toilet.rimY ?? 0.36) * height;
     const baseWaterY = top + baseWaterNormY * height;
-    // Archimedes water rise from submerged stool volume (capped safely below rim!)
+    // Archimedes water rise from submerged stool volume + Seaside wave swells + Clogged rise!
     const maxRise = Math.min(22, Math.max(6, (baseWaterY - rimY) * 0.24));
     const dispPx = Math.max(0, Math.min(maxRise, this.waterDisplacementPx || 0));
-    const waterY = baseWaterY - dispPx;
+    const waveLiftPx = this.toilet.isOpenSea ? (this.oceanWaveSurge || 0) : 0;
+    const clogRisePx = this.cloggedActive ? Math.min((baseWaterY - rimY) * 0.52, 42) : 0;
+    const waterY = Math.max(rimY + 14, baseWaterY - dispPx - waveLiftPx - clogRisePx);
     const waterNormY = (waterY - top) / height;
 
     return {
@@ -1259,8 +1384,11 @@ class WellPoopGame {
 
     const pf = this.getPlayfield();
 
-    // Smoothly animate standing up & closing toilet lid during post-poop ritual / flushing
+    // Smoothly animate standing up, lid, bidet wand, bucket pour & plunger during ritual / flushing
     if (this.wipeAnimTimer > 0) this.wipeAnimTimer = Math.max(0, this.wipeAnimTimer - dt);
+    if (this.bidetAnimTimer > 0) this.bidetAnimTimer = Math.max(0, this.bidetAnimTimer - dt);
+    if (this.bucketPourTimer > 0) this.bucketPourTimer = Math.max(0, this.bucketPourTimer - dt);
+    if (this.plungerAnim > 0) this.plungerAnim = Math.max(0, this.plungerAnim - dt);
     if (this.noPaperTubeShake > 0) this.noPaperTubeShake = Math.max(0, this.noPaperTubeShake - dt);
     if (this.standProgress !== this.standingTarget) {
       this.standProgress += (this.standingTarget - this.standProgress) * Math.min(1, dt * 6.8);
@@ -1271,13 +1399,18 @@ class WellPoopGame {
       if (Math.abs(this.lidTarget - this.lidProgress) < 0.005) this.lidProgress = this.lidTarget;
     }
 
-    // ---- FLUSHING PHASE: True S-trap / P-trap / Vacuum Pipe Physics! ----
+    // Live Seaside ocean waves!
+    if (this.toilet.isOpenSea) {
+      this.updateSeasideWaves(dt, pf);
+    }
+
+    // ---- FLUSHING PHASE: True S-trap / P-trap / Vacuum / Ocean Tide / Plunger Physics! ----
     if (this.flushing) {
       this.updateFlushPhysics(dt, pf);
       return;
     }
 
-    // ---- POST-POOP FINISHING RITUAL (Wipe -> Stand Up -> Close Lid -> Flush!) ----
+    // ---- POST-POOP FINISHING RITUAL (Optional Bidet -> Wipe -> Stand Up -> Close Lid -> Flush!) ----
     // Main speedrun timer (this.elapsed) is already locked so player can admire their work & finish cleanly!
     if (this.ritualPhase !== 'poop') {
       this.aperture += (0 - this.aperture) * Math.min(1, dt * 14);
@@ -1290,7 +1423,10 @@ class WellPoopGame {
       this.updateToiletPaper(dt, pf);
       this.updateWater(dt);
       this.updateParticles(dt, pf);
-      this.expression = this.ritualPhase === 'no_paper' ? '😱' : (this.ritualPhase === 'wipe' ? '🧻' : '😇');
+      this.expression =
+        (this.ritualPhase === 'no_paper' || this.ritualPhase === 'no_water') ? '😱' :
+        this.ritualPhase === 'bidet' ? '😌' :
+        this.ritualPhase === 'wipe' ? '🧻' : '😇';
       this.updateHud();
       return;
     }
@@ -1508,6 +1644,109 @@ class WellPoopGame {
         }
       }
     }
+
+    // 4. Sudden Power Blackout ("突然停電！")
+    if (this.blackoutRoll && !this.blackoutTriggered && progress >= this.blackoutTriggerPct) {
+      this.blackoutTriggered = true;
+      this.blackoutTimer = 3.5;
+      this.sound.playPowerOut();
+      this.triggerShake(0.2, 4);
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 18, '💡 突然停電！！靠電話電筒頂住！', '#FDE047');
+    }
+    if (this.blackoutTimer > 0) {
+      this.blackoutTimer = Math.max(0, this.blackoutTimer - dt);
+      if (this.blackoutTimer <= 0) {
+        this.sound.playEasterEgg();
+        this.addFloatingText(pf.nozzleX, pf.nozzleY - 14, '💡 復電啦！摸黑特務 +78分！', '#10B981');
+      }
+    }
+
+    // 5. Someone Suddenly Opens the Door ("有人突襲開門！")
+    if (this.doorOpenRoll && this.doorOpenState === 'idle' && progress >= this.doorOpenTriggerPct) {
+      this.doorOpenState = 'open';
+      this.doorOpenTimer = 2.25;
+      this.sound.playNoPaperAlarm();
+      this.triggerShake(0.25, 5);
+      this.buttShockTimer = Math.max(this.buttShockTimer, 0.7);
+      if (this.dom.doorKickBtn) this.dom.doorKickBtn.classList.remove('hidden');
+      this.addFloatingText(pf.toX(0.74), pf.rimY - 20, '🚪😳 有人推門入嚟！「唔好意思！」', '#EF4444');
+    } else if (this.doorOpenState === 'open') {
+      this.doorOpenTimer -= dt;
+      if (this.doorOpenTimer <= 0) {
+        this.doorOpenState = 'escaped';
+        this.doorOpenTimer = 0.6;
+        if (this.dom.doorKickBtn) this.dom.doorKickBtn.classList.add('hidden');
+        this.sound.playLidClose();
+        this.addFloatingText(pf.toX(0.72), pf.rimY - 16, '😳 對方尷尬閂門逃走！+50分', '#D97706');
+      }
+    } else if ((this.doorOpenState === 'kicked' || this.doorOpenState === 'escaped') && this.doorOpenTimer > 0) {
+      this.doorOpenTimer = Math.max(0, this.doorOpenTimer - dt);
+    }
+
+    // 6. Impatient Door Knocking ("有人係咁敲門催促！")
+    if (this.knockRoll && !this.knockTriggered && progress >= this.knockTriggerPct) {
+      this.knockTriggered = true;
+      this.knockTimer = 3.0;
+      this.sound.playDoorKnock();
+      this.triggerShake(0.35, 4.5);
+      const knockLine = this.toilet.id === 'marathon'
+        ? '✊ 叩叩叩！「仲有 2 分鐘起跑啦喂！」'
+        : '✊ 叩叩叩！「入面仲要幾耐呀？急死啦！」';
+      this.addFloatingText(pf.toX(0.66), pf.rimY - 22, knockLine, '#EA580C');
+    }
+    if (this.knockTimer > 0) {
+      const prev = this.knockTimer;
+      this.knockTimer = Math.max(0, this.knockTimer - dt);
+      if (prev > 1.5 && this.knockTimer <= 1.5) {
+        this.sound.playDoorKnock();
+        this.triggerShake(0.25, 3.5);
+      }
+    }
+
+    // 7. Sudden Earthquake ("突發地震！")
+    if (this.quakeRoll && !this.quakeTriggered && progress >= this.quakeTriggerPct) {
+      this.quakeTriggered = true;
+      this.quakeTimer = 3.3;
+      this.sound.playEarthquake();
+      this.triggerShake(3.3, 9.0);
+      if (this.dom.quakeBanner) this.dom.quakeBanner.classList.remove('hidden');
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 24, '🌋 突發地震！走定痾埋先？！', '#DC2626');
+    }
+    if (this.quakeTimer > 0) {
+      this.quakeTimer = Math.max(0, this.quakeTimer - dt);
+      if (this.waterNodes.length >= 6) {
+        const qSlosh = Math.sin(this.elapsed * 16.5);
+        this.waterNodes[2].v += qSlosh * 220 * dt;
+        this.waterNodes[this.waterNodes.length - 3].v -= qSlosh * 220 * dt;
+      }
+      if (this.quakeTimer <= 0) {
+        if (this.dom.quakeBanner) this.dom.quakeBanner.classList.add('hidden');
+        this.sound.playEasterEgg();
+        this.addFloatingText(pf.nozzleX, pf.nozzleY - 14, '🌋 地震停咗！臨危不亂硬漢 +99分！', '#10B981');
+      }
+    }
+  }
+
+  updateSeasideWaves(dt, pf) {
+    this.oceanWavePhase += dt * 1.15;
+    // Periodic ocean swell rolling in every ~5.5 seconds!
+    const swell = Math.max(0, Math.sin(this.oceanWavePhase) - 0.25) / 0.75; // 0..1
+    this.oceanWaveSurge = swell * 28;
+
+    if (swell > 0.65 && this.ritualPhase === 'poop' && this.elapsed - this.oceanWaveNoticeAt >= 5.2) {
+      this.oceanWaveNoticeAt = this.elapsed;
+      this.addFloatingText(pf.toX(0.72), pf.waterY - 22, '🌊 大浪湧埋嚟！小心彈水！', '#0284C7');
+    }
+
+    // Drive rolling wave crests across the open ocean surface
+    if (this.waterNodes.length >= 6) {
+      const rightIdx = this.waterNodes.length - 2;
+      this.waterNodes[rightIdx].v += Math.sin(this.oceanWavePhase * 2.4) * (40 + swell * 135) * dt;
+      if (swell > 0.35) {
+        const midIdx = Math.floor(this.waterNodes.length * 0.5);
+        this.waterNodes[midIdx].v -= swell * 75 * dt;
+      }
+    }
   }
 
   catchFallingPhone() {
@@ -1519,34 +1758,55 @@ class WellPoopGame {
     this.addFloatingText(this.phoneX, this.phoneY - 18, '📱🙌 神手凌空救機！+88分！', '#10B981');
   }
 
+  kickDoorShut() {
+    if (this.doorOpenState !== 'open') return;
+    this.doorOpenState = 'kicked';
+    this.doorOpenTimer = 0.9;
+    if (this.dom.doorKickBtn) this.dom.doorKickBtn.classList.add('hidden');
+    this.sound.playLidClose();
+    this.sound.playEasterEgg();
+    this.triggerShake(0.24, 6);
+    const pf = this.getPlayfield();
+    this.addFloatingText(pf.toX(0.70), pf.rimY - 18, '🦵 砰！神腿頂門成功！+92分！', '#10B981');
+  }
+
   enterRitualPhase(reason) {
     if (this.ritualPhase !== 'poop') return;
     if (this.activePiece) this.detachActivePiece(false);
     this.finishReason = reason;
     this.wipesDone = 0;
-    this.wipesNeeded = this.stool.wipesNeeded ?? 2;
+    this.bidetDone = false;
+    // Japanese washlet cleans with bidet first, so only 1 dry pat needed afterward!
+    this.wipesNeeded = this.toilet.hasBidet ? 1 : (this.stool.wipesNeeded ?? 2);
     this.leftPointerId = null;
     this.rightPointerId = null;
     this.targetAperture = 0;
     this.targetForce = 0;
     this.severeTurbTimer = 0;
+    this.blackoutTimer = 0;
+    this.quakeTimer = 0;
     this.hideControlsHint();
 
     if (this.dom.btnFlush) this.dom.btnFlush.classList.add('hidden');
     if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
+    if (this.dom.quakeBanner) this.dom.quakeBanner.classList.add('hidden');
     if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
+    if (this.dom.doorKickBtn) this.dom.doorKickBtn.classList.add('hidden');
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
 
     const pf = this.getPlayfield();
 
-    // Ultra-rare 3% hidden Easter egg: OUT OF TOILET PAPER horror event!!
-    if (Math.random() < 0.03) {
+    // Ultra-rare 3% hidden Easter egg: OUT OF TOILET PAPER horror event (non-bidet toilets)!
+    if (!this.toilet.hasBidet && Math.random() < 0.03) {
       this.noPaperTriggered = true;
       this.ritualPhase = 'no_paper';
       this.noPaperTubeShake = 1.8;
       this.sound.playNoPaperAlarm();
       this.triggerShake(0.38, 7);
       this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, '😱 隱藏惡趣味！竟然無廁紙！！', '#EF4444');
+    } else if (this.toilet.hasBidet) {
+      this.ritualPhase = 'bidet';
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, '🇯🇵 排清啦！啟動日式溫水洗屁股～', '#0284C7');
     } else {
       this.ritualPhase = 'wipe';
       const banner = reason === 'complete'
@@ -1562,8 +1822,17 @@ class WellPoopGame {
   updateRitualUI() {
     if (!this.dom.ritualPanel) return;
     const isSquat = this.toilet.posture === 'squat';
-    const phases = isSquat ? ['wipe', 'stand', 'ready_flush'] : ['wipe', 'stand', 'lid', 'ready_flush'];
-    const effectivePhase = this.ritualPhase === 'no_paper' ? 'wipe' : this.ritualPhase;
+    const hasBidet = Boolean(this.toilet.hasBidet);
+    const phases = [];
+    if (hasBidet) phases.push('bidet');
+    phases.push('wipe', 'stand');
+    if (!isSquat) phases.push('lid');
+    phases.push('ready_flush');
+
+    const effectivePhase =
+      this.ritualPhase === 'no_paper' ? 'wipe' :
+      this.ritualPhase === 'no_water' ? 'ready_flush' :
+      this.ritualPhase;
     const curIdx = phases.indexOf(effectivePhase);
 
     const setStep = (el, key, hidden = false) => {
@@ -1571,47 +1840,86 @@ class WellPoopGame {
       el.classList.toggle('hidden', hidden);
       const idx = phases.indexOf(key);
       el.classList.toggle('done', idx >= 0 && curIdx > idx);
-      el.classList.toggle('active', effectivePhase === key && this.ritualPhase !== 'no_paper');
+      el.classList.toggle('active', effectivePhase === key && this.ritualPhase !== 'no_paper' && this.ritualPhase !== 'no_water');
       el.classList.remove('alert');
     };
+
+    setStep(this.dom.stepBidet, 'bidet', !hasBidet);
+    if (this.dom.arrowBidet) this.dom.arrowBidet.classList.toggle('hidden', !hasBidet);
 
     setStep(this.dom.stepWipe, 'wipe');
     if (this.dom.stepWipe) {
       if (this.ritualPhase === 'no_paper') {
-        this.dom.stepWipe.textContent = '1.😱 無廁紙!';
+        this.dom.stepWipe.textContent = '😱 無廁紙!';
         this.dom.stepWipe.classList.add('alert');
       } else {
-        this.dom.stepWipe.textContent = '1.🧻 抹紙';
+        this.dom.stepWipe.textContent = hasBidet ? '🧻 抹乾' : '1.🧻 抹紙';
       }
     }
     setStep(this.dom.stepStand, 'stand');
     setStep(this.dom.stepLid, 'lid', isSquat);
-    // Hide the arrow right before lid if squat
     if (this.dom.stepLid && this.dom.stepLid.previousElementSibling) {
       this.dom.stepLid.previousElementSibling.classList.toggle('hidden', isSquat);
     }
     setStep(this.dom.stepFlush, 'ready_flush');
-
-    const btn = this.dom.ritualActionBtn;
-    btn.classList.remove('step-wipe-btn', 'step-stand-btn', 'step-lid-btn', 'step-flush-btn');
-
-    const isNoPaper = this.ritualPhase === 'no_paper';
-    btn.classList.toggle('hidden', isNoPaper);
-    if (this.dom.noPaperChoices) {
-      this.dom.noPaperChoices.classList.toggle('hidden', !isNoPaper);
+    if (this.dom.stepFlush) {
+      if (this.ritualPhase === 'no_water') {
+        this.dom.stepFlush.textContent = '🚱 無水!';
+        this.dom.stepFlush.classList.add('alert');
+      } else if (this.toilet.needsBucketFlush) {
+        this.dom.stepFlush.textContent = '🪣 倒水沖';
+      } else if (this.toilet.isOpenSea) {
+        this.dom.stepFlush.textContent = '🌊 退潮走';
+      } else if (this.toilet.isPortaPotty) {
+        this.dom.stepFlush.textContent = '🏃 衝去起跑';
+      } else {
+        this.dom.stepFlush.textContent = '🌀 沖廁';
+      }
     }
 
-    if (isNoPaper) {
+    const btn = this.dom.ritualActionBtn;
+    btn.classList.remove('step-bidet-btn', 'step-wipe-btn', 'step-stand-btn', 'step-lid-btn', 'step-flush-btn', 'step-bucket-btn');
+
+    const isNoPaper = this.ritualPhase === 'no_paper';
+    const isNoWater = this.ritualPhase === 'no_water';
+    const isClogged = this.cloggedActive;
+    btn.classList.toggle('hidden', isNoPaper || isNoWater || isClogged);
+    if (this.dom.noPaperChoices) this.dom.noPaperChoices.classList.toggle('hidden', !isNoPaper);
+    if (this.dom.noWaterChoices) this.dom.noWaterChoices.classList.toggle('hidden', !isNoWater);
+    if (this.dom.clogActionBtn) {
+      this.dom.clogActionBtn.classList.toggle('hidden', !isClogged);
+      if (isClogged) {
+        this.dom.clogActionBtn.textContent = `🪠 塞咗廁所！狂撳泵通渠！！（${this.clogPumpsDone} / 3）`;
+      }
+    }
+
+    if (isClogged) {
+      this.dom.ritualDesc.textContent = '🚨 隱藏惡趣味！廁所塞咗水位係咁升！快啲狂撳泵通佢！';
+      this.dom.hudTip.textContent = '🪠 救命呀！塞咗渠！快啲泵 3 下通返佢！';
+    } else if (isNoPaper) {
       this.dom.ritualDesc.textContent = '😱 隱藏惡趣味！捲廁紙得返個空紙筒！揀個求生方法：';
       this.dom.hudTip.textContent = '😱 世紀災難！無廁紙點算好？！快揀求生方案！';
+    } else if (isNoWater) {
+      this.dom.ritualDesc.textContent = '🚱 隱藏惡趣味！竟然停水冇廁所水沖！揀個應變方法：';
+      this.dom.hudTip.textContent = '🚱 撳極掣都冇水出！快啲決定點處理！';
+    } else if (this.ritualPhase === 'bidet') {
+      this.dom.ritualDesc.textContent = '🇯🇵 日式智能免治馬桶專屬程序：先用溫水自動洗淨屁股～';
+      btn.textContent = '🫧 撳掣溫水洗屁股！';
+      btn.classList.add('step-bidet-btn');
+      this.dom.hudTip.textContent = `🫧 排便時間已鎖定 ${this.elapsed.toFixed(2)}s！先享受日式免治洗屁股～`;
     } else if (this.ritualPhase === 'wipe') {
       const rem = Math.max(0, this.wipesNeeded - this.wipesDone);
-      const stoolHint =
-        this.wipesNeeded <= 1 ? `${this.stool.emoji} ${this.stool.name}好乾爽，抹 1 次就乾淨！` :
-        this.wipesNeeded >= 5 ? `${this.stool.emoji} ${this.stool.name}地獄火辣！要抹足 ${this.wipesNeeded} 次先乾淨！` :
-        `${this.stool.emoji} ${this.stool.name}需要用廁紙抹 ${this.wipesNeeded} 次（可撳掣或掃畫面）`;
+      const stoolHint = hasBidet
+        ? '✨ 洗完好舒服！用紙巾輕輕印乾 1 次就搞掂！'
+        : this.wipesNeeded <= 1
+          ? `${this.stool.emoji} ${this.stool.name}好乾爽，抹 1 次就乾淨！`
+          : this.wipesNeeded >= 5
+            ? `${this.stool.emoji} ${this.stool.name}地獄火辣！要抹足 ${this.wipesNeeded} 次先乾淨！`
+            : `${this.stool.emoji} ${this.stool.name}需要用廁紙抹 ${this.wipesNeeded} 次（可撳掣或掃畫面）`;
       this.dom.ritualDesc.textContent = stoolHint;
-      btn.textContent = `🧻 抹一張廁紙（${this.wipesDone} / ${this.wipesNeeded} · 剩 ${rem} 次）`;
+      btn.textContent = hasBidet
+        ? '🧻 印乾水漬（1 張）'
+        : `🧻 抹一張廁紙（${this.wipesDone} / ${this.wipesNeeded} · 剩 ${rem} 次）`;
       btn.classList.add('step-wipe-btn');
       this.dom.hudTip.textContent = `🧻 排便時間已鎖定 ${this.elapsed.toFixed(2)}s！先欣賞作品再抹紙～`;
     } else if (this.ritualPhase === 'stand') {
@@ -1620,17 +1928,36 @@ class WellPoopGame {
       btn.classList.add('step-stand-btn');
       this.dom.hudTip.textContent = '🧍 下一步：企起身拉好褲！';
     } else if (this.ritualPhase === 'lid') {
-      this.dom.ritualDesc.textContent = '🦠 衛生常識：閂埋廁板先沖水，防止細菌彈出嚟！（可撳掣或向下掃）';
+      this.dom.ritualDesc.textContent = this.toilet.needsBucketFlush
+        ? '🪣 舊廁所先閂好／扶穩，準備拎隔離個紅膠桶倒水！'
+        : '🦠 衛生常識：閂埋廁板先沖水，防止細菌彈出嚟！（可撳掣或向下掃）';
       btn.textContent = '🚽 閂廁板！';
       btn.classList.add('step-lid-btn');
-      this.dom.hudTip.textContent = '🚽 企起身啦！記得閂廁板先沖水！';
+      this.dom.hudTip.textContent = '🚽 企起身啦！記得閂廁板！';
     } else if (this.ritualPhase === 'ready_flush') {
-      this.dom.ritualDesc.textContent = isSquat
-        ? '✅ 企好晒！準備睇大便沿住喉管沖走！'
-        : '✅ 廁板閂實晒！撳掣睇大便同廁紙跟住S型喉管沖走！';
-      btn.textContent = '🌀 撳掣沖廁！';
-      btn.classList.add('step-flush-btn');
-      this.dom.hudTip.textContent = '🌀 萬事俱備！撳掣沖走所有作品！';
+      if (this.toilet.needsBucketFlush) {
+        this.dom.ritualDesc.textContent = '🪣 舊式無水箱廁所！拎起隔離個紅膠桶一嘢倒水落去沖！';
+        btn.textContent = '🪣 拎紅膠桶倒水沖廁！';
+        btn.classList.add('step-bucket-btn');
+        this.dom.hudTip.textContent = '🪣 拎起紅膠桶倒水沖廁！';
+      } else if (this.toilet.isOpenSea) {
+        this.dom.ritualDesc.textContent = '🌊 企起身啦！交俾海浪退潮帶走大自然嘅禮物～';
+        btn.textContent = '🌊 睇海浪退潮收工！';
+        btn.classList.add('step-flush-btn');
+        this.dom.hudTip.textContent = '🌊 準備等海浪帶走作品！';
+      } else if (this.toilet.isPortaPotty) {
+        this.dom.ritualDesc.textContent = '🏃‍♂️ 流動廁所唔駛沖水！快啲推門出去趕馬拉松起跑！';
+        btn.textContent = '🏃‍♂️ 推門衝去起跑線！';
+        btn.classList.add('step-stand-btn');
+        this.dom.hudTip.textContent = '🏃‍♂️ 搞掂！衝出流動廁所去起跑！';
+      } else {
+        this.dom.ritualDesc.textContent = isSquat
+          ? '✅ 企好晒！準備睇大便沿住喉管沖走！'
+          : '✅ 廁板閂實晒！撳掣睇大便同廁紙跟住S型喉管沖走！';
+        btn.textContent = '🌀 撳掣沖廁！';
+        btn.classList.add('step-flush-btn');
+        this.dom.hudTip.textContent = '🌀 萬事俱備！撳掣沖走所有作品！';
+      }
     }
   }
 
@@ -1657,6 +1984,45 @@ class WellPoopGame {
     this.updateRitualUI();
   }
 
+  resolveNoWaterEvent(choice) {
+    if (this.state !== 'playing' || this.ritualPhase !== 'no_water') return;
+    const pf = this.getPlayfield();
+    this.noWaterChoice = choice;
+    if (choice === 'bucket') {
+      this.bucketPourTimer = 1.15;
+      this.sound.playBucketPour();
+      this.addFloatingText(pf.nozzleX, pf.rimY - 16, '🪣 洗手盆裝水倒落去沖！機智滿分 +75分！', '#0284C7');
+      this.startPhysicsFlush(true);
+    } else {
+      this.sound.playStandUp();
+      this.addFloatingText(pf.nozzleX, pf.rimY - 16, '🏃 扮冇事靜靜雞閃人… +75分', '#D97706');
+      if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+      this.showResults();
+    }
+  }
+
+  pumpPlunger() {
+    if (!this.cloggedActive) return;
+    const pf = this.getPlayfield();
+    this.clogPumpsDone++;
+    this.plungerAnim = 0.26;
+    const cleared = this.clogPumpsDone >= 3;
+    this.sound.playPlungerPop(cleared);
+    this.triggerShake(0.18, cleared ? 7 : 4.5);
+
+    if (cleared) {
+      this.cloggedActive = false;
+      if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+      if (this.dom.clogActionBtn) this.dom.clogActionBtn.classList.add('hidden');
+      this.sound.playFlushAndWin(this.computeScore().total >= 1350);
+      this.addFloatingText(pf.nozzleX, pf.rimY - 16, '🪠 通返晒！！緊急通渠救星 +95分！', '#10B981');
+      this.dom.hudTip.textContent = '🌀 成功通渠！全部作品沿住喉管沖走！';
+    } else {
+      this.addFloatingText(pf.nozzleX, pf.rimY - 14, `🪠 啵！用力再泵（${this.clogPumpsDone}/3）`, '#EA580C');
+      this.updateRitualUI();
+    }
+  }
+
   spawnSock(pf) {
     const startX = pf.nozzleX + (Math.random() - 0.5) * 18;
     const startY = pf.nozzleY + 6;
@@ -1678,11 +2044,23 @@ class WellPoopGame {
   }
 
   performRitualAction() {
-    if (this.state !== 'playing' || this.flushing) return;
-    if (this.ritualPhase === 'no_paper') return;
+    if (this.state !== 'playing') return;
+    if (this.cloggedActive) {
+      this.pumpPlunger();
+      return;
+    }
+    if (this.flushing) return;
+    if (this.ritualPhase === 'no_paper' || this.ritualPhase === 'no_water') return;
     const pf = this.getPlayfield();
 
-    if (this.ritualPhase === 'wipe') {
+    if (this.ritualPhase === 'bidet') {
+      this.bidetDone = true;
+      this.bidetAnimTimer = 0.85;
+      this.sound.playBidetSpray();
+      this.addFloatingText(pf.nozzleX, pf.nozzleY - 12, '🫧 溫水洗淨！超舒服～ ✨', '#0284C7');
+      this.ritualPhase = 'wipe';
+      this.updateRitualUI();
+    } else if (this.ritualPhase === 'wipe') {
       this.wipesDone++;
       this.wipeAnimTimer = 0.28;
       const finishedWiping = this.wipesDone >= this.wipesNeeded;
@@ -1715,7 +2093,7 @@ class WellPoopGame {
       this.ritualPhase = 'ready_flush';
       this.updateRitualUI();
     } else if (this.ritualPhase === 'ready_flush') {
-      this.startPhysicsFlush();
+      this.startPhysicsFlush(false);
     }
   }
 
@@ -1796,16 +2174,44 @@ class WellPoopGame {
     }
   }
 
-  // ---- Physics-Accurate S-Trap / P-Trap / Vacuum Pipe Flush ----
-  startPhysicsFlush() {
+  // ---- Physics-Accurate S-Trap / P-Trap / Vacuum / Ocean Tide / Bucket Pipe Flush ----
+  startPhysicsFlush(bypassNoWater = false) {
     if (this.flushing) return;
+    const pf = this.getPlayfield();
+
+    // Ultra-rare 4% hidden Easter egg: NO WATER FLUSH on modern plumbed toilets!
+    const modernTank = ['classic', 'american', 'german', 'japanese'].includes(this.toilet.id);
+    if (!bypassNoWater && modernTank && !this.noWaterTriggered && Math.random() < 0.04) {
+      this.noWaterTriggered = true;
+      this.ritualPhase = 'no_water';
+      this.sound.playDryFlush();
+      this.triggerShake(0.18, 3);
+      this.addFloatingText(pf.nozzleX, pf.rimY - 14, '🚱 慘啦！停水冇廁所水沖！！', '#EF4444');
+      this.updateRitualUI();
+      return;
+    }
+
     this.flushing = true;
     this.ritualPhase = 'flushing';
     this.flushProgress = 0;
     this.flushElapsed = 0;
     this.flushStreamParticles = [];
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
-    this.dom.hudTip.textContent = '🌀 沖水中！睇住大便同廁紙跟住條喉管沖走！';
+
+    if (this.toilet.needsBucketFlush) {
+      this.bucketPourTimer = 1.25;
+      this.sound.playBucketPour();
+      this.dom.hudTip.textContent = '🪣 紅膠桶倒水沖廁中！睇住全部沖落S型喉管！';
+      this.addFloatingText(pf.toX(0.62), pf.rimY - 14, '🪣 嘩啦啦！紅膠桶倒水沖廁！', '#0284C7');
+    } else if (this.toilet.isOpenSea) {
+      this.dom.hudTip.textContent = '🌊 海浪退潮，大自然帶走所有作品～';
+      this.addFloatingText(pf.nozzleX, pf.waterY - 18, '🌊 海浪帶走啦，拜拜～', '#0284C7');
+    } else if (this.toilet.isPortaPotty) {
+      this.dom.hudTip.textContent = '🏃‍♂️ 推門衝去馬拉松起跑線！';
+      this.addFloatingText(pf.nozzleX, pf.rimY - 16, '🏃‍♂️ 趕得切起跑！！', '#10B981');
+    } else {
+      this.dom.hudTip.textContent = '🌀 沖水中！睇住大便同廁紙跟住條喉管沖走！';
+    }
 
     // Reset pipe-tracking flags on all stool & toilet paper nodes
     for (const piece of this.fallingPieces) {
@@ -1840,7 +2246,22 @@ class WellPoopGame {
     let points;
     let halfWidth = Math.max(7.5, pf.width * 0.036);
 
-    if (id === 'german') {
+    if (id === 'seaside') {
+      // Open ocean outgoing tide carries everything smoothly out to sea!
+      points = [
+        { x: pf.nozzleX, y: pf.waterY + 12 },
+        { x: x(0.25), y: pf.waterY + 18 },
+        { x: x(-0.18), y: pf.waterY + 24 },
+      ];
+      halfWidth = 18;
+    } else if (id === 'marathon') {
+      // Chemical holding pit simply settles straight down into the blue chemical tank
+      points = [
+        { x: x(0.50), y: pf.waterY + 16 },
+        { x: x(0.50), y: pf.basinBottomY + 24 },
+      ];
+      halfWidth = 16;
+    } else if (id === 'german') {
       // Right pool -> tunnel under shelf -> climb S-trap riser -> over weir -> vertical drop
       points = [
         { x: x(0.60), y: ty(0.79) },
@@ -1874,7 +2295,7 @@ class WellPoopGame {
       ];
       halfWidth = Math.max(7.5, pf.width * 0.034);
     } else {
-      // Classic & American Western S-trap: bowl bottom throat -> under dipping ceramic baffle -> UP over weir -> DOWN vertical pipe!
+      // Classic, American, Japanese & Old-School Western S-trap
       points = [
         { x: x(0.46), y: ty(0.775) },
         { x: x(0.375), y: ty(0.785) },
@@ -1920,13 +2341,48 @@ class WellPoopGame {
   }
 
   updateFlushPhysics(dt, pf) {
+    // Marathon portable toilet has no flush pipe: quick sprint finish!
+    if (this.toilet.isPortaPotty) {
+      this.flushElapsed += dt;
+      this.updateWater(dt);
+      this.updateParticles(dt, pf);
+      if (this.flushElapsed >= 0.85) {
+        this.flushing = false;
+        this.showResults();
+      }
+      return;
+    }
+
+    // Trigger Ultra-Rare CLOGGED TOILET Easter egg mid-flush!
+    if (this.cloggedRoll && !this.cloggedTriggered && !this.noWaterTriggered && this.flushElapsed >= 0.55) {
+      this.cloggedTriggered = true;
+      this.cloggedActive = true;
+      this.clogPumpsDone = 0;
+      this.sound.playNoPaperAlarm();
+      this.triggerShake(0.4, 6);
+      if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
+      this.addFloatingText(pf.nozzleX, pf.rimY - 18, '🚨 慘啦！塞咗廁所！水位越升越高！！', '#EF4444');
+      this.updateRitualUI();
+    }
+
+    // While clogged, pause pipe drain and agitate rising water until player pumps plunger 3 times!
+    if (this.cloggedActive) {
+      if (this.waterNodes.length > 4) {
+        const idx = Math.floor(Math.random() * (this.waterNodes.length - 2)) + 1;
+        this.waterNodes[idx].v += (Math.random() - 0.5) * 95;
+      }
+      this.updateWater(dt);
+      this.updateParticles(dt, pf);
+      return;
+    }
+
     this.flushElapsed += dt;
     this.flushProgress = Math.min(1, this.flushElapsed / 2.2);
     this.waterDisplacementPx *= Math.pow(0.18, dt);
 
     const pipe = this.getFlushPipePath(pf);
     const throat = pipe.points[0];
-    const pipeSpeed = this.toilet.id === 'airplane' ? 380 : 235; // Airplane vacuum sucks super fast!
+    const pipeSpeed = this.toilet.id === 'airplane' ? 380 : this.toilet.isOpenSea ? 185 : 235;
 
     // Agitate water surface realistically with rushing flush swirl
     if (this.flushElapsed < 1.8 && this.waterNodes.length > 4) {
@@ -2194,6 +2650,20 @@ class WellPoopGame {
           }
         }
 
+        // Ultra-rare hidden Easter egg: Red Dragonfruit poop ("昨晚食咗紅肉火龍果!")
+        let dragonSeeds = null;
+        if (this.dragonfruitActive) {
+          dragonSeeds = [
+            { ox: (Math.random() - 0.5) * 0.9, oy: (Math.random() - 0.5) * 0.7 },
+            { ox: (Math.random() - 0.5) * 0.9, oy: (Math.random() - 0.5) * 0.7 },
+          ];
+          if (!this.dragonfruitAnnounced && this.activePiece.nodes.length >= 2) {
+            this.dragonfruitAnnounced = true;
+            this.sound.playNoPaperAlarm();
+            this.addFloatingText(pf.nozzleX, pf.nozzleY + 18, '😱 點解係紅色？！……噢，食咗紅肉火龍果！', '#BE185D');
+          }
+        }
+
         // Prepend at nozzle (index 0 is oldest/lowest tip, last index is newest at nozzle)
         this.activePiece.nodes.push({
           x: pf.nozzleX + sway,
@@ -2208,6 +2678,7 @@ class WellPoopGame {
           driftDir: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6),
           enoki,
           corn,
+          dragonSeeds,
         });
 
         // Spicy / softserve scatter droplets if pushed way too hard!
@@ -3063,14 +3534,23 @@ class WellPoopGame {
     // Big Zero-Splash Master Bonus (+500!) to strongly reward completely dry technique
     const perfectDryBonus = (this.splashHits === 0 && volRatio >= 0.85) ? 500 : 0;
 
-    // Ultra-rare hidden Easter egg bonuses!
+    // Ultra-rare hidden Easter egg bonuses (13 total!)
     const enokiBonus = this.enokiDiscovered ? 88 : 0;
     const cornBonus = this.cornDiscovered ? 77 : 0;
+    const dragonfruitBonus = this.dragonfruitAnnounced ? 85 : 0;
     const noPaperBonus = this.noPaperTriggered ? 66 : 0;
     const turbulenceBonus = this.severeTurbTriggered ? 99 : 0;
     const phoneBonus = this.phoneState === 'caught' ? 88 : (this.phoneState === 'floor' ? 44 : 0);
     const roachBonus = this.roachTriggered ? 68 : 0;
-    const eggBonusPts = enokiBonus + cornBonus + noPaperBonus + turbulenceBonus + phoneBonus + roachBonus;
+    const blackoutBonus = this.blackoutTriggered ? 78 : 0;
+    const doorOpenBonus = this.doorOpenState === 'kicked' ? 92 : (this.doorOpenState === 'escaped' ? 50 : 0);
+    const knockBonus = this.knockTriggered ? 66 : 0;
+    const quakeBonus = this.quakeTriggered ? 99 : 0;
+    const cloggedBonus = this.cloggedTriggered ? 95 : 0;
+    const noWaterBonus = this.noWaterTriggered ? 75 : 0;
+    const eggBonusPts = enokiBonus + cornBonus + dragonfruitBonus + noPaperBonus +
+      turbulenceBonus + phoneBonus + roachBonus + blackoutBonus + doorOpenBonus +
+      knockBonus + quakeBonus + cloggedBonus + noWaterBonus;
 
     const total = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts;
 
@@ -3120,10 +3600,17 @@ class WellPoopGame {
       perfectDryBonus,
       enokiBonus,
       cornBonus,
+      dragonfruitBonus,
       noPaperBonus,
       turbulenceBonus,
       phoneBonus,
       roachBonus,
+      blackoutBonus,
+      doorOpenBonus,
+      knockBonus,
+      quakeBonus,
+      cloggedBonus,
+      noWaterBonus,
       eggBonusPts,
       total,
       rank,
@@ -3151,13 +3638,20 @@ class WellPoopGame {
     const toiletId = this.toilet ? this.toilet.id : 'classic';
     const stoolId = this.stool ? this.stool.id : 'banana';
 
-    // 1. Ultra-rare hidden Easter eggs
+    // 1. Ultra-rare hidden Easter eggs (all 13!)
     if (this.enokiDiscovered && this.noPaperTriggered) return byId('chosen_one');
     if (this.enokiDiscovered) return byId('enoki_witness');
+    if (this.dragonfruitAnnounced) return byId('dragonfruit_victim');
     if (this.cornDiscovered) return byId('corn_collector');
+    if (this.cloggedTriggered) return byId('plunger_hero');
+    if (this.noWaterTriggered) return byId('no_water_survivor');
+    if (this.quakeTriggered) return byId('quake_survivor');
+    if (this.blackoutTriggered) return byId('blackout_agent');
+    if (this.doorOpenState === 'kicked') return byId('door_kick_master');
     if (this.severeTurbTriggered && splashPts >= 0) return byId('turbulence_survivor');
     if (this.phoneState === 'caught') return byId('phone_catcher');
     if (this.roachTriggered) return byId('roach_roommate');
+    if (this.knockTriggered) return byId('knock_immune');
     if (this.noPaperTriggered) {
       if (this.noPaperChoice === 'sock') return byId('sock_survivor');
       if (this.noPaperChoice === 'rescue') return byId('stall_rescue');
@@ -3193,6 +3687,10 @@ class WellPoopGame {
     if (toiletId === 'airplane' && this.splashHits === 0 && volRatio >= 0.9) return byId('high_altitude_work');
     if (toiletId === 'squat' && this.splashHits === 0 && volRatio >= 0.9) return byId('squat_master');
     if (toiletId === 'german' && this.splashHits === 0 && volRatio >= 0.9) return byId('german_engineer');
+    if (toiletId === 'marathon' && this.splashHits === 0 && volRatio >= 0.9) return byId('marathon_runner');
+    if (toiletId === 'seaside' && this.splashHits === 0 && volRatio >= 0.9) return byId('seaside_surfer');
+    if (toiletId === 'japanese' && this.splashHits === 0 && volRatio >= 0.9) return byId('washlet_noble');
+    if (toiletId === 'oldschool' && this.splashHits === 0 && volRatio >= 0.9) return byId('bucket_master');
     if (stoolId === 'pebbles' && volRatio >= 0.9 && this.splashHits <= 1) return byId('sheep_pellet_lord');
     if (stoolId === 'spicy' && volRatio >= 0.9 && this.splashHits === 0) return byId('spicy_jet');
     if (stoolId === 'python' && volRatio >= 0.95 && this.splashHits === 0) return byId('python_tamer');
@@ -3341,7 +3839,15 @@ class WellPoopGame {
         const eggParts = [];
         if (this.enokiDiscovered) eggParts.push('🍄 原條金菇「聽日見」(+88)');
         if (this.cornDiscovered) eggParts.push('🌽 昨晚粒粒粟米 (+77)');
+        if (this.dragonfruitAnnounced) eggParts.push('🐉 紅肉火龍果紅屎 (+85)');
         if (this.severeTurbTriggered) eggParts.push('✈️🌩️ 三萬呎劇烈氣流 (+99)');
+        if (this.blackoutTriggered) eggParts.push('🔦 突然停電摸黑頂住 (+78)');
+        if (this.doorOpenState === 'kicked') eggParts.push('🦵 有人開門・神腿頂住 (+92)');
+        else if (this.doorOpenState === 'escaped') eggParts.push('🚪😳 有人誤開門 (+50)');
+        if (this.knockTriggered) eggParts.push('✊ 門外瘋狂敲門催命 (+66)');
+        if (this.quakeTriggered) eggParts.push('🌋 突發地震唔起身 (+99)');
+        if (this.cloggedTriggered) eggParts.push('🪠 塞廁所・通渠救星 (+95)');
+        if (this.noWaterTriggered) eggParts.push('🚱 停水冇廁所水 (+75)');
         if (this.phoneState === 'caught') eggParts.push('📱🙌 凌空救機神手 (+88)');
         else if (this.phoneState === 'floor') eggParts.push('📱😅 電話彈落地下冇濕 (+44)');
         if (this.roachTriggered) eggParts.push('🪳 廁所小強路過打招呼 (+68)');
@@ -3487,7 +3993,14 @@ class WellPoopGame {
     const eggNote = [];
     if (this.enokiDiscovered) eggNote.push('🍄 竟然痾出原條金菇「聽日見」!');
     if (this.cornDiscovered) eggNote.push('🌽 仲見到昨晚粒粒黃金粟米!');
+    if (this.dragonfruitAnnounced) eggNote.push('🐉 食完紅肉火龍果嚇到以為大出血!');
     if (this.severeTurbTriggered) eggNote.push('✈️🌩️ 飛機仲突遇劇烈氣流!');
+    if (this.blackoutTriggered) eggNote.push('🔦 突然停電摸黑搞掂!');
+    if (this.doorOpenState === 'kicked') eggNote.push('🦵 有人推門入嚟一腳頂住!');
+    if (this.knockTriggered) eggNote.push('✊ 門外係咁瘋狂敲門催命!');
+    if (this.quakeTriggered) eggNote.push('🌋 突發地震都唔起身!');
+    if (this.cloggedTriggered) eggNote.push('🪠 仲塞埋廁所要狂泵通渠!');
+    if (this.noWaterTriggered) eggNote.push('🚱 沖廁先知停水冇廁所水!');
     if (this.phoneState === 'caught') eggNote.push('📱🙌 凌空救返差啲跌落屎坑部電話!');
     if (this.roachTriggered) eggNote.push('🪳 仲有小強路過打招呼!');
     if (this.noPaperTriggered) eggNote.push('😱 仲撞正傳說中「無廁紙事件」!');
@@ -3667,10 +4180,15 @@ class WellPoopGame {
     // 6. Toilet porcelain rim, hinged lid & human silhouette
     this.drawToiletFrontAndNozzle(ctx, pf);
 
-    // 6b. Hidden Easter Egg live canvas visuals (Cockroach / Falling Phone / Cabin Turbulence Warning Tint!)
+    // 6b. Hidden Easter Egg & Scenario live canvas visuals!
     this.drawRoachEvent(ctx, pf);
     this.drawPhoneEvent(ctx, pf);
+    this.drawDoorAndKnockEvent(ctx, pf);
+    this.drawPlungerOverlay(ctx, pf);
+    this.drawBucketPourOverlay(ctx, pf);
+    this.drawEarthquakeOverlay(ctx, pf);
     this.drawSevereTurbulenceOverlay(ctx, pf);
+    this.drawBlackoutOverlay(ctx, pf);
 
     // 7. Floating feedback texts
     for (const ft of this.floatingTexts) {
@@ -3693,6 +4211,219 @@ class WellPoopGame {
     if (this.ritualPhase === 'poop') {
       this.drawDualSliders(ctx);
     }
+  }
+
+  drawBlackoutOverlay(ctx, pf) {
+    // Also renders dim claustrophobic lighting inside the unlit Marathon portable toilet!
+    const isBlackout = this.blackoutTimer > 0;
+    const isDarkMarathon = Boolean(this.toilet && this.toilet.hasDarkInterior);
+    if (!isBlackout && !isDarkMarathon) return;
+
+    ctx.save();
+    const spotX = pf.nozzleX + (isBlackout ? Math.sin(this.elapsed * 5.2) * 18 : 0);
+    const spotY = (pf.rimY + pf.waterY) * 0.5 + (isBlackout ? Math.cos(this.elapsed * 4.1) * 12 : 0);
+    const innerR = isBlackout ? 58 : 96;
+    const outerR = isBlackout ? 195 : 270;
+    const edgeAlpha = isBlackout ? 0.90 : 0.56;
+
+    const grad = ctx.createRadialGradient(spotX, spotY, innerR, spotX, spotY, outerR);
+    grad.addColorStop(0, isBlackout ? 'rgba(254, 249, 195, 0.06)' : 'rgba(0, 0, 0, 0.05)');
+    grad.addColorStop(0.65, `rgba(8, 12, 24, ${(edgeAlpha * 0.72).toFixed(2)})`);
+    grad.addColorStop(1, `rgba(5, 8, 18, ${edgeAlpha.toFixed(2)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
+  }
+
+  drawDoorAndKnockEvent(ctx, pf) {
+    // 1. Someone opening the door on the right edge with blinding hallway light shaft!
+    if (this.doorOpenState === 'open' || ((this.doorOpenState === 'kicked' || this.doorOpenState === 'escaped') && this.doorOpenTimer > 0)) {
+      ctx.save();
+      const openAmt = this.doorOpenState === 'open' ? 1.0 : Math.min(1, this.doorOpenTimer * 1.4);
+      const crackW = 54 * openAmt;
+      const doorX = this.width - crackW;
+
+      // Blinding warm hallway light shaft streaming in!
+      const lightGrad = ctx.createLinearGradient(this.width, pf.rimY, doorX - 110, pf.floorY);
+      lightGrad.addColorStop(0, `rgba(254, 240, 138, ${(0.72 * openAmt).toFixed(2)})`);
+      lightGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = lightGrad;
+      ctx.beginPath();
+      ctx.moveTo(this.width, pf.top);
+      ctx.lineTo(this.width, pf.floorY);
+      ctx.lineTo(doorX - 105 * openAmt, pf.floorY);
+      ctx.lineTo(doorX - 55 * openAmt, pf.top + 30);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cracked door slab
+      ctx.fillStyle = '#78716C';
+      ctx.fillRect(doorX - 8, pf.top, 8, pf.floorY - pf.top);
+
+      // Shocked peeker head silhouette peeking through crack!
+      if (this.doorOpenState === 'open') {
+        const px = this.width - crackW * 0.42;
+        const py = pf.rimY - 12;
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath();
+        ctx.arc(px, py, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('😳', px, py + 6);
+      }
+      ctx.restore();
+    }
+
+    // 2. Urgent Door Knocking vibration lines & impatient speech bubble!
+    if (this.knockTimer > 0) {
+      ctx.save();
+      const vib = Math.sin(this.elapsed * 45) * 3;
+      const dx = this.width - 14 + vib;
+      const dy = pf.rimY + 12;
+
+      ctx.strokeStyle = '#EA580C';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, 12 + i * 9, Math.PI * 0.72, Math.PI * 1.28);
+        ctx.stroke();
+      }
+      // Impatient speech bubble
+      const bw = 132;
+      const bh = 30;
+      const bx = Math.max(12, this.width - bw - 26);
+      const by = dy - 42;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#EA580C';
+      ctx.lineWidth = 2;
+      this.roundRect(ctx, bx, by, bw, bh, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#C2410C';
+      ctx.font = '800 11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      const txt = this.toilet.id === 'marathon' ? '✊ 快啲啦就起跑啦！' : '✊ 叩叩叩！幾耐呀？';
+      ctx.fillText(txt, bx + bw / 2, by + 19);
+      ctx.restore();
+    }
+  }
+
+  drawEarthquakeOverlay(ctx, pf) {
+    if (this.quakeTimer <= 0) return;
+    ctx.save();
+    // Falling plaster dust puffs from ceiling!
+    ctx.fillStyle = 'rgba(168, 162, 158, 0.55)';
+    for (let i = 0; i < 14; i++) {
+      const px = ((i * 53 + this.elapsed * 35) % this.width);
+      const py = ((this.elapsed * 190 + i * 71) % this.height);
+      const r = 2 + (i % 3) * 1.6;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawPlungerOverlay(ctx, pf) {
+    if (!this.cloggedActive && this.plungerAnim <= 0) return;
+    ctx.save();
+    const px = pf.nozzleX;
+    const pumpDip = this.plungerAnim > 0 ? Math.sin((this.plungerAnim / 0.26) * Math.PI) * 28 : Math.sin(this.elapsed * 6) * 5;
+    const cupY = pf.waterY + 4 + pumpDip;
+
+    // Wooden plunger handle
+    ctx.strokeStyle = '#B45309';
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(px, cupY - 92);
+    ctx.lineTo(px, cupY - 8);
+    ctx.stroke();
+
+    // Classic red rubber suction cup
+    ctx.fillStyle = '#DC2626';
+    ctx.strokeStyle = '#991B1B';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(px - 20, cupY + 6);
+    ctx.quadraticCurveTo(px - 18, cupY - 14, px, cupY - 14);
+    ctx.quadraticCurveTo(px + 18, cupY - 14, px + 20, cupY + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawBucketPourOverlay(ctx, pf) {
+    const showBucket = Boolean(this.toilet && this.toilet.needsBucketFlush) || this.bucketPourTimer > 0;
+    if (!showBucket) return;
+
+    ctx.save();
+    const pouring = this.bucketPourTimer > 0;
+    if (pouring) {
+      const p = 1 - Math.min(1, this.bucketPourTimer / 1.25);
+      const bx = pf.toX(0.76);
+      const by = pf.rimY - 26;
+      const tilt = -1.12 * Math.sin(Math.min(1, p * 1.35) * Math.PI * 0.85);
+
+      // Arcing splash waterfall from tilted red HK bucket straight into the bowl!
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+      ctx.lineWidth = 13;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx - 16, by + 4);
+      ctx.quadraticCurveTo(pf.toX(0.58), pf.rimY - 6, pf.nozzleX + 4, pf.waterY + 6);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // Tilted red Hong Kong plastic bucket
+      ctx.translate(bx, by);
+      ctx.rotate(tilt);
+      ctx.fillStyle = '#EF4444';
+      ctx.strokeStyle = '#991B1B';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-18, -16);
+      ctx.lineTo(18, -16);
+      ctx.lineTo(13, 18);
+      ctx.lineTo(-13, 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // White bucket rim
+      ctx.fillStyle = '#FEE2E2';
+      ctx.fillRect(-20, -19, 40, 4);
+    } else {
+      // Resting classic red HK plastic bucket beside the old-school toilet on the floor!
+      const bx = Math.min(this.width - 28, pf.toX(0.92));
+      const by = pf.floorY - 19;
+      ctx.translate(bx, by);
+      // Wire handle
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, -14, 14, Math.PI, 0);
+      ctx.stroke();
+      // Red plastic bucket body
+      ctx.fillStyle = '#EF4444';
+      ctx.strokeStyle = '#991B1B';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-16, -14);
+      ctx.lineTo(16, -14);
+      ctx.lineTo(12, 18);
+      ctx.lineTo(-12, 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Water visible near top of bucket
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(-13, -12, 26, 4);
+    }
+    ctx.restore();
   }
 
   drawSevereTurbulenceOverlay(ctx, pf) {
@@ -3827,7 +4558,93 @@ class WellPoopGame {
   }
 
   drawBathroomBg(ctx) {
+    const id = this.toilet ? this.toilet.id : 'classic';
     const grad = ctx.createLinearGradient(0, 0, 0, this.height);
+
+    if (id === 'seaside') {
+      // Sunny coastal sky + ocean horizon!
+      grad.addColorStop(0, '#7DD3FC');
+      grad.addColorStop(0.56, '#E0F2FE');
+      grad.addColorStop(0.62, '#38BDF8');
+      grad.addColorStop(1, '#0369A1');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.width, this.height);
+      // Warm sun & distant seagull clouds
+      ctx.beginPath();
+      ctx.arc(this.width * 0.80, this.height * 0.22, 26, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+      ctx.fill();
+      return;
+    }
+
+    if (id === 'marathon') {
+      // Dim grimy blue-grey portable plastic toilet walls!
+      grad.addColorStop(0, '#334155');
+      grad.addColorStop(1, '#1E293B');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.width, this.height);
+      // Grimy mottled smudges + plastic ribs
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 2;
+      for (let x = 24; x < this.width; x += 56) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, this.height);
+        ctx.stroke();
+      }
+      // Buzzing cartoon flies circling around the portable toilet!
+      const t = performance.now() * 0.004;
+      ctx.fillStyle = '#E2E8F0';
+      for (let i = 0; i < 4; i++) {
+        const fx = this.width * (0.28 + i * 0.16) + Math.sin(t * (1.4 + i * 0.3) + i * 2) * 28;
+        const fy = this.height * (0.34 + (i % 2) * 0.15) + Math.cos(t * (2.1 + i * 0.4)) * 18;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return;
+    }
+
+    if (id === 'oldschool') {
+      // Vintage Hong Kong retro mint-green square ceramic tiles!
+      grad.addColorStop(0, '#DCFCE7');
+      grad.addColorStop(1, '#BBF7D0');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.strokeStyle = 'rgba(101, 130, 112, 0.24)';
+      ctx.lineWidth = 1.2;
+      const tile = 32;
+      ctx.beginPath();
+      for (let x = 0; x < this.width; x += tile) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, this.height);
+      }
+      for (let y = 0; y < this.height; y += tile) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(this.width, y);
+      }
+      ctx.stroke();
+      return;
+    }
+
+    if (id === 'japanese') {
+      // Luxury Tokyo warm stone & cedar-wood minimalist spa background!
+      grad.addColorStop(0, '#FAF7F2');
+      grad.addColorStop(1, '#EDE5D8');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.width, this.height);
+      // Warm vertical cedar slat accent
+      ctx.strokeStyle = 'rgba(180, 145, 105, 0.15)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < this.width; x += 28) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, this.height);
+        ctx.stroke();
+      }
+      return;
+    }
+
     grad.addColorStop(0, '#FBF8F3');
     grad.addColorStop(1, '#EFE9DF');
     ctx.fillStyle = grad;
@@ -3853,18 +4670,24 @@ class WellPoopGame {
     const t = this.toilet;
     ctx.save();
 
-    // Bathroom floor base line
-    ctx.beginPath();
-    ctx.moveTo(pf.left - 24, pf.floorY);
-    ctx.lineTo(pf.left + pf.width + 24, pf.floorY);
-    ctx.strokeStyle = 'rgba(148, 138, 126, 0.45)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    if (!t.isOpenSea) {
+      // Bathroom floor base line
+      ctx.beginPath();
+      ctx.moveTo(pf.left - 24, pf.floorY);
+      ctx.lineTo(pf.left + pf.width + 24, pf.floorY);
+      ctx.strokeStyle = 'rgba(148, 138, 126, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
 
     if (t.id === 'squat') {
       this.drawSquatToiletBack(ctx, pf);
     } else if (t.id === 'airplane') {
       this.drawAirplaneToiletBack(ctx, pf);
+    } else if (t.id === 'marathon') {
+      this.drawMarathonToiletBack(ctx, pf);
+    } else if (t.id === 'seaside') {
+      this.drawSeasidePierBack(ctx, pf);
     } else {
       this.drawWesternCrossSectionBack(ctx, pf, t);
     }
@@ -3882,6 +4705,56 @@ class WellPoopGame {
     ctx.stroke();
     ctx.restore();
 
+    ctx.restore();
+  }
+
+  drawMarathonToiletBack(ctx, pf) {
+    const x = (nx) => pf.toX(nx);
+    const ty = (u) => pf.rimY + u * (pf.floorY - pf.rimY);
+    ctx.save();
+    // Molded dark blue-grey portable plastic bench & deep chemical tank cutaway
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 2;
+    this.roundRect(ctx, x(0.14), ty(0.0), x(0.86) - x(0.14), pf.floorY - pf.rimY, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner dark pit opening
+    ctx.fillStyle = '#1E293B';
+    ctx.beginPath();
+    ctx.moveTo(x(0.30), ty(0.04));
+    ctx.lineTo(x(0.80), ty(0.04));
+    ctx.lineTo(x(0.72), pf.basinBottomY);
+    ctx.lineTo(x(0.33), pf.basinBottomY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawSeasidePierBack(ctx, pf) {
+    const x = (nx) => pf.toX(nx);
+    ctx.save();
+    // Wooden pier pilings plunging into the open sea
+    ctx.fillStyle = '#78350F';
+    ctx.strokeStyle = '#451A03';
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(x(0.08), pf.rimY + 10, 14, this.height - pf.rimY);
+    ctx.strokeRect(x(0.08), pf.rimY + 10, 14, this.height - pf.rimY);
+    ctx.fillRect(x(0.82), pf.rimY + 10, 14, this.height - pf.rimY);
+    ctx.strokeRect(x(0.82), pf.rimY + 10, 14, this.height - pf.rimY);
+
+    // Left and right wooden pier deck planks with open squat gap in the middle!
+    ctx.fillStyle = '#A16207';
+    ctx.strokeStyle = '#713F12';
+    ctx.lineWidth = 1.8;
+    this.roundRect(ctx, -10, pf.rimY - 6, x(0.30) + 10, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    this.roundRect(ctx, x(0.64), pf.rimY - 6, this.width - x(0.64) + 10, 16, 4);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -4203,7 +5076,32 @@ class WellPoopGame {
     ctx.save();
     ctx.beginPath();
 
-    if (t.id === 'airplane') {
+    if (t.isOpenSea) {
+      // Full edge-to-edge open ocean with rolling swells!
+      ctx.moveTo(0, this.height);
+      ctx.lineTo(0, baseY);
+      for (let i = 0; i < count; i++) {
+        const u = i / (count - 1);
+        const wx = u * this.width;
+        const oceanSwell = Math.sin(this.oceanWavePhase * 2.2 - u * 6.5) * (4.5 + (this.oceanWaveSurge || 0) * 0.25);
+        const wy = baseY + this.waterNodes[i].h + oceanSwell;
+        ctx.lineTo(wx, wy);
+      }
+      ctx.lineTo(this.width, this.height);
+      ctx.closePath();
+    } else if (t.isPortaPotty) {
+      // Flat rectangular blue chemical holding tank inside Marathon portable toilet
+      ctx.moveTo(leftX, bottomY);
+      ctx.lineTo(leftX, baseY);
+      for (let i = 0; i < count; i++) {
+        const u = i / (count - 1);
+        const wx = leftX + u * poolW;
+        const wy = baseY + this.waterNodes[i].h + Math.sin(this.elapsed * 2.4 + u * 7) * 1.4;
+        ctx.lineTo(wx, wy);
+      }
+      ctx.lineTo(rightX, bottomY);
+      ctx.closePath();
+    } else if (t.id === 'airplane') {
       ctx.moveTo(x(0.42), bottomY);
       ctx.lineTo(leftX, baseY);
       for (let i = 0; i < count; i++) {
@@ -4279,6 +5177,9 @@ class WellPoopGame {
     const nodes = rawNodes.filter((n) => !n.exitedPipe);
     if (nodes.length === 0) return;
     const st = piece.stool || this.stool;
+    const fillColor = this.dragonfruitActive ? '#BE185D' : st.color;
+    const shadowColor = this.dragonfruitActive ? '#831843' : st.shadow;
+    const highlightColor = this.dragonfruitActive ? '#FB7185' : st.highlight;
 
     ctx.save();
     // Clip smoothly at drain exit so flushing logs disappear cleanly down the pipe!
@@ -4286,6 +5187,8 @@ class WellPoopGame {
       ctx.beginPath();
       if (this.toilet.id === 'airplane') {
         ctx.rect(pf.toX(0.18), 0, this.width, pf.floorY + 12);
+      } else if (this.toilet.isOpenSea) {
+        ctx.rect(0, 0, this.width, this.height);
       } else {
         ctx.rect(0, 0, this.width, pf.floorY + 2);
       }
@@ -4296,7 +5199,7 @@ class WellPoopGame {
       const n = nodes[i];
       ctx.beginPath();
       ctx.arc(n.x + 1.5, n.y + 2, n.r, 0, Math.PI * 2);
-      ctx.fillStyle = st.shadow;
+      ctx.fillStyle = shadowColor;
       ctx.fill();
     }
 
@@ -4311,7 +5214,7 @@ class WellPoopGame {
         ctx.lineTo(b.x, b.y);
         ctx.lineCap = 'round';
         ctx.lineWidth = (a.r + b.r);
-        ctx.strokeStyle = st.color;
+        ctx.strokeStyle = fillColor;
         ctx.stroke();
       }
     }
@@ -4320,15 +5223,25 @@ class WellPoopGame {
       const n = nodes[i];
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-      ctx.fillStyle = st.color;
+      ctx.fillStyle = fillColor;
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(n.x - n.r * 0.28, n.y - n.r * 0.24, Math.max(1.5, n.r * 0.34), 0, Math.PI * 2);
-      ctx.fillStyle = st.highlight;
+      ctx.fillStyle = highlightColor;
       ctx.globalAlpha = 0.52;
       ctx.fill();
       ctx.globalAlpha = 1;
+
+      // Tiny black dragonfruit seeds dotted on vibrant red dragonfruit stool!
+      if (n.dragonSeeds) {
+        ctx.fillStyle = '#1E1B4B';
+        for (const s of n.dragonSeeds) {
+          ctx.beginPath();
+          ctx.arc(n.x + s.ox * n.r * 0.65, n.y + s.oy * n.r * 0.65, 1.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       // Hidden Easter Egg: Intact undigested Enoki mushroom ("聽日見"金菇) poking out!
       if (n.enoki) {
@@ -4560,14 +5473,14 @@ class WellPoopGame {
     ctx.save();
 
     // 1. Dipping ceramic baffle wall IN FRONT of the water seal
-    if (t.id === 'classic' || t.id === 'american') {
+    if (t.id === 'classic' || t.id === 'american' || t.id === 'japanese' || t.id === 'oldschool') {
       const baffleTipY = Math.min(pf.basinBottomY - 10, pf.baseWaterY + (pf.floorY - pf.rimY) * 0.14);
       ctx.beginPath();
       ctx.moveTo(x(0.32), ty(0.03));
       ctx.bezierCurveTo(x(0.33), ty(0.26), x(0.36), ty(0.45), x(0.415), baffleTipY);
       ctx.lineWidth = 5.5;
       ctx.lineCap = 'round';
-      ctx.strokeStyle = '#FFFFFF';
+      ctx.strokeStyle = t.id === 'oldschool' ? '#F3EFE4' : '#FFFFFF';
       ctx.stroke();
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = '#BDB6AC';
@@ -4584,6 +5497,62 @@ class WellPoopGame {
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = '#BDB6AC';
       ctx.stroke();
+    }
+
+    // 1b. Japanese Washlet: sleek high-tech LED control panel + retractable bidet wand!
+    if (t.hasBidet) {
+      // High-tech side keypad with glowing LED dots
+      const kx = x(0.11);
+      const ky = pf.rimY + 4;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.5;
+      this.roundRect(ctx, kx, ky, 34, 18, 5);
+      ctx.fill();
+      ctx.stroke();
+      const leds = ['#06B6D4', '#EC4899', '#22C55E'];
+      leds.forEach((col, idx) => {
+        ctx.beginPath();
+        ctx.arc(kx + 8 + idx * 9, ky + 9, 3, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+      });
+
+      // Animated retractable chrome bidet wand spraying warm sparkling water!
+      if (this.bidetAnimTimer > 0) {
+        const ext = Math.sin(Math.min(1, this.bidetAnimTimer / 0.85) * Math.PI);
+        const wandStartX = x(0.34);
+        const wandStartY = pf.rimY + 16;
+        const wandTipX = wandStartX + (pf.nozzleX - wandStartX - 8) * Math.min(1, ext * 1.4);
+        const wandTipY = wandStartY + 6;
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(wandStartX, wandStartY);
+        ctx.lineTo(wandTipX, wandTipY);
+        ctx.stroke();
+        ctx.strokeStyle = '#64748B';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Warm sparkling cyan water spray arc straight up to clean!
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.85)';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(wandTipX, wandTipY - 1);
+        ctx.quadraticCurveTo(pf.nozzleX - 2, pf.rimY + 8, pf.nozzleX, pf.nozzleY + 2);
+        ctx.stroke();
+
+        // Clean sparkles around nozzle
+        ctx.fillStyle = '#BAE6FD';
+        for (let b = 0; b < 5; b++) {
+          const ang = this.elapsed * 12 + b * 1.3;
+          ctx.beginPath();
+          ctx.arc(pf.nozzleX + Math.cos(ang) * 11, pf.nozzleY + 4 + Math.sin(ang) * 6, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
 
     // 2. Clean toilet seat caps on top of rim + Animated Hinged Toilet Lid!
