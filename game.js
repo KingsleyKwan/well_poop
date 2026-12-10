@@ -5367,6 +5367,16 @@ class WellPoopGame {
       return { text: out, size };
     };
 
+    // Workaround for iOS Safari/WebKit bug where ctx.textAlign='center' shifts text right
+    // when a string starts with BMP symbols + U+FE0F (e.g. ⚔️, ⏱️, ✂️, ✨).
+    const drawCentered = (text, cx, y) => {
+      const prevAlign = ctx.textAlign;
+      ctx.textAlign = 'left';
+      const w = ctx.measureText(text).width;
+      ctx.fillText(text, cx - w / 2, y);
+      ctx.textAlign = prevAlign;
+    };
+
     // 1. Warm ceramic spa backdrop
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
     bgGrad.addColorStop(0, '#FBF7F0');
@@ -5419,7 +5429,7 @@ class WellPoopGame {
             ? `🎯 ${CAMPAIGN_LEVELS[this.currentLevelIdx].title}`
             : '🧪 自由配搭';
     const modeFit = fitText(modeTag, 380, 21, 16, '700');
-    const modeW = Math.min(410, ctx.measureText(modeFit.text).width + 34);
+    const modeW = Math.min(420, ctx.measureText(modeFit.text).width + 40);
     rr(W - 68 - modeW, 53, modeW, 46, 23);
     ctx.fillStyle = '#FEF3C7';
     ctx.fill();
@@ -5427,8 +5437,7 @@ class WellPoopGame {
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#92400E';
-    ctx.textAlign = 'center';
-    ctx.fillText(modeFit.text, W - 68 - modeW / 2, 76);
+    drawCentered(modeFit.text, W - 68 - modeW / 2, 76);
 
     // Header divider
     ctx.beginPath();
@@ -5461,13 +5470,12 @@ class WellPoopGame {
     ctx.fill();
     ctx.restore();
 
-    ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `900 ${sc.rank.length > 1 ? 66 : 78}px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif`;
-    ctx.fillText(sc.rank, 146, 200);
+    drawCentered(sc.rank, 146, 200);
     ctx.font = '700 20px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.fillText('綜 合 評 級', 146, 262);
+    drawCentered('綜 合 評 級', 146, 262);
 
     // Right side of hero row
     const heroX = 252;
@@ -5486,13 +5494,12 @@ class WellPoopGame {
           ? `🤝 同 ${this.incomingChallenge.challengerName} 平手`
           : `⚔️ 對手 ${this.incomingChallenge.score}分`;
       const vsFit = fitText(vsLabel, 280, 20, 15, '700');
-      const vsW = ctx.measureText(vsFit.text).width + 28;
+      const vsW = ctx.measureText(vsFit.text).width + 32;
       rr(W - 68 - vsW, 138, vsW, 38, 19);
       ctx.fillStyle = diff > 0 ? '#DCFCE7' : diff === 0 ? '#FEF3C7' : '#FEE2E2';
       ctx.fill();
       ctx.fillStyle = diff > 0 ? '#166534' : diff === 0 ? '#92400E' : '#991B1B';
-      ctx.textAlign = 'center';
-      ctx.fillText(vsFit.text, W - 68 - vsW / 2, 157);
+      drawCentered(vsFit.text, W - 68 - vsW / 2, 157);
       ctx.textAlign = 'left';
     }
 
@@ -5576,14 +5583,13 @@ class WellPoopGame {
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
-      ctx.textAlign = 'center';
       ctx.font = '700 18px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
       ctx.fillStyle = '#64748B';
-      ctx.fillText(st.label, sx + statW / 2, statY + 26);
+      drawCentered(st.label, sx + statW / 2, statY + 26);
 
       const vFit = fitText(st.val, statW - 20, 29, 20, '900');
       ctx.fillStyle = st.valCol;
-      ctx.fillText(vFit.text, sx + statW / 2, statY + 60);
+      drawCentered(vFit.text, sx + statW / 2, statY + 60);
     });
 
     // 7. Optional Easter Eggs + Footer Call-to-Action
@@ -5961,6 +5967,14 @@ class WellPoopGame {
       return { text: out, size };
     };
 
+    const drawCentered = (text, cx, y) => {
+      const prevAlign = ctx.textAlign;
+      ctx.textAlign = 'left';
+      const w = ctx.measureText(text).width;
+      ctx.fillText(text, cx - w / 2, y);
+      ctx.textAlign = prevAlign;
+    };
+
     // Warm spa backdrop
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
     bgGrad.addColorStop(0, '#FBF7F0');
@@ -6003,7 +6017,7 @@ class WellPoopGame {
     ctx.fillText('🚽 順暢大師 Well Poop', 68, 76);
 
     const pillFit = fitText(headerRightPill, 400, 21, 16, '800');
-    const pillW = Math.min(430, ctx.measureText(pillFit.text).width + 36);
+    const pillW = Math.min(436, ctx.measureText(pillFit.text).width + 40);
     rr(W - 68 - pillW, 53, pillW, 46, 23);
     ctx.fillStyle = '#FEF3C7';
     ctx.fill();
@@ -6011,8 +6025,7 @@ class WellPoopGame {
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#92400E';
-    ctx.textAlign = 'center';
-    ctx.fillText(pillFit.text, W - 68 - pillW / 2, 76);
+    drawCentered(pillFit.text, W - 68 - pillW / 2, 76);
 
     // Header divider
     ctx.beginPath();
@@ -6022,12 +6035,12 @@ class WellPoopGame {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    return { canvas, ctx, W, H, rr, fitText };
+    return { canvas, ctx, W, H, rr, fitText, drawCentered };
   }
 
   buildStoryTotalCardCanvas() {
     const st = this.getStoryStats();
-    const { canvas, ctx, W, rr, fitText } = this.createCardCanvasBase(
+    const { canvas, ctx, W, rr, fitText, drawCentered } = this.createCardCanvasBase(
       st.isAllCleared ? '🏆 故事模式 · 全 10 章通關' : `📖 故事模式 · ${st.completedCount}/10 章`
     );
 
@@ -6053,13 +6066,12 @@ class WellPoopGame {
     ctx.fill();
     ctx.restore();
 
-    ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `900 ${st.overallRank.length > 1 ? 64 : 76}px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif`;
-    ctx.fillText(st.completedCount > 0 ? st.overallRank : '—', 146, 200);
+    drawCentered(st.completedCount > 0 ? st.overallRank : '—', 146, 200);
     ctx.font = '700 20px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fillText('故 事 評 級', 146, 262);
+    drawCentered('故 事 評 級', 146, 262);
 
     // Right hero stats
     const hx = 252;
@@ -6156,7 +6168,7 @@ class WellPoopGame {
     const total = TITLE_CATALOG.length;
     const pct = Math.round((count / Math.max(1, total)) * 100);
 
-    const { canvas, ctx, W, rr, fitText } = this.createCardCanvasBase(`🏅 稱號圖鑑 · ${count}/${total}`);
+    const { canvas, ctx, W, rr, fitText, drawCentered } = this.createCardCanvasBase(`🏅 稱號圖鑑 · ${count}/${total}`);
 
     // Left hero completion box
     const boxGrad = ctx.createLinearGradient(68, 134, 232, 274);
@@ -6171,13 +6183,12 @@ class WellPoopGame {
     ctx.fill();
     ctx.restore();
 
-    ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '900 54px "PingFang HK", "Noto Sans TC", sans-serif';
-    ctx.fillText(`${pct}%`, 152, 190);
+    drawCentered(`${pct}%`, 152, 190);
     ctx.font = '800 22px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.94)';
-    ctx.fillText(`${count} / ${total} 個`, 152, 242);
+    drawCentered(`${count} / ${total} 個`, 152, 242);
 
     // Right hero: player name + progress bar + 5 tier pills
     const hx = 262;
@@ -6218,10 +6229,9 @@ class WellPoopGame {
       ctx.strokeStyle = tr.border;
       ctx.lineWidth = 1.4;
       ctx.stroke();
-      ctx.textAlign = 'center';
       ctx.font = '800 17px "PingFang HK", "Noto Sans TC", sans-serif';
       ctx.fillStyle = tr.col;
-      ctx.fillText(`${tr.label} ${tHas}/${tAll}`, px + pillW / 2, 247);
+      drawCentered(`${tr.label} ${tHas}/${tAll}`, px + pillW / 2, 247);
     });
 
     // Unlocked Showcase Badge Wall (prioritize rare egg / legend / master!)
@@ -6236,10 +6246,9 @@ class WellPoopGame {
     ctx.stroke();
 
     if (sorted.length === 0) {
-      ctx.textAlign = 'center';
       ctx.font = '800 26px "PingFang HK", "Noto Sans TC", sans-serif';
       ctx.fillStyle = '#A8A29E';
-      ctx.fillText('🚽 仲未解鎖稱號，快啲去玩一局收集第一個徽章！', W / 2, 402);
+      drawCentered('🚽 仲未解鎖稱號，快啲去玩一局收集第一個徽章！', W / 2, 402);
     } else {
       const maxSlots = 12;
       const shown = sorted.slice(0, maxSlots);
@@ -6298,7 +6307,7 @@ class WellPoopGame {
     };
     const tm = tierMeta[t.tier] || tierMeta.style;
 
-    const { canvas, ctx, W, rr, fitText } = this.createCardCanvasBase(tm.name);
+    const { canvas, ctx, W, rr, fitText, drawCentered } = this.createCardCanvasBase(tm.name);
 
     // Giant medal emblem on left
     const mGrad = ctx.createLinearGradient(68, 146, 258, 336);
@@ -6313,12 +6322,11 @@ class WellPoopGame {
     ctx.fill();
     ctx.restore();
 
-    ctx.textAlign = 'center';
     ctx.font = `900 ${t.emoji.length > 2 ? 64 : 84}px sans-serif`;
-    ctx.fillText(t.emoji, 163, 232);
+    drawCentered(t.emoji, 163, 232);
     ctx.font = '800 20px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fillText('已 解 鎖 成 就', 163, 306);
+    drawCentered('已 解 鎖 成 就', 163, 306);
 
     // Right side: Player Name + Giant Title Name + Collection progress
     const hx = 290;
