@@ -4426,7 +4426,7 @@ class WellPoopGame {
     const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
     const baseUrl = isWeb
       ? `${window.location.origin}${window.location.pathname}`
-      : 'https://kingsleykwan.github.io/well_poop/';
+      : 'https://well-poop.sley.workers.dev/';
 
     const params = new URLSearchParams();
     params.set('s', this.stool.id);
@@ -4948,12 +4948,12 @@ class WellPoopGame {
     const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
     return isWeb
       ? `${window.location.origin}${window.location.pathname}`
-      : 'https://well-poop.ksl-nook-box.workers.dev/';
+      : 'https://well-poop.sley.workers.dev/';
   }
 
   getDisplayHostLabel() {
     const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
-    if (!isWeb) return 'well-poop.ksl-nook-box.workers.dev';
+    if (!isWeb) return 'well-poop.sley.workers.dev';
     const cleanPath = (window.location.pathname || '/').replace(/\/index\.html$/, '').replace(/\/$/, '');
     return `${window.location.host}${cleanPath}`;
   }
