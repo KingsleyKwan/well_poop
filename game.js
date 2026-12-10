@@ -4756,7 +4756,7 @@ class WellPoopGame {
       ctx.textAlign = 'right';
       ctx.font = '600 18px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
       ctx.fillStyle = '#78716C';
-      ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 566);
+      ctx.fillText(this.getDisplayHostLabel(), W - 68, 566);
     } else {
       ctx.textAlign = 'left';
       ctx.font = '800 24px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
@@ -4766,7 +4766,7 @@ class WellPoopGame {
       ctx.textAlign = 'right';
       ctx.font = '600 20px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
       ctx.fillStyle = '#78716C';
-      ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 540);
+      ctx.fillText(this.getDisplayHostLabel(), W - 68, 540);
     }
 
     return canvas;
@@ -4948,7 +4948,14 @@ class WellPoopGame {
     const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
     return isWeb
       ? `${window.location.origin}${window.location.pathname}`
-      : 'https://kingsleykwan.github.io/well_poop/';
+      : 'https://well-poop.ksl-nook-box.workers.dev/';
+  }
+
+  getDisplayHostLabel() {
+    const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+    if (!isWeb) return 'well-poop.ksl-nook-box.workers.dev';
+    const cleanPath = (window.location.pathname || '/').replace(/\/index\.html$/, '').replace(/\/$/, '');
+    return `${window.location.host}${cleanPath}`;
   }
 
   openUniversalShare(payload) {
@@ -5285,7 +5292,7 @@ class WellPoopGame {
     ctx.textAlign = 'right';
     ctx.font = '600 19px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#78716C';
-    ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 544);
+    ctx.fillText(this.getDisplayHostLabel(), W - 68, 544);
 
     return canvas;
   }
@@ -5419,7 +5426,7 @@ class WellPoopGame {
     ctx.textAlign = 'right';
     ctx.font = '600 19px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#78716C';
-    ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 548);
+    ctx.fillText(this.getDisplayHostLabel(), W - 68, 548);
 
     return canvas;
   }
@@ -5509,7 +5516,7 @@ class WellPoopGame {
     ctx.textAlign = 'right';
     ctx.font = '600 19px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#78716C';
-    ctx.fillText('kingsleykwan.github.io/well_poop', W - 68, 544);
+    ctx.fillText(this.getDisplayHostLabel(), W - 68, 544);
 
     return canvas;
   }
