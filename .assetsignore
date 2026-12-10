@@ -4,4 +4,5 @@ wrangler.jsonc
 .git
 .gitignore
 README.md
+AGENTS.md
 supabase-setup.sql

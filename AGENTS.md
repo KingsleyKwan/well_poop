@@ -1,0 +1,130 @@
+# AGENTS.md — 順暢大師 Well Poop (`KingsleyKwan/well_poop`)
+
+> Cross-AI project guide for Codex, Claude Code, Gemini / Antigravity, Cursor, Copilot, and human contributors.
+> Read this file first before modifying the repository.
+
+---
+
+## 1. Project Overview
+
+**《順暢大師 Well Poop》** is a mobile-first, humorous Hong Kong Cantonese (`zh-HK`) HTML5 Canvas physics game built with zero build step (vanilla ES Modules, HTML5 Canvas 2D, Web Audio API).
+
+Players control two vertical touch sliders (or keyboard) to manage stool extrusion, diving-style rip water entry, abdominal strain, hygienic post-poop finishing rituals, and surprise Easter eggs—competing on speed, volume, splash-free dryness, and trick scores.
+
+### Live Deployments (Both auto-deploy from GitHub `main`)
+- **Primary (Cloudflare Workers Static Assets + Dynamic OG Preview)**: https://well-poop.sley.workers.dev/
+- **Secondary (GitHub Pages)**: https://kingsleykwan.github.io/well_poop/
+- **Privacy Policy & Data Deletion**: https://well-poop.sley.workers.dev/privacy.html
+- **Cloud Save Backend (Supabase)**: Project ID `xgvkvgbafmjnedndvbzj` (Singapore `ap-southeast-1`), table `public.well_poop_saves` with strict RLS.
+
+---
+
+## 2. File Map & Architecture
+
+| File | Purpose |
+| :--- | :--- |
+| `index.html` | App shell, full-bleed `<canvas>`, HUD, ritual controls, 3-step live tutorial coach, modals (Result, Story Briefing, Title Collection, Universal Share Card, How-To-Play Guide, Cloud Account Login/Sync), OG meta tags. |
+| `style.css` | Mobile-first responsive styling, touch-action / text-selection lock (`user-select: none` globally, `text` inside inputs), warm paper-beige palette, modal cards, toast notifications. |
+| `levels.js` | Game data catalogs: **5 stool types**, **9 toilet designs**, **3 water depths**, **10 Story Mode chapters** (`《普通香港人嘅如廁日常》`), **49 unlockable titles** (`TITLE_CATALOG`), deterministic daily random challenge (`getDailyChallenge`), instant random (`getRandomChallenge`). |
+| `audio.js` | Procedural Web Audio API sound effects (`SoundEngine`) — zero external audio files. |
+| `game.js` | Main `WellPoopGame` class (~9,200 lines): Canvas 2D cutaway toilet & silhouette renderer, stool/water/splash/diving-rip/S-trap flush physics, 13 hidden Easter eggs, interactive tutorial coach, scoring engine, canvas scorecard image generator, URL challenge & share system, and Cloud Account UI bindings. |
+| `cloud-config.js` | Public frontend Supabase config (`supabaseUrl`, `supabaseAnonKey` publishable key, provider toggles). **NEVER put `service_role` or secret keys here.** |
+| `cloud.js` | `CloudSaveClient` + lossless `mergeSaveData()` / `normalizeSaveData()`. Lazy-loads `@supabase/supabase-js@2` ESM, auto-detects live enabled providers via `/auth/v1/settings`, supports Email OTP/Magic Link, Google OAuth, Facebook OAuth, debounced background upsert, and offline retry. |
+| `worker.js` | Cloudflare Worker entry point using `HTMLRewriter` to inject dynamic `<title>`, `og:title`, `og:description`, and `og:url` for shared challenge / story / title collection links. |
+| `wrangler.jsonc` | Cloudflare Workers static assets config (`run_worker_first` on `/` and `/index.html`). |
+| `_headers` | Cloudflare response headers (`X-Content-Type-Options`, `Referrer-Policy`, cache durations). |
+| `.assetsignore` | Excludes non-web files (`worker.js`, `wrangler.jsonc`, `README.md`, `AGENTS.md`, `supabase-setup.sql`, `.git`) from Cloudflare static assets. |
+| `privacy.html` | Cantonese + English Privacy Policy & User Data Deletion page (required for Google & Meta/Facebook OAuth apps). |
+| `supabase-setup.sql` | Idempotent SQL script creating `public.well_poop_saves`, RLS policies (`auth.uid() = user_id`), and `updated_at` trigger. |
+| `manifest.json` & `assets/` | PWA manifest, cute poop mascot app icons (`icon.png`, `icon-192.png`), social preview (`preview.jpg`). |
+
+---
+
+## 3. Core Gameplay, Physics & Scoring Rules (Do Not Break)
+
+### Controls
+- **Left slider (`開合`, 0–100%)**: Sticky aperture control (stays where released; pulling `< 12%` snaps shut to `✂️ 夾斷` pinch-off). Keyboard: `W`/`S`, `Space` to pinch.
+- **Right slider (`力度`, 0–100%)**: Extrusion force (green safe zone = slow water-skimming descent; red top zone `⚠️易濺` = fast drop / splash risk). Tapping gives a short `0.65s` push pulse. Keyboard: `↑`/`↓` with progressive hold ramp.
+- **Strain (`腹壓`, 0–100%)**: Displayed with numeric `%` in HUD; reaching 100% triggers cramp/uncontrolled break.
+
+### Modes & Pass Gate
+1. **📅 每日隨機 (Default)**: Deterministic global daily challenge + `🎲 即場隨機抽一局`.
+2. **📖 故事模式 (10 Chapters)**: Everyday Hong Kong life storyline (including Ch. 7 **`渣打香港馬拉松`** dry squat porta-potty).
+   - **Pass Gate**: Players must score at least **B rank (`>= 1,350` pts)** (`getStoryPassScore()`) to clear a chapter and unlock the next chapter.
+3. **🧪 自由配搭**: Pick any of 5 stools × 9 toilets × 3 water depths.
+4. **⚔️ 朋友挑機**: Shared URL parameters (`?s=&t=&w=&g=&pt=&tl=&sc=&rk=&tm=&vp=&sh=&rp=&bd=&by=`) launch head-to-head comparison on the exact same setup.
+
+### Scoring Rules
+- **Base Dryness Score** scales by output volume (`600 * Math.pow(volRatio, 1.15)`) so 0g completion yields `0` pts (`F`), preventing idle cheesing.
+- **Time Score**: Par time (`評分目標`) grants base time points; finishing faster awards `+1 pt / 10ms` speed bonus (canceled to `+0` if `splashHits >= 4`). Game timer pauses during Tutorial Steps 1–2 (`isTutorialTimerPaused()`).
+- **Splash Penalty**: Body splash hits deduct points (capped at `-900`), final total floored at `0`. Zero splash hits awards the **`+500` 零水花完美大師獎**.
+- **Trick Score**: Diving-style rip entry (`跳水壓水花`) for water toilets, or clean-landing score (up to `+360`) for dry-shelf (`german`) and dry-pit (`marathon`) toilets.
+- **Post-Poop Hygienic Ritual**: Locked completion timer, then sequential steps (`洗屁股` on Japanese washlet → `抹紙` → `企起身` → `閂廁板` → `沖廁` with S-trap pipe physics). Unlocks `⏩ 快速完成並直接沖廁` (`fastFinishRitual`) after completing 1 round (`saveData.ritualSeen`).
+
+### Save Data Schema (`localStorage` key `well_poop_save_v1` & Supabase `well_poop_saves.save_data`)
+```json
+{
+  "bestScores": { "1": 2350 },
+  "bestRanks": { "1": "S" },
+  "dailyScores": { "2026-12-10": 2410 },
+  "dailyRanks": { "2026-12-10": "S+" },
+  "unlockedTitles": ["master", "corn_collector"],
+  "playerName": "Joni",
+  "unlockedLevel": 2,
+  "tutorialDone": true,
+  "ritualSeen": true
+}
+```
+- **Guest-first UX**: Never put a mandatory login wall in front of gameplay.
+- **Lossless Cloud Merge**: `mergeSaveData()` always keeps higher scores/ranks per chapter & date, unions `unlockedTitles`, takes max `unlockedLevel` (verified against `>= 1350` pass gate), and OR-merges `tutorialDone`/`ritualSeen`.
+
+---
+
+## 4. Design, Visual & Copywriting Conventions
+
+- **Language**: Natural Hong Kong Cantonese (`zh-HK`), e.g. `開合`, `力度`, `腹壓`, `自由配搭`, `尋晚`, `跳過`, `撳`, `唔使`, `交畀`, `排出時間已鎖定`, `屎之煉金術師`, `愛玩（屎）水嘅人`. Use full-width `！` after Chinese characters.
+- **Preserved User Choices**:
+  - Keep cutaway cross-section toilet + silhouette character visual style (with glossy 3D stool rendering and moonlight rim lighting on dark scenes).
+  - Keep the deliberate title **`屎滴加`** as-is.
+  - Keep Chapter 7 official name **`渣打香港馬拉松`**.
+  - Keep Story Mode pass gate at **B rank (`1,350` pts)**.
+- **Mobile Viewport Hygiene**: Always test at `390×844`. Avoid HUD overlap, ensure canvas action zone stays unobstructed, and keep touch sliders responsive without triggering browser text selection or scroll bounce.
+
+---
+
+## 5. Development & Verification Checklist
+
+No build or bundler step is required. Before committing any change:
+1. Run JS syntax checks on all modules:
+   ```bash
+   node --check levels.js && node --check audio.js && node --check cloud-config.js && node --check cloud.js && node --check game.js && node --check worker.js
+   ```
+2. Serve locally and test in mobile viewport (`390×844`):
+   ```bash
+   python3 -m http.server 8080 --bind 127.0.0.1
+   ```
+3. Verify zero console errors, clean HUD/modal alignment, and intact `localStorage` persistence.
+4. Push to `origin/main` (auto-deploys to both Cloudflare Workers and GitHub Pages).
+
+---
+
+## 6. Roadmap / Planned Future Work
+
+### Recently Completed
+- [x] Core physics, 5 stool types, 9 toilets, 3 water depths, diving rip entry & S-trap flush physics
+- [x] 10-chapter Story Mode (`《普通香港人嘅如廁日常》`) with B-rank (`1,350+`) pass gate
+- [x] 49 unlockable titles + 13 hidden Easter eggs (enoki, corn, dragonfruit, no-paper, no-water, clog, cockroach slap, turbulence, earthquake, blackout, phone slip, door kick, knocking)
+- [x] Shareable scorecard images + Cloudflare Worker dynamic OG link previews
+- [x] Supabase Cloud Save architecture (`cloud.js`, `cloud-config.js`, `supabase-setup.sql`, `privacy.html`) with live Email login & lossless cross-domain sync (`github.io` ↔ `workers.dev`)
+
+### Planned / Next Up
+- [ ] **Enable Google OAuth Login** in Supabase Auth Providers (Google Cloud Console OAuth Client → button auto-appears in-game via `detectLiveProviders()`).
+- [ ] **Enable Facebook OAuth Login** in Supabase Auth Providers (Meta for Developers App + Privacy Policy `privacy.html` → button auto-appears automatically).
+- [ ] **Supabase Email 6-Digit OTP Template**: Update Supabase Magic Link email template to display `{{ .Token }}` alongside `{{ .ConfirmationURL }}` for frictionless in-app code entry inside iOS/WhatsApp WebViews.
+- [ ] **Global / Daily Challenge Leaderboard** (optional): Add a Supabase table + view for Top Daily Challenge scores & friend rankings (opt-in for logged-in players).
+- [ ] **Accessibility & Polish**:
+  - "Reduce motion / screen shake" toggle (helpful for airplane turbulence & earthquake chapters).
+  - Practice / no-timer sandbox mode.
+  - Explicit "One-Hand Mode" indicator / toggle and visual pattern labels inside slider green zones (colorblind-friendly).
+  - Custom SVG/illustrated icons replacing system emojis in toilet/stool pickers for tighter visual cohesion with the mascot.
+  - Optional Service Worker for true offline PWA play.
