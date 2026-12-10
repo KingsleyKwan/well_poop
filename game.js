@@ -377,6 +377,7 @@ class WellPoopGame {
       stepFlush: document.getElementById('step-flush'),
       ritualDesc: document.getElementById('ritual-desc'),
       ritualActionBtn: document.getElementById('ritual-action-btn'),
+      ritualFastBtn: document.getElementById('ritual-fast-btn'),
       noPaperChoices: document.getElementById('no-paper-choices'),
       noPaperRescueBtn: document.getElementById('nopaper-rescue-btn'),
       noPaperSockBtn: document.getElementById('nopaper-sock-btn'),
@@ -396,6 +397,7 @@ class WellPoopGame {
       resBadge: document.getElementById('res-badge'),
       resBadgeNew: document.getElementById('res-badge-new'),
       resTotalScore: document.getElementById('res-total-score'),
+      resNextRank: document.getElementById('res-next-rank'),
       resVsCard: document.getElementById('res-vs-card'),
       resVsVerdict: document.getElementById('res-vs-verdict'),
       resVsMyScore: document.getElementById('res-vs-my-score'),
@@ -414,6 +416,7 @@ class WellPoopGame {
       resSplashVal: document.getElementById('res-splash-val'),
       resSplashPts: document.getElementById('res-splash-pts'),
       resRipRow: document.getElementById('res-rip-row'),
+      resRipTitle: document.getElementById('res-rip-title'),
       resRipVal: document.getElementById('res-rip-val'),
       resRipPts: document.getElementById('res-rip-pts'),
       resBonusRow: document.getElementById('res-bonus-row'),
@@ -576,6 +579,13 @@ class WellPoopGame {
       this.dom.ritualActionBtn.addEventListener('click', () => {
         this.sound.init();
         this.performRitualAction();
+      });
+    }
+
+    if (this.dom.ritualFastBtn) {
+      this.dom.ritualFastBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.fastFinishRitual();
       });
     }
 
@@ -1299,11 +1309,12 @@ class WellPoopGame {
     }
 
     if (this.tutorialActive) {
-      const minOpen = Math.max(0.18, this.stool.minAperture + 0.03);
-      if (this.tutorialStep === 'open' && this.aperture >= minOpen) {
+      // Match actual extrusion aperture threshold AND immediately advance if any output already began!
+      const minOpen = Math.max(0.14, this.stool.minAperture);
+      if (this.tutorialStep === 'open' && (this.aperture >= minOpen || this.outputGrams >= 1)) {
         this.tutorialStep = 'push';
         this.renderTutorialCoach();
-      } else if (this.tutorialStep === 'push' && this.outputGrams >= 16) {
+      } else if (this.tutorialStep === 'push' && this.outputGrams >= 12) {
         this.tutorialStep = 'pinch';
         this.tutorialStep3Timer = 0;
         this.renderTutorialCoach();
@@ -1312,17 +1323,6 @@ class WellPoopGame {
         if (this.outputGrams >= 85 || this.tutorialStep3Timer >= 6.5) {
           this.dismissTutorialCoach();
         }
-      }
-      return;
-    }
-
-    // Even after tutorial is done, gently nudge if a player is stuck at 0g after 3.5s!
-    if (this.elapsed >= 3.5 && this.outputGrams < 2 && this.dom.hudTip) {
-      const minOpen = Math.max(0.16, this.stool.minAperture + 0.02);
-      if (this.aperture < minOpen) {
-        this.dom.hudTip.textContent = `👈 提示：先點／拉高左邊「開合」到綠色區（${Math.round(minOpen * 100)}%+），出口開咗先出到貨！`;
-      } else if (this.force < 0.12) {
-        this.dom.hudTip.textContent = '👉 提示：左邊開好啦！輕推右邊「力度」到綠色區即刻順暢出貨！';
       }
     }
   }
@@ -1919,8 +1919,11 @@ class WellPoopGame {
     }
 
     // ---- POOPING PHASE ----
-    // Keyboard control updates
-    const keyRate = 1.65;
+    // Progressive keyboard control: gentle fine-tuning on short taps (~4% per 100ms), smooth ramp on hold!
+    const anyKeyHeld = this.keys.w || this.keys.s || this.keys.up || this.keys.down;
+    this.keyHoldTime = anyKeyHeld ? Math.min(0.6, (this.keyHoldTime || 0) + dt) : 0;
+    const holdFrac = Math.min(1, this.keyHoldTime / 0.45);
+    const keyRate = 0.42 + holdFrac * holdFrac * 1.03;
     if (this.keys.w) this.targetAperture = Math.min(1, this.targetAperture + keyRate * dt);
     if (this.keys.s) this.targetAperture = Math.max(0, this.targetAperture - keyRate * dt);
     if (this.keys.up) this.targetForce = Math.min(1, this.targetForce + keyRate * dt);
@@ -1967,12 +1970,15 @@ class WellPoopGame {
       this.turbulenceOffset = 0;
     }
 
-    // Strain / Stamina logic (includes sphincter fatigue from rapid open/close pumping!)
+    // Strain / Stamina logic (includes sphincter fatigue from rapid open/close pumping; paused during optional phone bonus!)
     if (this.overstrainedTimer > 0) {
       this.overstrainedTimer -= dt;
       this.strain = Math.max(0, this.strain - dt * 55);
       // Forced relaxation during cramp
       this.force *= 0.25;
+    } else if (this.phoneState === 'falling') {
+      // Gently pause strain buildup while the optional phone-catch bonus prompt is active
+      this.strain = Math.max(0, this.strain - 12 * dt);
     } else {
       // Pushing hard against a tight opening or holding max push raises strain
       const constrictionPenalty = Math.max(0, this.stool.minAperture - this.aperture) * 2.2;
@@ -2473,6 +2479,17 @@ class WellPoopGame {
     this.updateRitualUI();
   }
 
+  fastFinishRitual() {
+    if (this.state !== 'playing' || this.ritualPhase === 'poop' || this.ritualPhase === 'flushing') return;
+    if (this.ritualPhase === 'no_paper' || this.ritualPhase === 'no_water' || this.cloggedActive) return;
+    this.wipesDone = this.wipesNeeded;
+    this.bidetDone = true;
+    this.standingTarget = 1;
+    const skipLid = this.toilet.posture === 'squat' || Boolean(this.toilet.needsBucketFlush);
+    if (!skipLid) this.lidTarget = 1;
+    this.startPhysicsFlush(false);
+  }
+
   updateRitualUI() {
     if (!this.dom.ritualPanel) return;
     const isSquat = this.toilet.posture === 'squat';
@@ -2539,6 +2556,10 @@ class WellPoopGame {
     const isNoWater = this.ritualPhase === 'no_water';
     const isClogged = this.cloggedActive;
     btn.classList.toggle('hidden', isNoPaper || isNoWater || isClogged);
+    if (this.dom.ritualFastBtn) {
+      const canFastFinish = Boolean(this.saveData.ritualSeen) && !isNoPaper && !isNoWater && !isClogged && this.ritualPhase !== 'flushing';
+      this.dom.ritualFastBtn.classList.toggle('hidden', !canFastFinish);
+    }
     if (this.dom.noPaperChoices) this.dom.noPaperChoices.classList.toggle('hidden', !isNoPaper);
     if (this.dom.noWaterChoices) this.dom.noWaterChoices.classList.toggle('hidden', !isNoWater);
     if (this.dom.clogActionBtn) {
@@ -3869,7 +3890,10 @@ class WellPoopGame {
     // Impact physics modulated by Olympic Rip Entry (壓水花) fluid dynamics!
     const speedFactor = Math.max(0, (entryVy - 55) / 380);
     const radiusFactor = Math.pow(node.r / 11.5, 1.48);
+    // Gentle small pellets shouldn't unfairly trigger massive cannonball splashes when dropped carefully
+    const pelletSoften = (this.stool.pelletMode && node.r <= 9.5) ? 0.72 : 1.0;
     const impact = speedFactor * radiusFactor *
+      pelletSoften *
       dive.splashMult *
       this.stool.splashFactor *
       this.toilet.splashBounce *
@@ -4171,10 +4195,12 @@ class WellPoopGame {
     }
     const timePts = baseTimePts + speedBonusPts;
 
-    // Heavy Splash Penalty:
-    // Starts at +600 for 0 splash damage; every body hit deducts heavily (-11 pts per damage)!
-    // 0 hits -> +600 | 1 hit -> +336 (and loses +500 dry bonus) | 3+ hits -> negative deduction!
-    const splashPts = 600 - Math.round(this.totalSplashDamage * 11);
+    // Volume-Scaled Dryness & Capped Splash Penalty:
+    // Base dry reward (+600 max) scales with output volume so doing nothing (0g) earns 0 instead of free +600!
+    // Splash penalties cap at -900 so multi-hit pellet runs never snowball into absurd -2000+ totals.
+    const baseDryPts = Math.round(600 * Math.pow(volRatio, 1.15));
+    const splashDeduction = Math.min(900, Math.round(this.totalSplashDamage * 9.5));
+    const splashPts = baseDryPts - splashDeduction;
 
     // Mass-Weighted Olympic Rip Entry Scoring (Anti-Chop-Farming!):
     // Scores QUALITY & COVERAGE across total pooped mass rather than counting tiny chopped pieces!
@@ -4223,6 +4249,7 @@ class WellPoopGame {
       : Math.max(0.75, Math.min(1.15, 0.68 + (avgRipGrams / 50) * 0.47));
 
     let ripPts = 0;
+    let isDryLandingMode = false;
     if (totalDiveGrams > 0 && volRatio > 0.05) {
       if (validRipCount === 0) {
         // Tiny chopped crumbs or non-rip entries earn at most a modest clean-entry base (impossible to farm!)
@@ -4230,6 +4257,17 @@ class WellPoopGame {
       } else {
         const rawRip = (0.25 + 0.75 * coverageNorm) * qualityNorm * 420 * heavyMult * volScale;
         ripPts = Math.min(450, Math.round(rawRip));
+      }
+    }
+
+    // Dry Shelf (German) & Waterless Dry Pit (Marathon) Clean-Landing Score so S / S+ is fairly achievable!
+    const isDryLandingToilet = Boolean(this.toilet && (this.toilet.hasShelf || this.toilet.isDryPit));
+    if (isDryLandingToilet && volRatio > 0.05) {
+      const controlMult = Math.max(0.42, 1 - this.overstrainCount * 0.18 - this.splashHits * 0.25);
+      const dryLandingPts = Math.min(390, Math.round(360 * volScale * controlMult));
+      if (dryLandingPts >= ripPts) {
+        ripPts = dryLandingPts;
+        isDryLandingMode = true;
       }
     }
 
@@ -4257,19 +4295,38 @@ class WellPoopGame {
       turbulenceBonus + phoneBonus + roachBonus + blackoutBonus + doorOpenBonus +
       knockBonus + quakeBonus + cloggedBonus + noWaterBonus;
 
-    const total = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts;
+    const rawTotal = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts;
+    const total = Math.max(0, rawTotal);
 
+    const rankTiers = [
+      { rank: 'D', min: 400 },
+      { rank: 'C', min: 900 },
+      { rank: 'B', min: 1350 },
+      { rank: 'A', min: 1800 },
+      { rank: 'S', min: 2200 },
+      { rank: 'S+', min: 2600 },
+    ];
     let rank = 'F';
-    if (total >= 2600) rank = 'S+';
-    else if (total >= 2200) rank = 'S';
-    else if (total >= 1800) rank = 'A';
-    else if (total >= 1350) rank = 'B';
-    else if (total >= 900) rank = 'C';
-    else if (total >= 400) rank = 'D';
+    let nextRank = 'D';
+    let nextRankMin = 400;
+    for (let i = 0; i < rankTiers.length; i++) {
+      if (total >= rankTiers[i].min) {
+        rank = rankTiers[i].rank;
+        if (i + 1 < rankTiers.length) {
+          nextRank = rankTiers[i + 1].rank;
+          nextRankMin = rankTiers[i + 1].min;
+        } else {
+          nextRank = null;
+          nextRankMin = 0;
+        }
+      }
+    }
+    const nextRankGap = nextRank ? Math.max(1, nextRankMin - total) : 0;
 
     const titleObj = this.pickTitleBadge({
       rank,
       total,
+      rawTotal,
       volRatio,
       elapsedCs,
       parCs,
@@ -4295,8 +4352,11 @@ class WellPoopGame {
       baseTimePts,
       speedBonusPts,
       timePts,
+      baseDryPts,
+      splashDeduction,
       splashPts,
       ripPts,
+      isDryLandingMode,
       validRipCount,
       heavyRipCount,
       tinyChoppedRips,
@@ -4317,8 +4377,12 @@ class WellPoopGame {
       cloggedBonus,
       noWaterBonus,
       eggBonusPts,
+      rawTotal,
       total,
       rank,
+      nextRank,
+      nextRankMin,
+      nextRankGap,
       badgeId,
       badgeTier,
       badge,
@@ -4328,6 +4392,7 @@ class WellPoopGame {
   pickTitleBadge({
     rank,
     total,
+    rawTotal,
     volRatio,
     elapsedCs,
     parCs,
@@ -4368,7 +4433,7 @@ class WellPoopGame {
     }
 
     // 2. Hilarious Fails & Disasters
-    if (total < 0 || (volRatio < 0.20 && this.elapsed >= 5)) return byId('brain_poop');
+    if (rawTotal <= 0 || total <= 80 || (volRatio < 0.20 && this.elapsed >= 5)) return byId('brain_poop');
     if (toiletId === 'airplane' && (this.splashHits >= 2 || splashPts < 0 || this.overstrainCount >= 1)) {
       return byId('air_crash_poop');
     }
@@ -4428,6 +4493,10 @@ class WellPoopGame {
 
     // Unlock earned title in Title Collection (稱號圖鑑)
     this.saveData.unlockedTitles = Array.isArray(this.saveData.unlockedTitles) ? this.saveData.unlockedTitles : [];
+    if (!this.saveData.ritualSeen) {
+      this.saveData.ritualSeen = true;
+      this.persistSave();
+    }
     const isNewTitle = Boolean(sc.badgeId && !this.saveData.unlockedTitles.includes(sc.badgeId));
     if (isNewTitle) {
       this.saveData.unlockedTitles.push(sc.badgeId);
@@ -4466,6 +4535,7 @@ class WellPoopGame {
     this.dom.resRank.textContent = sc.rank;
     this.dom.resRank.className = `result-rank rank-${sc.rank.replace('+', 'plus')}`;
     this.dom.resTitle.textContent =
+      sc.volRatio < 0.05 ? '齋坐冇出貨・零分收場！' :
       sc.splashPts < 0 ? '水花四濺・倒扣慘敗！' :
       this.finishReason === 'timeout' ? '時間到！沖廁結算' :
       sc.volRatio >= 0.95 ? '暢通無阻・完美完廁！' : '提早沖廁結算';
@@ -4475,7 +4545,17 @@ class WellPoopGame {
       this.dom.resBadgeNew.classList.toggle('hidden', !isNewTitle);
     }
     this.dom.resTotalScore.textContent = `${sc.total}`;
-    this.dom.resTotalScore.classList.toggle('negative', sc.total < 0);
+    this.dom.resTotalScore.classList.toggle('negative', sc.rawTotal < 0);
+    if (this.dom.resNextRank) {
+      if (sc.nextRank) {
+        const floorNote = sc.rawTotal < 0 ? '（總分最低保底 0 分）· ' : '';
+        this.dom.resNextRank.textContent = `${floorNote}📈 距離 ${sc.nextRank} 級（${sc.nextRankMin} 分）仲差 ${sc.nextRankGap} 分`;
+        this.dom.resNextRank.classList.remove('top-rank');
+      } else {
+        this.dom.resNextRank.textContent = '👑 已登頂最高 S+ 級！神級控水大師！';
+        this.dom.resNextRank.classList.add('top-rank');
+      }
+    }
 
     // Head-to-Head VS Comparison Card (when playing via a shared friend link!)
     this.renderVsComparison(sc);
@@ -4483,11 +4563,12 @@ class WellPoopGame {
     const elapsedSecStr = (sc.elapsedCs / 100).toFixed(2);
     const parSecStr = (sc.parCs / 100).toFixed(2);
     if (sc.elapsedCs <= sc.parCs && sc.volRatio >= 0.95) {
-      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標目標 ${parSecStr} 秒內・拎滿底分）`;
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（評分目標 ${parSecStr} 秒內・拎滿底分 400）`;
     } else if (sc.volRatio < 0.95) {
       this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（未排清 95%，按排出比例計底分）`;
     } else {
-      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（評分目標 ${parSecStr} 秒・限時 ${this.timeLimit} 秒）`;
+      const overSecStr = ((sc.elapsedCs - sc.parCs) / 100).toFixed(2);
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（超目標 +${overSecStr}s，由 400 分按超時遞減）`;
     }
     this.dom.resTimePts.textContent = `+${sc.baseTimePts}`;
 
@@ -4516,12 +4597,22 @@ class WellPoopGame {
     this.dom.resVolVal.textContent = `${Math.round(this.outputGrams)}g / ${this.targetGrams}g (${Math.round(sc.volRatio * 100)}%)`;
     this.dom.resVolPts.textContent = `+${sc.volPts}`;
 
-    this.dom.resSplashVal.textContent =
-      this.splashHits === 0
-        ? `零彈中！乾爽度 100% (最高水花 ${this.maxSplashHeightPct}%)`
-        : sc.splashPts < 0
-          ? `彈中身體 ${this.splashHits} 次 · 濕透重罰倒扣分！`
-          : `彈中身體 ${this.splashHits} 次 · 乾爽度 ${Math.round(this.dryness)}%（失去零水花獎）`;
+    // Cleanly separate body splash hits from water surface wave height (never show >96% beside 0 body hits!)
+    const safeDisplayHeight = this.splashHits === 0
+      ? Math.min(96, this.maxSplashHeightPct)
+      : this.maxSplashHeightPct;
+    if (sc.volRatio < 0.05) {
+      this.dom.resSplashVal.textContent = '未有排出量，乾爽分按排出比例計（0 分）';
+    } else if (this.splashHits === 0) {
+      const waveNote = this.toilet.isDryPit
+        ? '無水乾坑 · 全程零水花'
+        : `水面浪花高 ${safeDisplayHeight}%，冇掂到身體`;
+      this.dom.resSplashVal.textContent = `彈中身體 0 次 · 乾爽度 100%（${waveNote}）`;
+    } else if (sc.splashPts < 0) {
+      this.dom.resSplashVal.textContent = `彈中身體 ${this.splashHits} 次 · 乾爽底分 +${sc.baseDryPts}，扣減 -${sc.splashDeduction}（單局上限 -900）`;
+    } else {
+      this.dom.resSplashVal.textContent = `彈中身體 ${this.splashHits} 次 · 底分 +${sc.baseDryPts}，扣 -${sc.splashDeduction}（失去 +500 零水花獎）`;
+    }
     this.dom.resSplashPts.textContent = sc.splashPts < 0 ? `${sc.splashPts}` : `+${sc.splashPts}`;
     this.dom.resSplashPts.classList.toggle('negative', sc.splashPts < 0);
     if (this.dom.resSplashRow) {
@@ -4529,18 +4620,27 @@ class WellPoopGame {
     }
 
     if (this.dom.resRipVal && this.dom.resRipPts) {
-      if (sc.validRipCount > 0) {
-        const heavyTag = sc.heavyRipCount > 0 ? `（含 ${sc.heavyRipCount} 次重量級）` : '';
-        this.dom.resRipVal.textContent =
-          `有效壓水 ${sc.validRipCount} 次${heavyTag} · 覆蓋 ${sc.ripCoveragePct}% · 加權 ${sc.avgDiveScore.toFixed(1)}/10`;
-      } else if (sc.tinyChoppedRips > 0) {
-        this.dom.resRipVal.textContent =
-          `切得太細粒（${sc.tinyChoppedRips} 粒）唔計壓水！試吓大條完整尖頭入水`;
-      } else if (this.diveScores.length > 0) {
-        this.dom.resRipVal.textContent =
-          `加權入水 ${sc.avgDiveScore.toFixed(1)}/10（試吓窄口尖頭垂直入水！）`;
+      if (sc.isDryLandingMode) {
+        if (this.dom.resRipTitle) {
+          this.dom.resRipTitle.textContent = this.toilet.isDryPit ? '🎯 無水乾坑穩陣堆疊' : '🎯 德式平台乾淨落地';
+        }
+        const strainNote = this.overstrainCount > 0 ? ` · 爆氣 ${this.overstrainCount} 次微扣` : ' · 控力平穩滿分係數';
+        this.dom.resRipVal.textContent = `乾平台專屬評分（按排量與控力計${strainNote}）`;
       } else {
-        this.dom.resRipVal.textContent = '尚未記錄入水動作';
+        if (this.dom.resRipTitle) this.dom.resRipTitle.textContent = '🏅 跳水壓水表現';
+        if (sc.validRipCount > 0) {
+          const heavyTag = sc.heavyRipCount > 0 ? `（含 ${sc.heavyRipCount} 次重量級）` : '';
+          this.dom.resRipVal.textContent =
+            `有效壓水 ${sc.validRipCount} 次${heavyTag} · 覆蓋 ${sc.ripCoveragePct}% · 加權 ${sc.avgDiveScore.toFixed(1)}/10`;
+        } else if (sc.tinyChoppedRips > 0) {
+          this.dom.resRipVal.textContent =
+            `切得太細粒（${sc.tinyChoppedRips} 粒）唔計壓水！試吓大條完整尖頭入水`;
+        } else if (this.diveScores.length > 0) {
+          this.dom.resRipVal.textContent =
+            `加權入水 ${sc.avgDiveScore.toFixed(1)}/10（門檻需 ≥5.5 始計分，試吓尖頭慢入水！）`;
+        } else {
+          this.dom.resRipVal.textContent = '尚未記錄入水動作';
+        }
       }
       this.dom.resRipPts.textContent = `+${sc.ripPts}`;
     }
@@ -5931,6 +6031,7 @@ class WellPoopGame {
     const pct = Math.min(100, Math.round((this.outputGrams / this.targetGrams) * 100));
     const remTime = Math.max(0, this.timeLimit - this.elapsed);
     const pausedForTutorial = this.isTutorialTimerPaused();
+    const overPar = !pausedForTutorial && this.elapsed > this.parTime;
     this.dom.hudTimer.textContent = `${this.elapsed.toFixed(2)}s`;
     this.dom.hudTimer.classList.toggle('urgent', !pausedForTutorial && remTime <= 10);
     this.dom.hudTimer.classList.toggle('on-pace', !pausedForTutorial && this.elapsed <= this.parTime);
@@ -5938,22 +6039,28 @@ class WellPoopGame {
       if (pausedForTutorial) {
         this.dom.hudParTime.textContent = '⏸️教學';
         this.dom.hudParTime.classList.add('paused');
-        this.dom.hudParTime.classList.remove('limit-warn');
+        this.dom.hudParTime.classList.remove('over-par', 'limit-warn');
       } else if (remTime <= 10) {
-        this.dom.hudParTime.textContent = `餘${Math.ceil(remTime)}s`;
-        this.dom.hudParTime.classList.remove('paused');
+        this.dom.hudParTime.textContent = `剩${Math.ceil(remTime)}s`;
+        this.dom.hudParTime.classList.remove('paused', 'over-par');
         this.dom.hudParTime.classList.add('limit-warn');
+      } else if (overPar) {
+        this.dom.hudParTime.textContent = `剩${Math.ceil(remTime)}s`;
+        this.dom.hudParTime.classList.remove('paused', 'limit-warn');
+        this.dom.hudParTime.classList.add('over-par');
       } else {
         this.dom.hudParTime.textContent = `目標${this.parTime}s`;
-        this.dom.hudParTime.classList.remove('paused', 'limit-warn');
+        this.dom.hudParTime.classList.remove('paused', 'over-par', 'limit-warn');
       }
     }
 
     this.dom.hudGrams.textContent = `${Math.round(this.outputGrams)}/${this.targetGrams}g (${pct}%)`;
     this.dom.hudProgressFill.style.width = `${pct}%`;
 
-    if (this.totalSplashDamage > 55) {
-      const pen = Math.round(this.totalSplashDamage * 11 - 600);
+    const estDeduction = Math.min(900, Math.round(this.totalSplashDamage * 9.5));
+    const estDryBase = Math.round(600 * Math.pow(Math.min(1, this.outputGrams / Math.max(1, this.targetGrams)), 1.15));
+    if (this.splashHits > 0 && estDeduction > estDryBase) {
+      const pen = estDeduction - estDryBase;
       this.dom.hudDryness.textContent = `濕透 -${pen}分`;
       this.dom.hudDryness.classList.add('penalty-text');
     } else {
@@ -5972,28 +6079,39 @@ class WellPoopGame {
     this.dom.hudStrainWrap.classList.toggle('hot', this.strain > 65 || this.overstrainedTimer > 0);
     this.dom.hudMood.textContent = this.expression;
 
-    // Live actionable "貼水緩降" & splash-speed coaching inside the top HUD tip pill
-    if (this.dom.hudTip && this.ritualPhase === 'poop') {
+    // Recompute HUD tip freshly every frame from live state so stale instructions NEVER persist!
+    if (this.dom.hudTip) {
+      if (this.ritualPhase !== 'poop') {
+        this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
+        return;
+      }
+      const minOpen = Math.max(0.14, this.stool.minAperture);
+      const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
       const stuckIdle = !this.tutorialActive && this.elapsed >= 3.5 && this.outputGrams < 2;
-      if (!stuckIdle) {
-        const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
-        if (this.livePaceState === 'splashed') {
-          this.dom.hudTip.textContent = `💦 彈中水花！下次力度保持 25–${safeMaxPct}% 貼水緩降，唔好太急！`;
-          this.dom.hudTip.classList.add('tip-warn');
-          this.dom.hudTip.classList.remove('tip-good');
-        } else if (this.livePaceState === 'too_fast') {
-          this.dom.hudTip.textContent = `⚠️ 太快就快濺水！快收細右邊力度（≤${safeMaxPct}%）「貼水緩降」！`;
-          this.dom.hudTip.classList.add('tip-warn');
-          this.dom.hudTip.classList.remove('tip-good');
-        } else if (this.livePaceState === 'good_gentle') {
-          this.dom.hudTip.textContent = '✨ 貼水緩降中！保持呢個輕力慢慢入水＝零水花！';
-          this.dom.hudTip.classList.add('tip-good');
-          this.dom.hudTip.classList.remove('tip-warn');
+
+      if (stuckIdle) {
+        if (this.aperture < minOpen) {
+          this.dom.hudTip.textContent = `👈 提示：先點／拉高左邊「開合」到綠色區（${Math.round(minOpen * 100)}%+），出口開咗先出到貨！`;
+        } else if (this.force < 0.12) {
+          this.dom.hudTip.textContent = `👉 提示：左邊開好啦！輕推右邊「力度」到綠色區（25–${safeMaxPct}%）即刻出貨！`;
         } else if (this.baseTip) {
           this.dom.hudTip.textContent = this.baseTip;
-          this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
         }
-      } else {
+        this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
+      } else if (this.livePaceState === 'splashed') {
+        this.dom.hudTip.textContent = `💦 彈中水花！下次力度保持 25–${safeMaxPct}% 貼水緩降，唔好太急！`;
+        this.dom.hudTip.classList.add('tip-warn');
+        this.dom.hudTip.classList.remove('tip-good');
+      } else if (this.livePaceState === 'too_fast') {
+        this.dom.hudTip.textContent = `⚠️ 太快就快濺水！快收細右邊力度（≤${safeMaxPct}%）「貼水緩降」！`;
+        this.dom.hudTip.classList.add('tip-warn');
+        this.dom.hudTip.classList.remove('tip-good');
+      } else if (this.livePaceState === 'good_gentle') {
+        this.dom.hudTip.textContent = '✨ 貼水緩降中！保持呢個輕力慢慢入水＝零水花！';
+        this.dom.hudTip.classList.add('tip-good');
+        this.dom.hudTip.classList.remove('tip-warn');
+      } else if (this.baseTip) {
+        this.dom.hudTip.textContent = this.baseTip;
         this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
       }
     }

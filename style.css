@@ -1395,9 +1395,43 @@ body {
   font-weight: 800;
 }
 
+.hud-par-tag.over-par {
+  color: #D97706;
+  font-weight: 800;
+}
+
 .hud-par-tag.limit-warn {
   color: #DC2626;
   font-weight: 800;
+}
+
+.res-next-rank {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #57534E;
+  margin: -4px 0 8px;
+}
+
+.res-next-rank.top-rank {
+  color: #B45309;
+}
+
+.ritual-fast-btn {
+  margin-top: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1px dashed #CBD5E1;
+  background: rgba(248, 250, 252, 0.92);
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ritual-fast-btn:active {
+  transform: scale(0.98);
 }
 
 .speed-bonus-row {

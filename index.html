@@ -100,12 +100,12 @@
 
     <!-- Phone Slip Quick-Save Button (Hidden Easter Egg!) -->
     <button id="phone-catch-btn" class="phone-catch-btn hidden" type="button">
-      📱 哎呀！部電話跌落去啦！快撳接住！！
+      🎁 額外彩蛋 +88分｜📱 電話滑出！撳我凌空救機
     </button>
 
     <!-- Door Open Quick-Kick Button (Hidden Easter Egg!) -->
     <button id="door-kick-btn" class="phone-catch-btn door-kick-btn hidden" type="button">
-      🚪🦵 有人推開度門呀！快伸腳頂住！！
+      🎁 額外彩蛋 +92分｜🚪🦵 有人開門！快伸腳頂住
     </button>
 
     <!-- Post-Poop Hygienic Finishing Ritual Bar (Optional Bidet -> Wipe -> Stand Up -> Close Lid -> Flush!) -->
@@ -123,6 +123,7 @@
       </div>
       <div id="ritual-desc" class="ritual-desc">排完啦！先欣賞作品，再逐張用廁紙抹乾淨～</div>
       <button id="ritual-action-btn" class="primary-cta ritual-action-btn" type="button">🧻 抹一張廁紙（0 / 2）</button>
+      <button id="ritual-fast-btn" class="ritual-fast-btn hidden" type="button">⏩ 快速完成並直接沖廁</button>
       <div id="no-paper-choices" class="no-paper-choices hidden">
         <button id="nopaper-rescue-btn" class="nopaper-btn nopaper-rescue" type="button">🆘 叫隔離格拋卷新廁紙救命！</button>
         <button id="nopaper-sock-btn" class="nopaper-btn nopaper-sock" type="button">🧦 忍痛犧牲左腳隻襪頂住先…</button>
@@ -286,6 +287,7 @@
           <span class="total-label">綜合評分</span>
           <strong id="res-total-score" class="total-num">920</strong>
         </div>
+        <div id="res-next-rank" class="res-next-rank"></div>
 
         <!-- Head-to-Head VS Comparison Card (Shown when playing a shared challenge link!) -->
         <div id="res-vs-card" class="res-vs-card hidden">
@@ -340,7 +342,7 @@
 
           <div class="score-row rip-row" id="res-rip-row">
             <div>
-              <div class="row-title">🏅 跳水壓水表現</div>
+              <div id="res-rip-title" class="row-title">🏅 跳水壓水表現</div>
               <div id="res-rip-val" class="row-sub">壓水成功 0 次</div>
             </div>
             <div id="res-rip-pts" class="row-pts">+0</div>
