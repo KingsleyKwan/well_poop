@@ -1121,7 +1121,8 @@ class WellPoopGame {
       <span>${stoolShortTag}</span>
       <span>${depth.name}</span>
       <span>目標 ${ch.targetGrams}g</span>
-      <span>限時 ${ch.timeLimit}s</span>
+      <span>🎯 達標 ${ch.parTime}s</span>
+      <span>⏳ 限時 ${ch.timeLimit}s</span>
     `;
   }
 
@@ -1141,7 +1142,8 @@ class WellPoopGame {
       <span>${stoolShortTag}</span>
       <span>${depth.name}</span>
       <span>目標 ${d.targetGrams}g</span>
-      <span>限時 ${d.timeLimit}s</span>
+      <span>🎯 達標 ${d.parTime}s</span>
+      <span>⏳ 限時 ${d.timeLimit}s</span>
     `;
     this.dom.dailyComboDesc.textContent = `${stool.desc} ${toilet.desc}`;
 
@@ -1231,6 +1233,15 @@ class WellPoopGame {
     }
   }
 
+  isTutorialTimerPaused() {
+    return this.tutorialActive && (this.tutorialStep === 'open' || this.tutorialStep === 'push');
+  }
+
+  getSafeForceMax() {
+    if (!this.stool) return 0.52;
+    return this.stool.splashFactor >= 1.25 ? 0.46 : 0.54;
+  }
+
   startTutorialCoach() {
     this.tutorialActive = true;
     this.tutorialStep = 'open';
@@ -1256,25 +1267,26 @@ class WellPoopGame {
     const el = this.dom.tutorialCoach;
     el.classList.remove('step-open', 'step-push', 'step-pinch');
 
+    const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
     if (this.tutorialStep === 'open') {
       const minPct = Math.max(25, Math.round((this.stool.minAperture + 0.10) * 100));
       el.classList.add('step-open');
-      this.dom.coachStepPill.textContent = '🎓 新手教學 · 1 / 3';
+      this.dom.coachStepPill.textContent = '🎓 新手教學 · 1 / 3（計時暫停）';
       this.dom.coachSkipBtn.textContent = '略過';
-      this.dom.coachTitle.textContent = '👈 先點／拉高左邊「開閂」滑桿！';
-      this.dom.coachDesc.textContent = `推到綠色建議區（約 ${minPct}%+）打開出口，放手會自動固定！`;
+      this.dom.coachTitle.textContent = '👈 先點／拉高左邊「開閂」到綠色區！';
+      this.dom.coachDesc.textContent = `推到綠色區（約 ${minPct}%）打開出口，放手會自動固定；睇教學期間唔會扣時間！`;
     } else if (this.tutorialStep === 'push') {
       el.classList.add('step-push');
-      this.dom.coachStepPill.textContent = '🎓 新手教學 · 2 / 3';
+      this.dom.coachStepPill.textContent = '🎓 新手教學 · 2 / 3（計時暫停）';
       this.dom.coachSkipBtn.textContent = '略過';
-      this.dom.coachTitle.textContent = '👉 拉住（或點）右邊「力度」出貨！';
-      this.dom.coachDesc.textContent = '出口開好啦！向上拉住或點擊右邊滑桿（35–65%）就會擠出大便！';
+      this.dom.coachTitle.textContent = `👉 輕推右邊「力度」到綠色區（25–${safeMaxPct}%）`;
+      this.dom.coachDesc.textContent = '切忌拉爆！輕力慢慢擠出先唔會飛墜濺水，出貨後正式計時！';
     } else if (this.tutorialStep === 'pinch') {
       el.classList.add('step-pinch');
-      this.dom.coachStepPill.textContent = '🎉 成功出貨 · 3 / 3';
+      this.dom.coachStepPill.textContent = '🌊 貼水緩降教學 · 3 / 3';
       this.dom.coachSkipBtn.textContent = '明白！';
-      this.dom.coachTitle.textContent = '✨ 正呀！試吓尖頭垂直貼水壓水花';
-      this.dom.coachDesc.textContent = '想隨時夾斷：將左邊拉到最底（<12%）即刻 ✂️ 夾斷！';
+      this.dom.coachTitle.textContent = '✨ 秘訣：貼水緩降＝零水花！';
+      this.dom.coachDesc.textContent = `保持右邊 25–${safeMaxPct}% 俾屎尾慢慢浸入水，太快記得收力；拉左邊落底（<12%）即 ✂️ 夾斷！`;
     }
   }
 
@@ -1295,7 +1307,7 @@ class WellPoopGame {
         this.renderTutorialCoach();
       } else if (this.tutorialStep === 'pinch') {
         this.tutorialStep3Timer += dt;
-        if (this.outputGrams >= 75 || this.tutorialStep3Timer >= 5.5) {
+        if (this.outputGrams >= 85 || this.tutorialStep3Timer >= 6.5) {
           this.dismissTutorialCoach();
         }
       }
@@ -1308,7 +1320,7 @@ class WellPoopGame {
       if (this.aperture < minOpen) {
         this.dom.hudTip.textContent = `👈 提示：先點／拉高左邊「開閂」到綠色區（${Math.round(minOpen * 100)}%+），出口開咗先出到貨！`;
       } else if (this.force < 0.12) {
-        this.dom.hudTip.textContent = '👉 提示：左邊開好啦！向上拉住或點擊右邊「力度」滑桿即刻出貨！';
+        this.dom.hudTip.textContent = '👉 提示：左邊開好啦！輕推右邊「力度」到綠色區即刻順暢出貨！';
       }
     }
   }
@@ -1375,7 +1387,8 @@ class WellPoopGame {
       <span>${stoolShortTag}</span>
       <span>${toilet.isDryPit ? '無水乾坑' : depth.name}</span>
       <span>目標 ${lvl.targetGrams}g</span>
-      <span>達標 ${lvl.parTime}s</span>
+      <span>🎯 達標 ${lvl.parTime}s</span>
+      <span>⏳ 限時 ${lvl.timeLimit}s</span>
     `;
     this.dom.storyTip.textContent = `💡 攻略貼士：${lvl.tip}`;
 
@@ -1770,7 +1783,10 @@ class WellPoopGame {
     this.dom.hud.classList.remove('hidden');
     this.dom.hud.classList.toggle('dark-theme', Boolean(this.toilet.hasDarkInterior));
     this.dom.hudLevelTitle.textContent = title;
-    this.dom.hudTip.textContent = `💡 ${tip}`;
+    this.baseTip = `💡 ${tip}`;
+    this.livePaceState = 'idle';
+    this.dom.hudTip.textContent = this.baseTip;
+    this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
     this.dom.controlsHint.classList.add('hidden');
     this.rightTapHoldTimer = 0;
 
@@ -1921,7 +1937,9 @@ class WellPoopGame {
     this.aperture += (this.targetAperture - this.aperture) * Math.min(1, dt * 18);
     this.force += (this.targetForce - this.force) * Math.min(1, dt * 16);
 
-    this.elapsed += dt;
+    if (!this.isTutorialTimerPaused()) {
+      this.elapsed += dt;
+    }
     this.updateTutorialCoach(dt);
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
     if (this.buttShockTimer > 0) this.buttShockTimer = Math.max(0, this.buttShockTimer - dt);
@@ -1998,6 +2016,9 @@ class WellPoopGame {
     this.updateWater(dt);
     this.updateParticles(dt, pf);
 
+    // Live in-game "貼水緩降" speed & splash-danger coaching state
+    this.updateLivePaceCoaching(pf);
+
     // Hidden Easter Egg mid-round events (Airplane Severe Turbulence / Phone Slip / Cockroach!)
     this.updateEasterEggEvents(dt, pf);
 
@@ -2032,6 +2053,44 @@ class WellPoopGame {
     }
 
     this.updateHud();
+  }
+
+  updateLivePaceCoaching(pf) {
+    if (this.ritualPhase !== 'poop' || !this.toilet || this.toilet.isDryPit) {
+      this.livePaceState = 'idle';
+      return;
+    }
+    if (this.buttShockTimer > 0) {
+      this.livePaceState = 'splashed';
+      return;
+    }
+
+    const safeMax = this.getSafeForceMax();
+    const minOpen = Math.max(0.10, this.stool.minAperture * 0.6);
+    const extrudingNow = this.aperture >= minOpen && this.force > 0.12;
+
+    let activeTipDist = Infinity;
+    let activeTipVy = 0;
+    if (this.activePiece && this.activePiece.nodes.length > 0) {
+      const tip = this.activePiece.nodes[0];
+      activeTipDist = pf.waterY - tip.y;
+      activeTipVy = tip.vy || 0;
+    }
+
+    const fastFallingDanger = this.fallingPieces.some((p) =>
+      p.nodes.some((n) => !n.inWater && n.y < pf.waterY && (pf.waterY - n.y) < 110 && n.vy > 195)
+    );
+
+    const pushingTooHard = extrudingNow && (this.force > safeMax + 0.08 || (this.aperture > 0.72 && this.force > safeMax));
+    const nearWaterTooFast = activeTipDist > -4 && activeTipDist < 76 && activeTipVy > 135;
+
+    if (pushingTooHard || nearWaterTooFast || fastFallingDanger) {
+      this.livePaceState = 'too_fast';
+    } else if (activeTipDist > -16 && activeTipDist < 68 && extrudingNow && this.force <= safeMax + 0.04 && activeTipVy <= 135) {
+      this.livePaceState = 'good_gentle';
+    } else {
+      this.livePaceState = 'idle';
+    }
   }
 
   updateEasterEggEvents(dt, pf) {
@@ -4421,29 +4480,33 @@ class WellPoopGame {
 
     const elapsedSecStr = (sc.elapsedCs / 100).toFixed(2);
     const parSecStr = (sc.parCs / 100).toFixed(2);
-    if (sc.savedCs > 0 && sc.cleanSpeedMult <= 0) {
-      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・彈水 ≥4 次取消極速加分）`;
-    } else if (sc.speedBonusPts > 0) {
-      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・成功達標！）`;
+    if (sc.elapsedCs <= sc.parCs && sc.volRatio >= 0.95) {
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標目標 ${parSecStr} 秒內・拎滿底分）`;
     } else if (sc.volRatio < 0.95) {
-      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（未排清 95%，未觸發快過達標加分）`;
-    } else if (sc.elapsedCs === sc.parCs) {
-      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（啱啱好達標 ${parSecStr} 秒！）`;
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（未排清 95%，按排出比例計底分）`;
     } else {
-      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（達標 ${parSecStr} 秒・零水花快過每 10ms +1 分）`;
+      this.dom.resTimeVal.textContent = `${elapsedSecStr} 秒（評分目標 ${parSecStr} 秒・限時 ${this.timeLimit} 秒）`;
     }
     this.dom.resTimePts.textContent = `+${sc.baseTimePts}`;
 
     if (this.dom.resSpeedBonusRow && this.dom.resSpeedBonusVal && this.dom.resSpeedBonusPts) {
-      if (sc.speedBonusPts > 0) {
+      if (sc.savedCs > 0) {
         const savedSecStr = (sc.savedCs / 100).toFixed(2);
         const pct = Math.round(sc.cleanSpeedMult * 100);
-        this.dom.resSpeedBonusVal.textContent = this.splashHits === 0
-          ? `快咗 ${savedSecStr} 秒（${sc.savedCs} × 10ms，零水花全額 +1 分/10ms）`
-          : `快咗 ${savedSecStr} 秒（彈水 ${this.splashHits} 次，控水折算 ${pct}%）`;
-        this.dom.resSpeedBonusPts.textContent = `+${sc.speedBonusPts}`;
+        const isCanceled = sc.speedBonusPts <= 0 && sc.cleanSpeedMult <= 0;
+        if (isCanceled) {
+          this.dom.resSpeedBonusVal.textContent = `快咗 ${savedSecStr} 秒（原可額外 +${sc.savedCs}，彈水 ≥4 次全數取消）`;
+          this.dom.resSpeedBonusPts.textContent = '+0';
+        } else {
+          this.dom.resSpeedBonusVal.textContent = this.splashHits === 0
+            ? `快咗 ${savedSecStr} 秒（${sc.savedCs} × 10ms，零水花全額 +1 分/10ms）`
+            : `快咗 ${savedSecStr} 秒（彈水 ${this.splashHits} 次，控水折算 ${pct}%）`;
+          this.dom.resSpeedBonusPts.textContent = `+${sc.speedBonusPts}`;
+        }
+        this.dom.resSpeedBonusRow.classList.toggle('canceled', isCanceled);
         this.dom.resSpeedBonusRow.classList.remove('hidden');
       } else {
+        this.dom.resSpeedBonusRow.classList.remove('canceled');
         this.dom.resSpeedBonusRow.classList.add('hidden');
       }
     }
@@ -5844,11 +5907,23 @@ class WellPoopGame {
   updateHud() {
     const pct = Math.min(100, Math.round((this.outputGrams / this.targetGrams) * 100));
     const remTime = Math.max(0, this.timeLimit - this.elapsed);
+    const pausedForTutorial = this.isTutorialTimerPaused();
     this.dom.hudTimer.textContent = `${this.elapsed.toFixed(2)}s`;
-    this.dom.hudTimer.classList.toggle('urgent', remTime <= 8);
-    this.dom.hudTimer.classList.toggle('on-pace', this.elapsed <= this.parTime);
+    this.dom.hudTimer.classList.toggle('urgent', !pausedForTutorial && remTime <= 10);
+    this.dom.hudTimer.classList.toggle('on-pace', !pausedForTutorial && this.elapsed <= this.parTime);
     if (this.dom.hudParTime) {
-      this.dom.hudParTime.textContent = `/${this.parTime}s`;
+      if (pausedForTutorial) {
+        this.dom.hudParTime.textContent = '⏸️教學';
+        this.dom.hudParTime.classList.add('paused');
+        this.dom.hudParTime.classList.remove('limit-warn');
+      } else if (remTime <= 10) {
+        this.dom.hudParTime.textContent = `餘${Math.ceil(remTime)}s`;
+        this.dom.hudParTime.classList.remove('paused');
+        this.dom.hudParTime.classList.add('limit-warn');
+      } else {
+        this.dom.hudParTime.textContent = `目標${this.parTime}s`;
+        this.dom.hudParTime.classList.remove('paused', 'limit-warn');
+      }
     }
 
     this.dom.hudGrams.textContent = `${Math.round(this.outputGrams)}/${this.targetGrams}g (${pct}%)`;
@@ -5868,6 +5943,32 @@ class WellPoopGame {
     this.dom.hudStrainFill.style.width = `${Math.round(this.strain)}%`;
     this.dom.hudStrainWrap.classList.toggle('hot', this.strain > 65 || this.overstrainedTimer > 0);
     this.dom.hudMood.textContent = this.expression;
+
+    // Live actionable "貼水緩降" & splash-speed coaching inside the top HUD tip pill
+    if (this.dom.hudTip && this.ritualPhase === 'poop') {
+      const stuckIdle = !this.tutorialActive && this.elapsed >= 3.5 && this.outputGrams < 2;
+      if (!stuckIdle) {
+        const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
+        if (this.livePaceState === 'splashed') {
+          this.dom.hudTip.textContent = `💦 彈中水花！下次力度保持 25–${safeMaxPct}% 貼水緩降，唔好太急！`;
+          this.dom.hudTip.classList.add('tip-warn');
+          this.dom.hudTip.classList.remove('tip-good');
+        } else if (this.livePaceState === 'too_fast') {
+          this.dom.hudTip.textContent = `⚠️ 太快就快濺水！快收細右邊力度（≤${safeMaxPct}%）「貼水緩降」！`;
+          this.dom.hudTip.classList.add('tip-warn');
+          this.dom.hudTip.classList.remove('tip-good');
+        } else if (this.livePaceState === 'good_gentle') {
+          this.dom.hudTip.textContent = '✨ 貼水緩降中！保持呢個輕力慢慢入水＝零水花！';
+          this.dom.hudTip.classList.add('tip-good');
+          this.dom.hudTip.classList.remove('tip-warn');
+        } else if (this.baseTip) {
+          this.dom.hudTip.textContent = this.baseTip;
+          this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
+        }
+      } else {
+        this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
+      }
+    }
   }
 
   // ---- Canvas Rendering ----
@@ -5925,6 +6026,9 @@ class WellPoopGame {
     // 6. Toilet porcelain rim, hinged lid & human silhouette
     this.drawToiletFrontAndNozzle(ctx, pf);
 
+    // 6a. Live "貼水緩降 / 太快警告" visual cue right beside the water surface!
+    this.drawWaterPaceCue(ctx, pf);
+
     // 6b. Hidden Easter Egg & Scenario live canvas visuals!
     this.drawRoachEvent(ctx, pf);
     this.drawPhoneEvent(ctx, pf);
@@ -5956,6 +6060,42 @@ class WellPoopGame {
     if (this.ritualPhase === 'poop') {
       this.drawDualSliders(ctx);
     }
+  }
+
+  drawWaterPaceCue(ctx, pf) {
+    if (this.ritualPhase !== 'poop' || !this.toilet || this.toilet.isDryPit) return;
+    if (this.livePaceState !== 'too_fast' && this.livePaceState !== 'good_gentle') return;
+
+    const isWarn = this.livePaceState === 'too_fast';
+    const label = isWarn ? '⚠️ 太快！收力貼水緩降' : '✨ 貼水緩降中！';
+    const cx = Math.max(88, Math.min(this.width - 88, (pf.poolLeftX + pf.poolRightX) * 0.5));
+    const cy = Math.max(pf.rimY + 26, pf.waterY - 24);
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
+
+    ctx.save();
+    ctx.font = '800 11.5px "Noto Sans TC", system-ui, sans-serif';
+    const padX = 10;
+    const w = ctx.measureText(label).width + padX * 2;
+    const h = 22;
+    const x = cx - w * 0.5;
+    const y = cy - h * 0.5 - (isWarn ? pulse * 2.5 : 0);
+
+    ctx.fillStyle = isWarn ? 'rgba(220, 38, 38, 0.92)' : 'rgba(5, 150, 105, 0.90)';
+    ctx.shadowColor = isWarn ? 'rgba(220, 38, 38, 0.35)' : 'rgba(5, 150, 105, 0.30)';
+    ctx.shadowBlur = 10;
+    this.roundRect(ctx, x, y, w, h, 999);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, cx, y + h * 0.5 + 0.5);
+    ctx.restore();
   }
 
   drawBlackoutOverlay(ctx, pf) {
@@ -8110,6 +8250,8 @@ class WellPoopGame {
     });
 
     // ---- RIGHT SLIDER: 用力擠出力度 (Push Force) ----
+    const safeForceMax = this.getSafeForceMax();
+    const isTooFast = this.livePaceState === 'too_fast';
     this.drawOneSlider(ctx, {
       side: 'right',
       x: rightX,
@@ -8123,13 +8265,13 @@ class WellPoopGame {
       labelBottom: '放鬆',
       title: '力度',
       pctText: `${Math.round(this.force * 100)}%`,
-      fillColor: this.strain > 70 ? '#EF4444' : '#10B981',
+      fillColor: (this.strain > 70 || isTooFast) ? '#EF4444' : '#10B981',
       fillTopColor: '#EF4444',
       knobEmoji: '💪',
       sweetMin: 0.22,
-      sweetMax: 0.68,
+      sweetMax: safeForceMax,
       guideHighlight: guideRight,
-      guideText: '② 拉住／點呢度 👉',
+      guideText: '② 輕拉綠區 👉',
     });
   }
 

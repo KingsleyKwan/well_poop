@@ -273,11 +273,27 @@ body {
   font-size: 11px;
   font-weight: 600;
   color: #57534E;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(120, 113, 108, 0.14);
   border-radius: 999px;
   padding: 3px 10px;
   align-self: center;
   max-width: 96%;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.hud-tip.tip-warn {
+  background: rgba(254, 242, 242, 0.96);
+  color: #B91C1C;
+  border-color: #FCA5A5;
+  font-weight: 800;
+}
+
+.hud-tip.tip-good {
+  background: rgba(236, 253, 245, 0.95);
+  color: #047857;
+  border-color: #6EE7B7;
+  font-weight: 800;
 }
 
 /* ---- First-Touch Controls Hint ---- */
@@ -1333,15 +1349,34 @@ body {
 }
 
 .hud-par-tag {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--text-muted);
-  margin-left: 1px;
+  margin-left: 3px;
+}
+
+.hud-par-tag.paused {
+  color: #0284C7;
+  font-weight: 800;
+}
+
+.hud-par-tag.limit-warn {
+  color: #DC2626;
+  font-weight: 800;
 }
 
 .speed-bonus-row {
   background: #ECFDF5;
   border-color: #6EE7B7;
+}
+
+.speed-bonus-row.canceled {
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+
+.speed-bonus-row.canceled .row-pts {
+  color: #B91C1C;
 }
 
 /* Post-Poop Hygienic Finishing Ritual Panel */
