@@ -61,3 +61,38 @@ create trigger trg_well_poop_saves_updated_at
   before update on public.well_poop_saves
   for each row
   execute function public.touch_well_poop_updated_at();
+
+-- ============================================================
+-- 2. 分享短連結 ＋ 動態戰績預覽圖資料表（well_poop_shares）
+-- 支援 https://well-poop.sley.workers.dev/c/<6位短碼>
+-- 及專屬場景＋分數 OG 預覽圖 /og/<6位短碼>.jpg
+-- ============================================================
+
+create table if not exists public.well_poop_shares (
+  code text primary key check (code ~ '^[a-z0-9]{6,12}$'),
+  kind text not null check (kind in ('challenge', 'story', 'collection', 'title')),
+  payload jsonb not null check (pg_column_size(payload) <= 4096),
+  og_image_b64 text check (og_image_b64 is null or char_length(og_image_b64) <= 180000),
+  has_image boolean generated always as (og_image_b64 is not null) stored,
+  created_at timestamptz not null default now()
+);
+
+alter table public.well_poop_shares enable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant select, insert on table public.well_poop_shares to anon, authenticated;
+
+drop policy if exists "Anyone can read shared links" on public.well_poop_shares;
+create policy "Anyone can read shared links"
+  on public.well_poop_shares
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Anyone can create shared links" on public.well_poop_shares;
+create policy "Anyone can create shared links"
+  on public.well_poop_shares
+  for insert
+  to anon, authenticated
+  with check (true);
+

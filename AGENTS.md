@@ -30,12 +30,13 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 | `game.js` | Main `WellPoopGame` class (~9,200 lines): Canvas 2D cutaway toilet & silhouette renderer, stool/water/splash/diving-rip/S-trap flush physics, 13 hidden Easter eggs, interactive tutorial coach, scoring engine, canvas scorecard image generator, URL challenge & share system, and Cloud Account UI bindings. |
 | `cloud-config.js` | Public frontend Supabase config (`supabaseUrl`, `supabaseAnonKey` publishable key, provider toggles). **NEVER put `service_role` or secret keys here.** |
 | `cloud.js` | `CloudSaveClient` + lossless `mergeSaveData()` / `normalizeSaveData()`. Lazy-loads `@supabase/supabase-js@2` ESM, auto-detects live enabled providers via `/auth/v1/settings`, supports Email OTP/Magic Link, Google OAuth, Facebook OAuth, debounced background upsert, and offline retry. |
-| `worker.js` | Cloudflare Worker entry point using `HTMLRewriter` to inject dynamic `<title>`, `og:title`, `og:description`, and `og:url` for shared challenge / story / title collection links. |
-| `wrangler.jsonc` | Cloudflare Workers static assets config (`run_worker_first` on `/` and `/index.html`). |
+| `share-codec.js` | Shared between browser & Cloudflare Worker: compact binary `/p/<packed>` URL encoder/decoder + Supabase `well_poop_shares` short-link (`/c/<code>`) & 1200×630 JPEG OG preview publisher/fetcher. |
+| `worker.js` | Cloudflare Worker entry point serving `/c/<code>` short links, `/p/<packed>` offline fallback links, `/og/<code>.jpg` dynamic 1200×630 scene+stool+score OG preview images, and `HTMLRewriter` metadata/payload injection. |
+| `wrangler.jsonc` | Cloudflare Workers static assets config (`run_worker_first` on `/`, `/index.html`, `/c/*`, `/p/*`, `/og/*`). |
 | `_headers` | Cloudflare response headers (`X-Content-Type-Options`, `Referrer-Policy`, cache durations). |
 | `.assetsignore` | Excludes non-web files (`worker.js`, `wrangler.jsonc`, `README.md`, `AGENTS.md`, `supabase-setup.sql`, `.git`) from Cloudflare static assets. |
 | `privacy.html` | Cantonese + English Privacy Policy & User Data Deletion page (required for Google & Meta/Facebook OAuth apps). |
-| `supabase-setup.sql` | Idempotent SQL script creating `public.well_poop_saves`, RLS policies (`auth.uid() = user_id`), and `updated_at` trigger. |
+| `supabase-setup.sql` | Idempotent SQL script creating `public.well_poop_saves` (per-user RLS) and `public.well_poop_shares` (immutable short-link + dynamic OG preview store) with explicit role `GRANT`s. |
 | `manifest.json` & `assets/` | PWA manifest, cute poop mascot app icons (`icon.png`, `icon-192.png`), social preview (`preview.jpg`). |
 
 ---

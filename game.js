@@ -5,6 +5,7 @@
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js';
+import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
 
@@ -24,6 +25,10 @@ class WellPoopGame {
     this.lastScoreResult = null;
     this.lastResultSummary = '';
     this.lastShareUrl = '';
+    this.shortShareCache = null; // { key, code, url, hasImage }
+    this.shortShareTimer = null;
+    this.uShortShareCache = null; // { key, code, url, hasImage }
+    this.uShortShareTimer = null;
     this.currentLevelIdx = 0;
     this.customConfig = {
       stool: 'banana',
@@ -263,78 +268,119 @@ class WellPoopGame {
     }
   }
 
+  normalizeIncomingChallenge(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const stoolId = raw.stoolId || raw.stool;
+    const toiletId = raw.toiletId || raw.toilet;
+    if (!stoolId || !toiletId || !STOOL_TYPES[stoolId] || !TOILET_DESIGNS[toiletId]) return null;
+
+    const score = Number.parseInt(String(raw.score), 10);
+    if (!Number.isFinite(score)) return null;
+
+    const waterDepth = WATER_DEPTHS[raw.waterDepth] ? raw.waterDepth : 'medium';
+    const parsedGrams = Number.parseInt(String(raw.targetGrams ?? 200), 10);
+    const targetGrams = Number.isFinite(parsedGrams) ? Math.max(100, Math.min(400, parsedGrams)) : 200;
+
+    const defaultPar = Math.round(10 + (targetGrams - 160) * 0.06);
+    const parsedPar = Number.parseInt(String(raw.parTime ?? defaultPar), 10);
+    const parTime = Number.isFinite(parsedPar) ? Math.max(8, Math.min(45, parsedPar)) : defaultPar;
+
+    const parsedLimit = Number.parseInt(String(raw.timeLimit ?? (parTime + 32)), 10);
+    const timeLimit = Number.isFinite(parsedLimit) ? Math.max(25, Math.min(90, parsedLimit)) : parTime + 32;
+
+    const validRanks = new Set(['S+', 'S', 'A', 'B', 'C', 'D', 'F']);
+    const rank = validRanks.has(raw.rank) ? raw.rank : 'B';
+
+    const parsedTime = Number.parseFloat(String(raw.elapsed ?? 0));
+    const elapsed = Number.isFinite(parsedTime) ? Math.max(0, Math.min(180, parsedTime)) : 0;
+
+    const parsedVol = Number.parseInt(String(raw.volPct ?? 100), 10);
+    const volPct = Number.isFinite(parsedVol) ? Math.max(0, Math.min(100, parsedVol)) : 100;
+
+    const parsedHits = Number.parseInt(String(raw.splashHits ?? 0), 10);
+    const splashHits = Number.isFinite(parsedHits) ? Math.max(0, Math.min(99, parsedHits)) : 0;
+
+    const parsedRip = Number.parseInt(String(raw.ripCount ?? 0), 10);
+    const ripCount = Number.isFinite(parsedRip) ? Math.max(0, Math.min(99, parsedRip)) : 0;
+
+    const challengerName = String(raw.challengerName || '').trim().slice(0, 12) || '朋友';
+    const dateKey = String(raw.dateKey || '').trim().slice(0, 10);
+    const rawBadgeId = String(raw.badgeId || '').trim().slice(0, 32);
+    const badgeObj = rawBadgeId ? getTitleById(rawBadgeId) : null;
+    const badgeLabel = badgeObj ? `${badgeObj.emoji} ${badgeObj.name}` : (raw.badgeLabel || '');
+
+    const clampedScore = Math.max(-9999, Math.min(9999, score));
+    const stoolObj = STOOL_TYPES[stoolId];
+    const toiletObj = TOILET_DESIGNS[toiletId];
+    if (stoolObj && toiletObj) {
+      document.title = `⚔️ ${challengerName} ${clampedScore}分(${rank}) · ${stoolObj.name}×${toiletObj.name}｜順暢大師`;
+    }
+
+    return {
+      stool: stoolId,
+      toilet: toiletId,
+      waterDepth,
+      targetGrams,
+      parTime,
+      timeLimit,
+      score: clampedScore,
+      rank,
+      elapsed,
+      volPct,
+      splashHits,
+      ripCount,
+      challengerName,
+      badgeLabel,
+      dateKey,
+    };
+  }
+
   parseSharedChallengeFromUrl() {
     try {
+      // 1. Check Worker-injected JSON payload (from /c/<code> or /p/<packed>)
+      const injectedEl = document.getElementById('wp-share-data');
+      if (injectedEl && injectedEl.textContent) {
+        try {
+          const parsed = JSON.parse(injectedEl.textContent);
+          if (parsed && parsed.kind === 'challenge' && parsed.payload) {
+            const norm = this.normalizeIncomingChallenge(parsed.payload);
+            if (norm) return norm;
+          }
+        } catch (_) {}
+      }
+
+      // 2. Check compact /p/<packed> path directly
+      const packedMatch = window.location.pathname.match(/\/p\/([A-Za-z0-9_-]{12,160})\/?$/);
+      if (packedMatch) {
+        const decoded = decodeCompactChallenge(packedMatch[1]);
+        const norm = this.normalizeIncomingChallenge(decoded);
+        if (norm) return norm;
+      }
+
+      // 3. Legacy query-string challenge links (?s=&t=&sc=...)
       const params = new URLSearchParams(window.location.search);
       const stoolId = params.get('s');
       const toiletId = params.get('t');
       const rawScore = params.get('sc');
       if (!stoolId || !toiletId || rawScore === null) return null;
-      if (!STOOL_TYPES[stoolId] || !TOILET_DESIGNS[toiletId]) return null;
 
-      const score = Number.parseInt(rawScore, 10);
-      if (!Number.isFinite(score)) return null;
-
-      const depthParam = params.get('w');
-      const waterDepth = WATER_DEPTHS[depthParam] ? depthParam : 'medium';
-
-      const parsedGrams = Number.parseInt(params.get('g') || '200', 10);
-      const targetGrams = Number.isFinite(parsedGrams) ? Math.max(100, Math.min(400, parsedGrams)) : 200;
-
-      const defaultPar = Math.round(10 + (targetGrams - 160) * 0.06);
-      const parsedPar = Number.parseInt(params.get('pt') || String(defaultPar), 10);
-      const parTime = Number.isFinite(parsedPar) ? Math.max(8, Math.min(45, parsedPar)) : defaultPar;
-
-      const parsedLimit = Number.parseInt(params.get('tl') || String(parTime + 32), 10);
-      const timeLimit = Number.isFinite(parsedLimit) ? Math.max(25, Math.min(90, parsedLimit)) : parTime + 32;
-
-      const validRanks = new Set(['S+', 'S', 'A', 'B', 'C', 'D', 'F']);
-      const rawRank = params.get('rk') || 'B';
-      const rank = validRanks.has(rawRank) ? rawRank : 'B';
-
-      const parsedTime = Number.parseFloat(params.get('tm') || '0');
-      const elapsed = Number.isFinite(parsedTime) ? Math.max(0, Math.min(180, parsedTime)) : 0;
-
-      const parsedVol = Number.parseInt(params.get('vp') || '100', 10);
-      const volPct = Number.isFinite(parsedVol) ? Math.max(0, Math.min(100, parsedVol)) : 100;
-
-      const parsedHits = Number.parseInt(params.get('sh') || '0', 10);
-      const splashHits = Number.isFinite(parsedHits) ? Math.max(0, Math.min(99, parsedHits)) : 0;
-
-      const parsedRip = Number.parseInt(params.get('rp') || '0', 10);
-      const ripCount = Number.isFinite(parsedRip) ? Math.max(0, Math.min(99, parsedRip)) : 0;
-
-      const rawName = (params.get('by') || '').trim().slice(0, 12);
-      const challengerName = rawName || '朋友';
-      const dateKey = (params.get('dk') || '').trim().slice(0, 10);
-      const rawBadgeId = (params.get('bd') || '').trim().slice(0, 32);
-      const badgeObj = rawBadgeId ? getTitleById(rawBadgeId) : null;
-      const badgeLabel = badgeObj ? `${badgeObj.emoji} ${badgeObj.name}` : '';
-
-      const clampedScore = Math.max(-9999, Math.min(9999, score));
-      const stoolObj = STOOL_TYPES[stoolId];
-      const toiletObj = TOILET_DESIGNS[toiletId];
-      if (stoolObj && toiletObj) {
-        document.title = `⚔️ ${challengerName} ${clampedScore}分(${rank}) · ${stoolObj.name}×${toiletObj.name}｜順暢大師`;
-      }
-
-      return {
-        stool: stoolId,
-        toilet: toiletId,
-        waterDepth,
-        targetGrams,
-        parTime,
-        timeLimit,
-        score: clampedScore,
-        rank,
-        elapsed,
-        volPct,
-        splashHits,
-        ripCount,
-        challengerName,
-        badgeLabel,
-        dateKey,
-      };
+      return this.normalizeIncomingChallenge({
+        stoolId,
+        toiletId,
+        waterDepth: params.get('w') || 'medium',
+        targetGrams: params.get('g') || '200',
+        parTime: params.get('pt'),
+        timeLimit: params.get('tl'),
+        score: rawScore,
+        rank: params.get('rk') || 'B',
+        elapsed: params.get('tm') || '0',
+        volPct: params.get('vp') || '100',
+        splashHits: params.get('sh') || '0',
+        ripCount: params.get('rp') || '0',
+        challengerName: params.get('by') || '',
+        dateKey: params.get('dk') || '',
+        badgeId: params.get('bd') || '',
+      });
     } catch (_) {
       return null;
     }
@@ -5274,38 +5320,61 @@ class WellPoopGame {
     this.dom.resVsOppMeta.textContent = `${ch.elapsed.toFixed(2)}s · ${ch.volPct}%\n${oppSplashStr}${oppRipStr}`;
   }
 
-  buildChallengeShareUrl(sc) {
-    const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
-    const baseUrl = isWeb
-      ? `${window.location.origin}${window.location.pathname}`
-      : 'https://well-poop.sley.workers.dev/';
-
-    const params = new URLSearchParams();
-    params.set('s', this.stool.id);
-    params.set('t', this.toilet.id);
-    params.set('w', this.waterDepth.id);
-    params.set('g', String(Math.round(this.targetGrams)));
-    params.set('pt', String(Math.round(this.parTime)));
-    params.set('tl', String(Math.round(this.timeLimit)));
-    params.set('sc', String(Math.round(sc.total)));
-    params.set('rk', sc.rank);
-    params.set('tm', (sc.elapsedCs / 100).toFixed(2));
-    params.set('vp', String(Math.round(sc.volRatio * 100)));
-    params.set('sh', String(this.splashHits));
-    params.set('rp', String(this.ripEntryCount));
-    if (sc.badgeId) {
-      params.set('bd', sc.badgeId);
+  getShortLinkOrigin() {
+    if (window.location.protocol === 'https:' && window.location.hostname.endsWith('workers.dev')) {
+      return window.location.origin;
     }
+    return 'https://well-poop.sley.workers.dev';
+  }
 
+  buildChallengePayload(sc) {
     const playerName = (this.saveData.playerName || '').trim().slice(0, 12);
-    if (playerName) {
-      params.set('by', playerName);
-    }
-    if (this.mode === 'daily' && this.dailyChallenge?.dateKey) {
-      params.set('dk', this.dailyChallenge.dateKey);
-    }
+    return {
+      stoolId: this.stool.id,
+      toiletId: this.toilet.id,
+      waterDepth: this.waterDepth.id,
+      targetGrams: Math.round(this.targetGrams),
+      parTime: Math.round(this.parTime),
+      timeLimit: Math.round(this.timeLimit),
+      score: Math.round(sc.total),
+      rank: sc.rank,
+      elapsed: Number((sc.elapsedCs / 100).toFixed(2)),
+      volPct: Math.round(sc.volRatio * 100),
+      splashHits: this.splashHits,
+      ripCount: this.ripEntryCount,
+      badgeId: sc.badgeId || '',
+      challengerName: playerName || '朋友',
+      dateKey: this.mode === 'daily' && this.dailyChallenge?.dateKey ? this.dailyChallenge.dateKey : '',
+    };
+  }
 
-    return `${baseUrl}?${params.toString()}`;
+  getChallengeShareKey(payload) {
+    return `${payload.stoolId}|${payload.toiletId}|${payload.waterDepth}|${payload.score}|${payload.elapsed}|${payload.splashHits}|${payload.ripCount}|${payload.badgeId}|${payload.challengerName}`;
+  }
+
+  buildChallengeShareUrl(sc) {
+    const payload = this.buildChallengePayload(sc);
+    const key = this.getChallengeShareKey(payload);
+    if (this.shortShareCache && this.shortShareCache.key === key && this.shortShareCache.url) {
+      return this.shortShareCache.url;
+    }
+    // Instant compact /p/<packed> short URL fallback (works offline & before DB short code returns)
+    const packed = encodeCompactChallenge(payload);
+    return `${this.getShortLinkOrigin()}/p/${packed}`;
+  }
+
+  exportCanvasOgJpegBase64(canvas) {
+    try {
+      let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      let b64 = dataUrl.split(',')[1] || '';
+      if (b64.length > 165000) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.70);
+        b64 = dataUrl.split(',')[1] || '';
+      }
+      return b64.length > 100 && b64.length <= 175000 ? b64 : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   getTriggeredEggChips() {
@@ -5330,9 +5399,431 @@ class WellPoopGame {
     return chips;
   }
 
+  drawScorecardSceneDiorama(ctx, x, y, w, h, rr, drawCentered) {
+    const tId = this.toilet.id;
+    const sId = this.stool.id;
+    const isDryPit = Boolean(this.toilet.isDryPit);
+    const isDark = tId === 'marathon';
+
+    ctx.save();
+    rr(x, y, w, h, 24);
+    ctx.clip();
+
+    // 1. Scene-specific backdrop
+    const bgGrad = ctx.createLinearGradient(x, y, x, y + h);
+    if (tId === 'marathon') {
+      bgGrad.addColorStop(0, '#0F172A');
+      bgGrad.addColorStop(1, '#1E293B');
+    } else if (tId === 'seaside') {
+      bgGrad.addColorStop(0, '#7DD3FC');
+      bgGrad.addColorStop(0.55, '#BAE6FD');
+      bgGrad.addColorStop(1, '#0284C7');
+    } else if (tId === 'airplane') {
+      bgGrad.addColorStop(0, '#CBD5E1');
+      bgGrad.addColorStop(1, '#94A3B8');
+    } else if (tId === 'japanese') {
+      bgGrad.addColorStop(0, '#FFF1F2');
+      bgGrad.addColorStop(1, '#FCE7F3');
+    } else if (tId === 'oldschool') {
+      bgGrad.addColorStop(0, '#E6F4EA');
+      bgGrad.addColorStop(1, '#D1E7DD');
+    } else if (tId === 'american') {
+      bgGrad.addColorStop(0, '#E0F2FE');
+      bgGrad.addColorStop(1, '#BAE6FD');
+    } else if (tId === 'german') {
+      bgGrad.addColorStop(0, '#FEF9C3');
+      bgGrad.addColorStop(1, '#FDE68A');
+    } else if (tId === 'squat') {
+      bgGrad.addColorStop(0, '#F5F5F4');
+      bgGrad.addColorStop(1, '#E7E5E4');
+    } else {
+      bgGrad.addColorStop(0, '#FFFBEB');
+      bgGrad.addColorStop(1, '#F5EFE6');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(x, y, w, h);
+
+    // Subtle scene props in background
+    if (tId === 'marathon') {
+      // Night stars & porta-potty slat wall
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.78)';
+      [[x + 42, y + 32, 2.5], [x + 88, y + 22, 2], [x + w - 48, y + 30, 3], [x + w - 92, y + 48, 1.8]].forEach(([sx, sy, sr]) => {
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = 'rgba(71, 85, 105, 0.45)';
+      ctx.fillRect(x, y, 22, h);
+      ctx.fillRect(x + w - 22, y, 22, h);
+    } else if (tId === 'seaside') {
+      // Sun + distant clouds + sea waves
+      ctx.fillStyle = '#FDE047';
+      ctx.beginPath(); ctx.arc(x + w - 52, y + 44, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.arc(x + 62, y + 40, 14, 0, Math.PI * 2);
+      ctx.arc(x + 78, y + 36, 17, 0, Math.PI * 2);
+      ctx.arc(x + 96, y + 41, 13, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tId === 'airplane') {
+      // Oval cabin window with cloud
+      rr(x + w - 76, y + 20, 48, 66, 24);
+      ctx.fillStyle = '#38BDF8';
+      ctx.fill();
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.beginPath();
+      ctx.arc(x + w - 58, y + 58, 9, 0, Math.PI * 2);
+      ctx.arc(x + w - 46, y + 56, 11, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tId === 'oldschool') {
+      // Vintage tile grid
+      ctx.strokeStyle = 'rgba(15, 118, 110, 0.14)';
+      ctx.lineWidth = 1.2;
+      for (let gx = x + 28; gx < x + w; gx += 28) {
+        ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); ctx.stroke();
+      }
+      for (let gy = y + 28; gy < y + h; gy += 28) {
+        ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke();
+      }
+    } else if (tId === 'japanese') {
+      // Sakura soft circles
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.16)';
+      ctx.beginPath(); ctx.arc(x + 44, y + 40, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + w - 44, y + 36, 16, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 2. Floor / Ground Base
+    const floorY = y + h - 38;
+    if (tId !== 'seaside') {
+      ctx.fillStyle = isDark ? '#334155' : tId === 'oldschool' ? '#99F6E4' : '#E7DED0';
+      ctx.fillRect(x, floorY, w, h - (floorY - y));
+      ctx.strokeStyle = isDark ? '#475569' : '#D6C7B2';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, floorY); ctx.lineTo(x + w, floorY); ctx.stroke();
+    }
+
+    // 3. Draw Specific Toilet Cutaway Silhouette
+    const cx = x + w * 0.50;
+    const bowlTopY = (tId === 'squat' || tId === 'marathon' || tId === 'seaside') ? y + h * 0.56 : y + h * 0.44;
+    const bowlBottomY = floorY + 12;
+    const bowlHalfW = tId === 'american' ? 88 : tId === 'airplane' ? 54 : tId === 'squat' || tId === 'marathon' ? 78 : 72;
+
+    // Water depth ratio inside bowl
+    const depthRatio = this.waterDepth.id === 'deep' ? 0.62 : this.waterDepth.id === 'shallow' ? 0.28 : 0.44;
+    const waterY = bowlBottomY - (bowlBottomY - bowlTopY) * depthRatio;
+
+    if (tId === 'seaside') {
+      // Wooden pier planks + wavy ocean
+      ctx.fillStyle = '#92400E';
+      ctx.fillRect(x, bowlTopY - 8, cx - 54 - x, 16);
+      ctx.fillRect(cx + 54, bowlTopY - 8, x + w - (cx + 54), 16);
+      ctx.fillStyle = '#78350F';
+      ctx.fillRect(x + 26, bowlTopY + 8, 12, h);
+      ctx.fillRect(x + w - 38, bowlTopY + 8, 12, h);
+
+      // Ocean waves
+      const waveY = y + h - 58;
+      ctx.fillStyle = '#0EA5E9';
+      ctx.beginPath();
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x, waveY);
+      for (let wx = x; wx <= x + w + 20; wx += 28) {
+        ctx.quadraticCurveTo(wx + 14, waveY - 12, wx + 28, waveY);
+      }
+      ctx.lineTo(x + w, y + h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    } else if (tId === 'squat' || tId === 'marathon') {
+      // Recessed squat pit / dry pit
+      rr(cx - bowlHalfW - 14, bowlTopY - 6, (bowlHalfW + 14) * 2, 16, 8);
+      ctx.fillStyle = isDark ? '#64748B' : '#FFFFFF';
+      ctx.fill();
+      ctx.strokeStyle = isDark ? '#94A3B8' : '#CBD5E1';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Pit cavity
+      ctx.beginPath();
+      ctx.moveTo(cx - bowlHalfW + 6, bowlTopY + 8);
+      ctx.lineTo(cx - bowlHalfW + 22, bowlBottomY);
+      ctx.lineTo(cx + bowlHalfW - 22, bowlBottomY);
+      ctx.lineTo(cx + bowlHalfW - 6, bowlTopY + 8);
+      ctx.closePath();
+      ctx.fillStyle = isDryPit ? '#1C1917' : '#F8FAFC';
+      ctx.fill();
+      ctx.strokeStyle = isDark ? '#475569' : '#CBD5E1';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (!isDryPit) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.fillRect(cx - bowlHalfW + 20, waterY, (bowlHalfW - 20) * 2, bowlBottomY - waterY);
+      }
+    } else {
+      // Seated cutaway ceramic bowl (classic / american / german / airplane / japanese / oldschool)
+      const rimColor = tId === 'airplane' ? '#CBD5E1' : tId === 'oldschool' ? '#FAF3E0' : '#FFFFFF';
+      const strokeCol = tId === 'airplane' ? '#64748B' : '#B8ADA0';
+
+      // Outer bowl pedestal
+      ctx.beginPath();
+      ctx.moveTo(cx - bowlHalfW - 8, bowlTopY);
+      ctx.quadraticCurveTo(cx - bowlHalfW, bowlBottomY + 4, cx - 34, floorY);
+      ctx.lineTo(cx + 34, floorY);
+      ctx.quadraticCurveTo(cx + bowlHalfW, bowlBottomY + 4, cx + bowlHalfW + 8, bowlTopY);
+      ctx.closePath();
+      ctx.fillStyle = rimColor;
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Inner cutaway cavity
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - bowlHalfW + 10, bowlTopY + 6);
+      ctx.quadraticCurveTo(cx - bowlHalfW + 14, bowlBottomY - 6, cx - 22, bowlBottomY - 8);
+      ctx.lineTo(cx + 22, bowlBottomY - 8);
+      ctx.quadraticCurveTo(cx + bowlHalfW - 14, bowlBottomY - 6, cx + bowlHalfW - 10, bowlTopY + 6);
+      ctx.closePath();
+      ctx.fillStyle = tId === 'airplane' ? '#E2E8F0' : '#F8FAFC';
+      ctx.fill();
+      ctx.clip();
+
+      // Water pool inside cavity
+      const waterColor = tId === 'airplane'
+        ? 'rgba(37, 99, 235, 0.72)'
+        : tId === 'american'
+          ? 'rgba(14, 165, 233, 0.65)'
+          : 'rgba(56, 189, 248, 0.56)';
+      const effWaterY = tId === 'german' ? bowlBottomY - 22 : waterY;
+      ctx.fillStyle = waterColor;
+      ctx.fillRect(cx - bowlHalfW, effWaterY, bowlHalfW * 2, bowlBottomY - effWaterY + 10);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - bowlHalfW, effWaterY);
+      ctx.lineTo(cx + bowlHalfW, effWaterY);
+      ctx.stroke();
+
+      // German dry inspection shelf!
+      if (tId === 'german') {
+        ctx.beginPath();
+        ctx.moveTo(cx - bowlHalfW + 6, bowlTopY + 34);
+        ctx.lineTo(cx + 26, bowlTopY + 48);
+        ctx.lineTo(cx + 22, bowlTopY + 62);
+        ctx.lineTo(cx - bowlHalfW + 6, bowlTopY + 52);
+        ctx.closePath();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Seat rim
+      rr(cx - bowlHalfW - 12, bowlTopY - 8, (bowlHalfW + 12) * 2, 14, 7);
+      ctx.fillStyle = tId === 'japanese' ? '#FFF7ED' : tId === 'airplane' ? '#475569' : '#FFFFFF';
+      ctx.fill();
+      ctx.strokeStyle = tId === 'japanese' ? '#FB923C' : strokeCol;
+      ctx.lineWidth = tId === 'japanese' ? 2.5 : 2;
+      ctx.stroke();
+
+      // Japanese Washlet iconic control panel + chrome nozzle
+      if (tId === 'japanese') {
+        rr(cx + bowlHalfW + 6, bowlTopY - 12, 46, 30, 8);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ['#38BDF8', '#F472B6', '#FB923C', '#22C55E'].forEach((dotCol, di) => {
+          ctx.fillStyle = dotCol;
+          ctx.beginPath();
+          ctx.arc(cx + bowlHalfW + 16 + (di % 2) * 16, bowlTopY - 3 + Math.floor(di / 2) * 12, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        // Chrome nozzle peeking out
+        ctx.strokeStyle = '#94A3B8';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - bowlHalfW + 12, bowlTopY + 10);
+        ctx.lineTo(cx - bowlHalfW + 30, bowlTopY + 18);
+        ctx.stroke();
+      }
+
+      // Old-school HK Red Plastic Bucket + Blue Ladle!
+      if (tId === 'oldschool') {
+        const bx = x + 18;
+        const by = floorY - 52;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + 54, by);
+        ctx.lineTo(bx + 46, floorY);
+        ctx.lineTo(bx + 8, floorY);
+        ctx.closePath();
+        ctx.fillStyle = '#EF4444';
+        ctx.fill();
+        ctx.strokeStyle = '#B91C1C';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Blue water ladle sticking out
+        ctx.strokeStyle = '#0284C7';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(bx + 36, by + 4);
+        ctx.lineTo(bx + 52, by - 16);
+        ctx.stroke();
+      }
+    }
+
+    // 4. Draw Glossy 3D Stool Illustration Matching Stool Type!
+    const stoolColor = this.stool.color || '#7C4A22';
+    const stoolHi = this.stool.highlight || '#B57B45';
+    const stBaseY = bowlTopY + 4;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (sId === 'pebbles') {
+      // Tumbling glossy cocoa pebbles
+      const pebbles = [
+        [cx - 14, stBaseY - 34, 11],
+        [cx + 12, stBaseY - 18, 12],
+        [cx - 8, stBaseY + 2, 11],
+        [cx + 16, stBaseY + 18, 10],
+        [cx - 18, stBaseY + 24, 9],
+      ];
+      pebbles.forEach(([px, py, pr]) => {
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fillStyle = stoolColor; ctx.fill();
+        ctx.strokeStyle = '#3F230D'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(px - pr * 0.3, py - pr * 0.3, pr * 0.32, 0, Math.PI * 2);
+        ctx.fillStyle = stoolHi; ctx.fill();
+      });
+    } else if (sId === 'softserve') {
+      // Plump 3-tier swirled soft-serve cone
+      const tiers = [
+        [cx, stBaseY + 22, 34, 16],
+        [cx, stBaseY + 6, 26, 14],
+        [cx, stBaseY - 9, 18, 12],
+      ];
+      tiers.forEach(([tx, ty, rx, ry]) => {
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = stoolColor; ctx.fill();
+        ctx.strokeStyle = '#5C3A16'; ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(tx - rx * 0.28, ty - ry * 0.25, rx * 0.34, ry * 0.28, -0.2, 0, Math.PI * 2);
+        ctx.fillStyle = stoolHi; ctx.fill();
+      });
+      // Cute swirl tip
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, stBaseY - 16);
+      ctx.quadraticCurveTo(cx + 4, stBaseY - 38, cx + 10, stBaseY - 22);
+      ctx.quadraticCurveTo(cx + 8, stBaseY - 14, cx - 8, stBaseY - 16);
+      ctx.fillStyle = stoolColor; ctx.fill();
+      ctx.strokeStyle = '#5C3A16'; ctx.lineWidth = 2; ctx.stroke();
+    } else if (sId === 'spicy') {
+      // Energetic chili-reddish stream + spicy sparks
+      ctx.strokeStyle = '#5C1909';
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, stBaseY - 46);
+      ctx.quadraticCurveTo(cx + 12, stBaseY - 12, cx - 2, stBaseY + 28);
+      ctx.stroke();
+      ctx.strokeStyle = stoolColor;
+      ctx.lineWidth = 17;
+      ctx.stroke();
+      ctx.strokeStyle = stoolHi;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, stBaseY - 42);
+      ctx.quadraticCurveTo(cx + 6, stBaseY - 12, cx - 6, stBaseY + 20);
+      ctx.stroke();
+      // Fiery droplets
+      [[cx - 28, stBaseY - 8, 5.5], [cx + 28, stBaseY - 18, 6], [cx + 24, stBaseY + 14, 5], [cx - 24, stBaseY + 18, 4.5]].forEach(([dx, dy, dr]) => {
+        ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+        ctx.fillStyle = '#EF4444'; ctx.fill();
+      });
+    } else if (sId === 'python') {
+      // Massive coiled mega-python log
+      ctx.strokeStyle = '#2E1908';
+      ctx.lineWidth = 30;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, stBaseY - 54);
+      ctx.bezierCurveTo(cx + 34, stBaseY - 26, cx - 34, stBaseY + 6, cx + 12, stBaseY + 34);
+      ctx.stroke();
+      ctx.strokeStyle = stoolColor;
+      ctx.lineWidth = 24;
+      ctx.stroke();
+      ctx.strokeStyle = stoolHi;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, stBaseY - 50);
+      ctx.bezierCurveTo(cx + 26, stBaseY - 24, cx - 38, stBaseY + 4, cx + 6, stBaseY + 28);
+      ctx.stroke();
+    } else {
+      // Golden Banana: smooth classic curved dive entry log
+      ctx.strokeStyle = '#4B2B0F';
+      ctx.lineWidth = 26;
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, stBaseY - 46);
+      ctx.quadraticCurveTo(cx + 14, stBaseY - 8, cx - 2, stBaseY + 30);
+      ctx.stroke();
+      ctx.strokeStyle = stoolColor;
+      ctx.lineWidth = 21;
+      ctx.stroke();
+      ctx.strokeStyle = stoolHi;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, stBaseY - 42);
+      ctx.quadraticCurveTo(cx + 8, stBaseY - 8, cx - 6, stBaseY + 22);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 5. Splash vs Zero-Splash Visual Flair
+    if (this.splashHits === 0) {
+      ctx.fillStyle = isDark ? '#FDE047' : '#F59E0B';
+      ctx.font = '800 20px sans-serif';
+      drawCentered('✦', cx - 54, stBaseY - 28);
+      drawCentered('✦', cx + 56, stBaseY - 16);
+    } else if (!isDryPit) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+      [[-36, -12, 5], [-48, -26, 4], [38, -14, 5], [50, -28, 3.8]].forEach(([dx, dy, dr]) => {
+        ctx.beginPath(); ctx.arc(cx + dx, stBaseY + dy, dr, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    // 6. Top-left Toilet Emoji + Bottom-right Depth/Grams Mini Pill
+    const depthLabel = isDryPit ? '無水乾坑' : this.waterDepth.name;
+    const tagStr = `${depthLabel} · ${Math.round(this.targetGrams)}g`;
+    ctx.font = '800 15px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    const tagW = ctx.measureText(tagStr).width + 22;
+    rr(x + w - tagW - 12, y + h - 34, tagW, 24, 12);
+    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.88)';
+    ctx.fill();
+    ctx.fillStyle = isDark ? '#F8FAFC' : '#44403C';
+    drawCentered(tagStr, x + w - tagW / 2 - 12, y + h - 22);
+
+    ctx.restore();
+
+    // Outer frame border of diorama
+    rr(x, y, w, h, 24);
+    ctx.strokeStyle = isDark ? '#334155' : '#E2D6C5';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
   buildScorecardCanvas(sc) {
-    const W = 1080;
-    const H = 620;
+    const W = 1200;
+    const H = 630;
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -5377,37 +5868,47 @@ class WellPoopGame {
       ctx.textAlign = prevAlign;
     };
 
-    // 1. Warm ceramic spa backdrop
+    // 1. Scene-tinted warm backdrop
+    const backdropThemes = {
+      marathon: ['#1E293B', '#0F172A', 'rgba(250, 204, 21, 0.16)', 'rgba(56, 189, 248, 0.12)'],
+      seaside: ['#E0F2FE', '#BAE6FD', 'rgba(253, 224, 71, 0.24)', 'rgba(14, 165, 233, 0.20)'],
+      airplane: ['#F1F5F9', '#CBD5E1', 'rgba(56, 189, 248, 0.20)', 'rgba(99, 102, 241, 0.14)'],
+      japanese: ['#FFF1F2', '#FCE7F3', 'rgba(251, 146, 60, 0.18)', 'rgba(244, 114, 182, 0.16)'],
+      oldschool: ['#ECFDF5', '#D1FAE5', 'rgba(239, 68, 68, 0.16)', 'rgba(16, 185, 129, 0.16)'],
+      american: ['#F0F9FF', '#E0F2FE', 'rgba(14, 165, 233, 0.22)', 'rgba(245, 158, 11, 0.14)'],
+    };
+    const [bg1, bg2, glow1, glow2] = backdropThemes[this.toilet.id] || [
+      '#FBF7F0', '#EFE5D7', 'rgba(245, 158, 11, 0.22)', 'rgba(14, 165, 233, 0.14)',
+    ];
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-    bgGrad.addColorStop(0, '#FBF7F0');
-    bgGrad.addColorStop(1, '#EFE5D7');
+    bgGrad.addColorStop(0, bg1);
+    bgGrad.addColorStop(1, bg2);
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle decorative ambient glows
-    const g1 = ctx.createRadialGradient(W - 90, 70, 10, W - 90, 70, 260);
-    g1.addColorStop(0, 'rgba(245, 158, 11, 0.22)');
+    const g1 = ctx.createRadialGradient(W - 90, 70, 10, W - 90, 70, 280);
+    g1.addColorStop(0, glow1);
     g1.addColorStop(1, 'rgba(245, 158, 11, 0)');
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, W, H);
 
-    const g2 = ctx.createRadialGradient(110, H - 60, 10, 110, H - 60, 240);
-    g2.addColorStop(0, 'rgba(14, 165, 233, 0.14)');
+    const g2 = ctx.createRadialGradient(110, H - 60, 10, 110, H - 60, 260);
+    g2.addColorStop(0, glow2);
     g2.addColorStop(1, 'rgba(14, 165, 233, 0)');
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, W, H);
 
     // 2. Main card surface
     ctx.save();
-    ctx.shadowColor = 'rgba(41, 37, 36, 0.12)';
+    ctx.shadowColor = 'rgba(28, 25, 23, 0.15)';
     ctx.shadowBlur = 28;
     ctx.shadowOffsetY = 10;
-    rr(34, 28, W - 68, H - 56, 30);
+    rr(34, 26, W - 68, H - 52, 30);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
     ctx.restore();
 
-    rr(34, 28, W - 68, H - 56, 30);
+    rr(34, 26, W - 68, H - 52, 30);
     ctx.strokeStyle = '#E6DACB';
     ctx.lineWidth = 2.5;
     ctx.stroke();
@@ -5417,7 +5918,7 @@ class WellPoopGame {
     ctx.textAlign = 'left';
     ctx.font = '800 30px "PingFang HK", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.fillStyle = '#292524';
-    ctx.fillText('🚽 順暢大師 Well Poop', 68, 76);
+    ctx.fillText('🚽 順暢大師 Well Poop', 68, 74);
 
     const modeTag = this.mode === 'daily'
       ? `📅 每日隨機 ${this.dailyChallenge.dateKey}`
@@ -5428,26 +5929,26 @@ class WellPoopGame {
           : this.mode === 'campaign'
             ? `🎯 ${CAMPAIGN_LEVELS[this.currentLevelIdx].title}`
             : '🧪 自由配搭';
-    const modeFit = fitText(modeTag, 380, 21, 16, '700');
-    const modeW = Math.min(420, ctx.measureText(modeFit.text).width + 40);
-    rr(W - 68 - modeW, 53, modeW, 46, 23);
+    const modeFit = fitText(modeTag, 400, 21, 16, '800');
+    const modeW = Math.min(440, ctx.measureText(modeFit.text).width + 42);
+    rr(W - 68 - modeW, 51, modeW, 46, 23);
     ctx.fillStyle = '#FEF3C7';
     ctx.fill();
     ctx.strokeStyle = '#FCD34D';
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#92400E';
-    drawCentered(modeFit.text, W - 68 - modeW / 2, 76);
+    drawCentered(modeFit.text, W - 68 - modeW / 2, 74);
 
     // Header divider
     ctx.beginPath();
-    ctx.moveTo(68, 114);
-    ctx.lineTo(W - 68, 114);
+    ctx.moveTo(68, 112);
+    ctx.lineTo(W - 68, 112);
     ctx.strokeStyle = '#F2EAE0';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // 4. Hero Rank Box + Player Name + Giant Score + Title Pill
+    // 4. Hero Rank Box + Giant Score + Title Pill (Left & Center) + Scene Diorama (Right!)
     const rankPalette = {
       'S+': ['#F59E0B', '#EA580C'],
       S: ['#F59E0B', '#D97706'],
@@ -5458,86 +5959,90 @@ class WellPoopGame {
       F: ['#EF4444', '#B91C1C'],
     };
     const [rCol1, rCol2] = rankPalette[sc.rank] || ['#78716C', '#57534E'];
-    const rankGrad = ctx.createLinearGradient(68, 134, 224, 290);
+    const rankGrad = ctx.createLinearGradient(68, 134, 220, 286);
     rankGrad.addColorStop(0, rCol1);
     rankGrad.addColorStop(1, rCol2);
     ctx.save();
     ctx.shadowColor = 'rgba(234, 88, 12, 0.24)';
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
-    rr(68, 134, 156, 156, 28);
+    rr(68, 134, 152, 152, 28);
     ctx.fillStyle = rankGrad;
     ctx.fill();
     ctx.restore();
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `900 ${sc.rank.length > 1 ? 66 : 78}px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif`;
-    drawCentered(sc.rank, 146, 200);
-    ctx.font = '700 20px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    drawCentered('綜 合 評 級', 146, 262);
+    drawCentered(sc.rank, 144, 198);
+    ctx.font = '700 19px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    drawCentered('綜 合 評 級', 144, 258);
 
-    // Right side of hero row
-    const heroX = 252;
+    // Center Score Column (x = 244 .. 756)
+    const heroX = 244;
+    const centerRightX = 756;
     const playerName = (this.saveData.playerName || '').trim() || '順暢挑戰者';
-    ctx.textAlign = 'left';
-    const nameFit = fitText(`👤 ${playerName}`, 460, 28, 22, '800');
-    ctx.fillStyle = '#57534E';
-    ctx.fillText(nameFit.text, heroX, 158);
+    const hasVs = this.mode === 'challenge' && Boolean(this.incomingChallenge);
 
-    // Optional VS badge if in challenge mode
-    if (this.mode === 'challenge' && this.incomingChallenge) {
+    ctx.textAlign = 'left';
+    const nameFit = fitText(`👤 ${playerName}`, hasVs ? 255 : 500, 27, 20, '800');
+    ctx.fillStyle = '#57534E';
+    ctx.fillText(nameFit.text, heroX, 156);
+
+    if (hasVs) {
       const diff = sc.total - this.incomingChallenge.score;
       const vsLabel = diff > 0
         ? `🏆 贏 ${this.incomingChallenge.challengerName} +${diff}分`
         : diff === 0
           ? `🤝 同 ${this.incomingChallenge.challengerName} 平手`
           : `⚔️ 對手 ${this.incomingChallenge.score}分`;
-      const vsFit = fitText(vsLabel, 280, 20, 15, '700');
-      const vsW = ctx.measureText(vsFit.text).width + 32;
-      rr(W - 68 - vsW, 138, vsW, 38, 19);
+      const vsFit = fitText(vsLabel, 224, 18, 14, '700');
+      const vsW = ctx.measureText(vsFit.text).width + 26;
+      rr(centerRightX - vsW, 138, vsW, 36, 18);
       ctx.fillStyle = diff > 0 ? '#DCFCE7' : diff === 0 ? '#FEF3C7' : '#FEE2E2';
       ctx.fill();
       ctx.fillStyle = diff > 0 ? '#166534' : diff === 0 ? '#92400E' : '#991B1B';
-      drawCentered(vsFit.text, W - 68 - vsW / 2, 157);
+      drawCentered(vsFit.text, centerRightX - vsW / 2, 156);
       ctx.textAlign = 'left';
     }
 
-    // Giant Score
-    ctx.font = '900 72px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+    // Giant Score (extra large for instant readability on WhatsApp/iMessage previews!)
+    ctx.font = '900 84px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
     ctx.fillStyle = '#1C1917';
     const scoreStr = String(Math.round(sc.total));
-    ctx.fillText(scoreStr, heroX, 218);
+    ctx.fillText(scoreStr, heroX, 220);
     const scoreW = ctx.measureText(scoreStr).width;
     ctx.font = '800 32px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
     ctx.fillStyle = '#78716C';
-    ctx.fillText(' 分', heroX + scoreW + 4, 228);
+    ctx.fillText(' 分', heroX + scoreW + 4, 232);
 
     // Earned Title Pill
-    const badgeFit = fitText(sc.badge || '🏅 順暢高手', 710, 23, 17, '800');
-    const badgeW = Math.min(745, ctx.measureText(badgeFit.text).width + 36);
-    rr(heroX, 256, badgeW, 40, 20);
+    const badgeFit = fitText(sc.badge || '🏅 順暢高手', 475, 22, 16, '800');
+    const badgeW = Math.min(510, ctx.measureText(badgeFit.text).width + 36);
+    rr(heroX, 260, badgeW, 38, 19);
     ctx.fillStyle = '#FFF7ED';
     ctx.fill();
     ctx.strokeStyle = '#FDBA74';
     ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.fillStyle = '#C2410C';
-    ctx.fillText(badgeFit.text, heroX + 18, 276);
+    ctx.fillText(badgeFit.text, heroX + 18, 279);
 
-    // 5. Scene Strip
-    const depthLabel = this.toilet.isDryPit ? '無水乾坑' : this.waterDepth.name;
-    const sceneText = `📍 場景：${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}（${depthLabel} · ${this.targetGrams}g）`;
-    rr(68, 314, W - 136, 66, 18);
+    // 5. Scene Strip (under Rank Box + Title Pill, x = 68 .. 756)
+    const sceneText = `📍 ${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}`;
+    rr(68, 310, centerRightX - 68, 56, 16);
     ctx.fillStyle = '#F7F3EC';
     ctx.fill();
     ctx.strokeStyle = '#E6DDD0';
     ctx.lineWidth = 1.6;
     ctx.stroke();
-    const sceneFit = fitText(sceneText, W - 180, 25, 18, '800');
+    const sceneFit = fitText(sceneText, centerRightX - 104, 24, 17, '800');
     ctx.fillStyle = '#292524';
     ctx.textAlign = 'left';
-    ctx.fillText(sceneFit.text, 90, 347);
+    ctx.fillText(sceneFit.text, 88, 338);
+
+    // 5b. Custom Scene + Stool Mini-Diorama (Right side, x = 776 .. 1132, y = 132 .. 366)
+    this.drawScorecardSceneDiorama(ctx, 776, 132, W - 68 - 776, 234, rr, drawCentered);
 
     // 6. Four Crisp Stat Pills
     const stats = [
@@ -5570,10 +6075,10 @@ class WellPoopGame {
         valCol: this.ripEntryCount > 0 ? '#B45309' : '#475569',
       },
     ];
-    const statGap = 14;
+    const statGap = 16;
     const statW = (W - 136 - statGap * 3) / 4;
-    const statY = 398;
-    const statH = 88;
+    const statY = 384;
+    const statH = 90;
     stats.forEach((st, idx) => {
       const sx = 68 + idx * (statW + statGap);
       rr(sx, statY, statW, statH, 16);
@@ -5587,16 +6092,16 @@ class WellPoopGame {
       ctx.fillStyle = '#64748B';
       drawCentered(st.label, sx + statW / 2, statY + 26);
 
-      const vFit = fitText(st.val, statW - 20, 29, 20, '900');
+      const vFit = fitText(st.val, statW - 20, 30, 20, '900');
       ctx.fillStyle = st.valCol;
-      drawCentered(vFit.text, sx + statW / 2, statY + 60);
+      drawCentered(vFit.text, sx + statW / 2, statY + 62);
     });
 
     // 7. Optional Easter Eggs + Footer Call-to-Action
     const eggChips = this.getTriggeredEggChips();
     if (eggChips.length > 0) {
       const eggLine = `✨ 觸發彩蛋：${eggChips.join(' · ')}`;
-      rr(68, 500, W - 136, 38, 12);
+      rr(68, 490, W - 136, 38, 12);
       ctx.fillStyle = '#FEFCE8';
       ctx.fill();
       ctx.strokeStyle = '#FDE047';
@@ -5605,26 +6110,26 @@ class WellPoopGame {
       const eggFit = fitText(eggLine, W - 172, 19, 14, '700');
       ctx.textAlign = 'left';
       ctx.fillStyle = '#854D0E';
-      ctx.fillText(eggFit.text, 86, 519);
+      ctx.fillText(eggFit.text, 86, 509);
 
-      ctx.font = '800 21px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+      ctx.font = '800 22px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
       ctx.fillStyle = '#0F766E';
-      ctx.fillText('⚔️ 撳入連結用同一場景同我挑機！', 68, 566);
+      ctx.fillText('⚔️ 撳入連結用同一場景同我挑機！', 68, 560);
 
       ctx.textAlign = 'right';
-      ctx.font = '600 18px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+      ctx.font = '600 19px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
       ctx.fillStyle = '#78716C';
-      ctx.fillText(this.getDisplayHostLabel(), W - 68, 566);
+      ctx.fillText(this.getDisplayHostLabel(), W - 68, 560);
     } else {
       ctx.textAlign = 'left';
-      ctx.font = '800 24px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
+      ctx.font = '800 25px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
       ctx.fillStyle = '#0F766E';
-      ctx.fillText('⚔️ 撳入連結用同一場景同我挑機！', 68, 540);
+      ctx.fillText('⚔️ 撳入連結用同一場景同我挑機！', 68, 536);
 
       ctx.textAlign = 'right';
       ctx.font = '600 20px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
       ctx.fillStyle = '#78716C';
-      ctx.fillText(this.getDisplayHostLabel(), W - 68, 540);
+      ctx.fillText(this.getDisplayHostLabel(), W - 68, 536);
     }
 
     return canvas;
@@ -5632,34 +6137,94 @@ class WellPoopGame {
 
   renderScorecardImagePreview() {
     const sc = this.lastScoreResult;
-    if (!sc || !this.dom.resShareCardImg) return;
+    if (!sc || !this.dom.resShareCardImg) return null;
     try {
       const canvas = this.buildScorecardCanvas(sc);
       this.dom.resShareCardImg.src = canvas.toDataURL('image/png');
-    } catch (_) {}
+      return canvas;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  updateChallengeShareCaption(sc, hasShortOg) {
+    const who = (this.saveData.playerName || '').trim() || '我';
+    if (hasShortOg) {
+      // Preview image already shows exact Scene, Stool, Score, Rank & Title!
+      const ultraShortLine = `⚔️ ${who} 向你挑機！`;
+      this.lastResultSummary = `${ultraShortLine}\n${this.lastShareUrl}`;
+      if (this.dom.resSharePreview) {
+        this.dom.resSharePreview.textContent = `${ultraShortLine} · ${this.lastShareUrl}`;
+      }
+    } else {
+      const shortHeadline = `🚽 ${who}｜${sc.total}分 (${sc.rank})｜${this.stool.emoji}${this.stool.name} × ${this.toilet.emoji}${this.toilet.name}`;
+      this.lastResultSummary = `${shortHeadline}\n⚔️ ${this.lastShareUrl}`;
+      if (this.dom.resSharePreview) {
+        this.dom.resSharePreview.textContent = shortHeadline;
+      }
+    }
+  }
+
+  scheduleChallengeShortLinkPublish(sc, canvas) {
+    const payload = this.buildChallengePayload(sc);
+    const key = this.getChallengeShareKey(payload);
+    if (this.shortShareCache && this.shortShareCache.key === key) return;
+
+    if (this.shortShareTimer) clearTimeout(this.shortShareTimer);
+    this.shortShareTimer = setTimeout(async () => {
+      this.shortShareTimer = null;
+      const latestSc = this.lastScoreResult;
+      if (!latestSc) return;
+      const latestPayload = this.buildChallengePayload(latestSc);
+      const latestKey = this.getChallengeShareKey(latestPayload);
+      if (latestKey !== key) return;
+
+      const ogImageB64 = canvas ? this.exportCanvasOgJpegBase64(canvas) : null;
+      const res = await publishShortShare({
+        kind: 'challenge',
+        payload: latestPayload,
+        ogImageB64,
+      });
+      if (!res || !res.code) return;
+
+      // Ensure user hasn't started another round or changed name while uploading
+      if (!this.lastScoreResult || this.getChallengeShareKey(this.buildChallengePayload(this.lastScoreResult)) !== key) {
+        return;
+      }
+      const shortUrl = `${this.getShortLinkOrigin()}/c/${res.code}`;
+      this.shortShareCache = { key, code: res.code, url: shortUrl, hasImage: res.hasImage };
+      this.lastShareUrl = shortUrl;
+      if (this.dom.resCopyLinkBtn) {
+        this.dom.resCopyLinkBtn.dataset.shareUrl = shortUrl;
+      }
+      this.updateChallengeShareCaption(this.lastScoreResult, res.hasImage);
+    }, 320);
   }
 
   refreshSharePayload() {
     const sc = this.lastScoreResult;
     if (!sc) return;
 
+    const payload = this.buildChallengePayload(sc);
+    const key = this.getChallengeShareKey(payload);
+    const hasShortOg = Boolean(
+      this.shortShareCache && this.shortShareCache.key === key && this.shortShareCache.hasImage
+    );
+
     this.lastShareUrl = this.buildChallengeShareUrl(sc);
     if (this.dom.resCopyLinkBtn) {
       this.dom.resCopyLinkBtn.dataset.shareUrl = this.lastShareUrl;
     }
 
-    // Ultra-short 2-line share caption: Player Name + Score + Scene + Challenge Link only.
-    // All detailed stats / titles / Easter eggs live cleanly inside the generated Scorecard preview image!
-    const who = (this.saveData.playerName || '').trim() || '我';
-    const shortHeadline = `🚽 ${who}｜${sc.total}分 (${sc.rank})｜${this.stool.emoji}${this.stool.name} × ${this.toilet.emoji}${this.toilet.name}`;
-    this.lastResultSummary = `${shortHeadline}\n⚔️ 同場挑機 👉 ${this.lastShareUrl}`;
+    this.updateChallengeShareCaption(sc, hasShortOg);
 
-    if (this.dom.resSharePreview) {
-      this.dom.resSharePreview.textContent = shortHeadline;
+    // Live-render the rich 1200x630 Scene+Stool Scorecard preview image
+    const canvas = this.renderScorecardImagePreview();
+
+    // Background publish 6-char short URL + dynamic OG JPEG so Share/Copy is instant!
+    if (!this.shortShareCache || this.shortShareCache.key !== key) {
+      this.scheduleChallengeShortLinkPublish(sc, canvas);
     }
-
-    // Live-render the rich visual Scorecard preview image (updates immediately when typing name!)
-    this.renderScorecardImagePreview();
   }
 
   async shareScorecardImage() {
@@ -5804,15 +6369,18 @@ class WellPoopGame {
   // ---- Universal Share Card Engine (Story Total Score / Whole Collection / Individual Achievement) ----
   getShareBaseUrl() {
     const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
-    return isWeb
-      ? `${window.location.origin}${window.location.pathname}`
-      : 'https://well-poop.sley.workers.dev/';
+    if (!isWeb) return 'https://well-poop.sley.workers.dev/';
+    const cleanPath = (window.location.pathname || '/').replace(/\/(?:c|p)\/[^/]+\/?$/, '/');
+    return `${window.location.origin}${cleanPath}`;
   }
 
   getDisplayHostLabel() {
     const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
     if (!isWeb) return 'well-poop.sley.workers.dev';
-    const cleanPath = (window.location.pathname || '/').replace(/\/index\.html$/, '').replace(/\/$/, '');
+    const cleanPath = (window.location.pathname || '/')
+      .replace(/\/(?:c|p)\/[^/]+\/?$/, '')
+      .replace(/\/index\.html$/, '')
+      .replace(/\/$/, '');
     return `${window.location.host}${cleanPath}`;
   }
 
@@ -5865,6 +6433,44 @@ class WellPoopGame {
     }
   }
 
+  buildUniversalShareRecord(payload) {
+    const playerName = (this.saveData.playerName || '').trim().slice(0, 12);
+    const unlocked = new Set(this.saveData.unlockedTitles || []);
+    const count = TITLE_CATALOG.filter((t) => unlocked.has(t.id)).length;
+    const total = TITLE_CATALOG.length;
+
+    if (payload.type === 'story') {
+      const st = this.getStoryStats();
+      return {
+        kind: 'story',
+        data: {
+          by: playerName || '朋友',
+          totalScore: Math.round(st.totalScore),
+          completedCount: st.completedCount,
+          overallRank: st.overallRank,
+        },
+        key: `story|${playerName}|${Math.round(st.totalScore)}|${st.completedCount}|${st.overallRank}`,
+      };
+    }
+    if (payload.type === 'collection') {
+      return {
+        kind: 'collection',
+        data: { by: playerName || '朋友', count, total },
+        key: `collection|${playerName}|${count}|${total}`,
+      };
+    }
+    return {
+      kind: 'title',
+      data: {
+        by: playerName || '朋友',
+        titleId: payload.titleObj?.id || '',
+        count,
+        total,
+      },
+      key: `title|${playerName}|${payload.titleObj?.id || ''}|${count}|${total}`,
+    };
+  }
+
   buildUniversalShareHeadline(payload) {
     const who = (this.saveData.playerName || '').trim() || '我';
     const unlocked = new Set(this.saveData.unlockedTitles || []);
@@ -5887,6 +6493,11 @@ class WellPoopGame {
   }
 
   buildUniversalShareUrl(payload) {
+    const rec = this.buildUniversalShareRecord(payload);
+    if (this.uShortShareCache && this.uShortShareCache.key === rec.key && this.uShortShareCache.url) {
+      return this.uShortShareCache.url;
+    }
+
     const base = this.getShareBaseUrl();
     const params = new URLSearchParams();
     const playerName = (this.saveData.playerName || '').trim().slice(0, 12);
@@ -5916,8 +6527,18 @@ class WellPoopGame {
   }
 
   buildUniversalShareText(payload) {
-    const headline = this.buildUniversalShareHeadline(payload);
+    const rec = this.buildUniversalShareRecord(payload);
     const url = this.buildUniversalShareUrl(payload);
+    const hasShortOg = Boolean(
+      this.uShortShareCache && this.uShortShareCache.key === rec.key && this.uShortShareCache.hasImage
+    );
+    if (hasShortOg) {
+      const who = (this.saveData.playerName || '').trim() || '我';
+      if (payload.type === 'story') return `📖 ${who} 嘅《順暢大師》故事戰績！\n${url}`;
+      if (payload.type === 'collection') return `🏅 ${who} 嘅《順暢大師》稱號圖鑑！\n${url}`;
+      return `🎖️ ${who} 解鎖咗新稱號！\n${url}`;
+    }
+    const headline = this.buildUniversalShareHeadline(payload);
     const cta = payload.type === 'story'
       ? `⚔️ 嚟體驗香港人如廁日常 👉 ${url}`
       : `🚽 嚟順暢大師收集稱號 👉 ${url}`;
@@ -5931,8 +6552,8 @@ class WellPoopGame {
   }
 
   createCardCanvasBase(headerRightPill) {
-    const W = 1080;
-    const H = 620;
+    const W = 1200;
+    const H = 630;
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -6381,6 +7002,36 @@ class WellPoopGame {
     return canvas;
   }
 
+  scheduleUniversalShortLinkPublish(payload, canvas) {
+    const rec = this.buildUniversalShareRecord(payload);
+    if (this.uShortShareCache && this.uShortShareCache.key === rec.key) return;
+
+    if (this.uShortShareTimer) clearTimeout(this.uShortShareTimer);
+    this.uShortShareTimer = setTimeout(async () => {
+      this.uShortShareTimer = null;
+      if (!this.universalSharePayload) return;
+      const latestRec = this.buildUniversalShareRecord(this.universalSharePayload);
+      if (latestRec.key !== rec.key) return;
+
+      const ogImageB64 = canvas ? this.exportCanvasOgJpegBase64(canvas) : null;
+      const res = await publishShortShare({
+        kind: latestRec.kind,
+        payload: latestRec.data,
+        ogImageB64,
+      });
+      if (!res || !res.code) return;
+      if (!this.universalSharePayload || this.buildUniversalShareRecord(this.universalSharePayload).key !== rec.key) {
+        return;
+      }
+      const shortUrl = `${this.getShortLinkOrigin()}/c/${res.code}`;
+      this.uShortShareCache = { key: rec.key, code: res.code, url: shortUrl, hasImage: res.hasImage };
+      this.universalShareText = this.buildUniversalShareText(this.universalSharePayload);
+      if (this.dom.uSharePreview) {
+        this.dom.uSharePreview.textContent = `${this.buildUniversalShareHeadline(this.universalSharePayload)} · ${shortUrl}`;
+      }
+    }, 320);
+  }
+
   refreshUniversalShare() {
     const payload = this.universalSharePayload;
     if (!payload) return;
@@ -6389,11 +7040,16 @@ class WellPoopGame {
     if (this.dom.uSharePreview) {
       this.dom.uSharePreview.textContent = this.buildUniversalShareHeadline(payload);
     }
+    let canvas = null;
     if (this.dom.uShareCardImg) {
       try {
-        const canvas = this.buildUniversalCardCanvas(payload);
+        canvas = this.buildUniversalCardCanvas(payload);
         this.dom.uShareCardImg.src = canvas.toDataURL('image/png');
       } catch (_) {}
+    }
+    const rec = this.buildUniversalShareRecord(payload);
+    if (!this.uShortShareCache || this.uShortShareCache.key !== rec.key) {
+      this.scheduleUniversalShortLinkPublish(payload, canvas);
     }
   }
 

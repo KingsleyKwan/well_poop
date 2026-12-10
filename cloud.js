@@ -263,8 +263,9 @@ export class CloudSaveClient {
   }
 
   getRedirectUrl() {
-    // Clean origin + pathname so both github.io/well_poop/ and workers.dev/ return cleanly
-    return `${window.location.origin}${window.location.pathname}`;
+    // Strip transient share paths (/c/<code> or /p/<packed>) so OAuth returns cleanly to app root
+    const path = window.location.pathname.replace(/\/(?:c|p)\/[^/]+\/?$/, '/');
+    return `${window.location.origin}${path}`;
   }
 
   cleanAuthUrlArtifacts() {

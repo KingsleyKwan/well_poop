@@ -5,22 +5,34 @@ import {
   TITLE_CATALOG,
   getTitleById,
 } from './levels.js';
+import { decodeCompactChallenge, fetchShortShare } from './share-codec.js';
 
 function cleanName(raw, fallback = '朋友') {
   const s = (raw || '').replace(/[\r\n\t<>]/g, '').trim().slice(0, 12);
   return s || fallback;
 }
 
-function buildDynamicMeta(url) {
-  const p = url.searchParams;
-  const mode = p.get('mode');
-  const who = cleanName(p.get('by'), '朋友');
+function escapeJsonForScript(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
 
-  // 1. Story Mode Total Score Share (?mode=story&ts=...&ch=...&rk=...&by=...)
-  if (mode === 'story') {
-    const ts = Number(p.get('ts'));
-    const ch = Math.max(0, Math.min(10, parseInt(p.get('ch') || '0', 10) || 0));
-    const rk = (p.get('rk') || 'A').slice(0, 3);
+function base64ToUint8Array(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+function buildMetaFromRecord(kind, payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const who = cleanName(payload.challengerName || payload.by, '朋友');
+
+  if (kind === 'story') {
+    const ts = Number(payload.totalScore ?? payload.ts);
+    const ch = Math.max(0, Math.min(10, parseInt(payload.completedCount ?? payload.ch ?? '0', 10) || 0));
+    const rk = String(payload.overallRank ?? payload.rk ?? 'A').slice(0, 3);
     const scoreStr = Number.isFinite(ts) ? Math.round(ts).toLocaleString() : '0';
     const prog = ch >= 10 ? '全 10 章通關！' : `已完成 ${ch}/10 章`;
     return {
@@ -30,10 +42,9 @@ function buildDynamicMeta(url) {
     };
   }
 
-  // 2. Whole Title Collection Share (?mode=collection&tc=...&tt=...&by=...)
-  if (mode === 'collection') {
-    const tc = Math.max(0, parseInt(p.get('tc') || '0', 10) || 0);
-    const tt = Math.max(1, parseInt(p.get('tt') || String(TITLE_CATALOG.length), 10) || TITLE_CATALOG.length);
+  if (kind === 'collection') {
+    const tc = Math.max(0, parseInt(payload.count ?? payload.tc ?? '0', 10) || 0);
+    const tt = Math.max(1, parseInt(payload.total ?? payload.tt ?? String(TITLE_CATALOG.length), 10) || TITLE_CATALOG.length);
     const pct = Math.min(100, Math.round((tc / tt) * 100));
     return {
       title: `🏅 ${who} 收集咗 ${tc}/${tt} 個稱號 (${pct}%)｜順暢大師`,
@@ -42,12 +53,11 @@ function buildDynamicMeta(url) {
     };
   }
 
-  // 3. Individual Achievement / Title Share (?mode=title&tid=...&tc=...&tt=...&by=...)
-  if (mode === 'title') {
-    const tid = p.get('tid') || '';
+  if (kind === 'title') {
+    const tid = payload.titleId || payload.tid || '';
     const titleObj = getTitleById(tid);
-    const tc = Math.max(0, parseInt(p.get('tc') || '0', 10) || 0);
-    const tt = Math.max(1, parseInt(p.get('tt') || String(TITLE_CATALOG.length), 10) || TITLE_CATALOG.length);
+    const tc = Math.max(0, parseInt(payload.count ?? payload.tc ?? '0', 10) || 0);
+    const tt = Math.max(1, parseInt(payload.total ?? payload.tt ?? String(TITLE_CATALOG.length), 10) || TITLE_CATALOG.length);
     if (titleObj) {
       return {
         title: `🎖️ ${who} 解鎖【${titleObj.emoji} ${titleObj.name}】｜順暢大師`,
@@ -57,60 +67,106 @@ function buildDynamicMeta(url) {
     }
   }
 
-  // 4. Head-to-Head Challenge Share (?s=...&t=...&w=...&g=...&sc=...&rk=...&tm=...&sh=...&rp=...&bd=...&by=...)
-  if (p.has('sc') && p.has('s') && p.has('t')) {
-    const stool = STOOL_TYPES[p.get('s')];
-    const toilet = TOILET_DESIGNS[p.get('t')];
-    if (stool && toilet) {
-      const depth = WATER_DEPTHS[p.get('w')] || WATER_DEPTHS.medium;
-      const depthLabel = toilet.isDryPit ? '無水乾坑' : depth.name;
-      const grams = Math.max(50, Math.min(600, parseInt(p.get('g') || '180', 10) || 180));
-      const score = Math.round(Number(p.get('sc')) || 0);
-      const rank = (p.get('rk') || 'B').slice(0, 3);
-      const tm = Number(p.get('tm'));
-      const sh = parseInt(p.get('sh') || '0', 10) || 0;
-      const rp = parseInt(p.get('rp') || '0', 10) || 0;
-      const badgeObj = p.get('bd') ? getTitleById(p.get('bd')) : null;
+  if (kind === 'challenge') {
+    const stool = STOOL_TYPES[payload.stoolId];
+    const toilet = TOILET_DESIGNS[payload.toiletId];
+    if (!stool || !toilet) return null;
+    const depth = WATER_DEPTHS[payload.waterDepth] || WATER_DEPTHS.medium;
+    const depthLabel = toilet.isDryPit ? '無水乾坑' : depth.name;
+    const grams = Math.max(50, Math.min(600, parseInt(payload.targetGrams ?? '180', 10) || 180));
+    const score = Math.round(Number(payload.score) || 0);
+    const rank = String(payload.rank || 'B').slice(0, 3);
+    const tm = Number(payload.elapsed);
+    const sh = parseInt(payload.splashHits ?? '0', 10) || 0;
+    const rp = parseInt(payload.ripCount ?? '0', 10) || 0;
+    const badgeObj = payload.badgeId ? getTitleById(payload.badgeId) : null;
 
-      const timePart = Number.isFinite(tm) && tm > 0 ? `⏱️ ${tm.toFixed(2)}s` : '';
-      const splashPart = toilet.isDryPit
-        ? '🕳️ 無水乾坑'
-        : sh === 0
-          ? '💧 零水花完美'
-          : `💦 水花 ${sh}次`;
-      const ripPart = rp > 0 ? ` · 🏅 壓水 ${rp}次` : '';
-      const badgePart = badgeObj ? `｜${badgeObj.emoji} ${badgeObj.name}` : '';
+    const timePart = Number.isFinite(tm) && tm > 0 ? `⏱️ ${tm.toFixed(2)}s` : '';
+    const splashPart = toilet.isDryPit
+      ? '🕳️ 無水乾坑'
+      : sh === 0
+        ? '💧 零水花完美'
+        : `💦 水花 ${sh}次`;
+    const ripPart = rp > 0 ? ` · 🏅 壓水 ${rp}次` : '';
+    const badgePart = badgeObj ? `｜${badgeObj.emoji} ${badgeObj.name}` : '';
 
-      return {
-        title: `🏆 ${who} ${score}分 (${rank})｜${stool.emoji}${stool.name} × ${toilet.emoji}${toilet.name}`,
-        ogTitle: `🏆 ${who} 拎咗 ${score} 分 (${rank})${badgePart}`,
-        ogDesc: `📍 ${stool.emoji} ${stool.name} × ${toilet.emoji} ${toilet.name}（${depthLabel} · ${grams}g）｜${[timePart, splashPart].filter(Boolean).join(' · ')}${ripPart} — 撳入嚟用同一場景挑機！`,
-      };
-    }
+    return {
+      title: `🏆 ${who} ${score}分 (${rank})｜${stool.emoji}${stool.name} × ${toilet.emoji}${toilet.name}`,
+      ogTitle: `🏆 ${who} 拎咗 ${score} 分 (${rank})${badgePart}`,
+      ogDesc: `📍 ${stool.emoji} ${stool.name} × ${toilet.emoji} ${toilet.name}（${depthLabel} · ${grams}g）｜${[timePart, splashPart].filter(Boolean).join(' · ')}${ripPart} — 撳入嚟同場挑機！`,
+    };
   }
 
   return null;
 }
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const meta = request.method === 'GET' ? buildDynamicMeta(url) : null;
+function buildDynamicMetaFromQuery(url) {
+  const p = url.searchParams;
+  const mode = p.get('mode');
+  const who = cleanName(p.get('by'), '朋友');
 
-    const response = await env.ASSETS.fetch(request);
-    if (!meta) {
-      return response;
-    }
+  if (mode === 'story') {
+    return buildMetaFromRecord('story', {
+      by: who,
+      ts: p.get('ts'),
+      ch: p.get('ch'),
+      rk: p.get('rk'),
+    });
+  }
+  if (mode === 'collection') {
+    return buildMetaFromRecord('collection', {
+      by: who,
+      tc: p.get('tc'),
+      tt: p.get('tt'),
+    });
+  }
+  if (mode === 'title') {
+    return buildMetaFromRecord('title', {
+      by: who,
+      tid: p.get('tid'),
+      tc: p.get('tc'),
+      tt: p.get('tt'),
+    });
+  }
+  if (p.has('sc') && p.has('s') && p.has('t')) {
+    return buildMetaFromRecord('challenge', {
+      challengerName: who,
+      stoolId: p.get('s'),
+      toiletId: p.get('t'),
+      waterDepth: p.get('w') || 'medium',
+      targetGrams: p.get('g') || '180',
+      score: p.get('sc'),
+      rank: p.get('rk') || 'B',
+      elapsed: p.get('tm'),
+      splashHits: p.get('sh') || '0',
+      ripCount: p.get('rp') || '0',
+      badgeId: p.get('bd') || '',
+    });
+  }
+  return null;
+}
 
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('text/html')) {
-      return response;
-    }
+function rewriteHtmlResponse(response, { meta, pageUrl, ogImageUrl, injectBase = false, shareInject = null }) {
+  let rewriter = new HTMLRewriter();
 
-    const pageUrl = url.toString();
-    const previewImgUrl = `${url.origin}/assets/preview.jpg?v=2`;
+  if (injectBase || shareInject) {
+    rewriter = rewriter.on('head', {
+      element(el) {
+        if (injectBase) {
+          el.prepend('<base href="/" />', { html: true });
+        }
+        if (shareInject) {
+          el.append(
+            `<script id="wp-share-data" type="application/json">${escapeJsonForScript(shareInject)}</script>`,
+            { html: true }
+          );
+        }
+      },
+    });
+  }
 
-    const rewriter = new HTMLRewriter()
+  if (meta) {
+    rewriter = rewriter
       .on('title', {
         element(el) {
           el.setInnerContent(meta.title);
@@ -133,7 +189,7 @@ export default {
       })
       .on('meta[property="og:image"]', {
         element(el) {
-          el.setAttribute('content', previewImgUrl);
+          el.setAttribute('content', ogImageUrl);
         },
       })
       .on('meta[name="twitter:title"]', {
@@ -148,17 +204,107 @@ export default {
       })
       .on('meta[name="twitter:image"]', {
         element(el) {
-          el.setAttribute('content', previewImgUrl);
+          el.setAttribute('content', ogImageUrl);
         },
       });
+  }
 
-    const transformed = rewriter.transform(response);
-    const headers = new Headers(transformed.headers);
-    headers.set('Cache-Control', 'public, max-age=300');
-    return new Response(transformed.body, {
-      status: transformed.status,
-      statusText: transformed.statusText,
-      headers,
+  const transformed = rewriter.transform(response);
+  const headers = new Headers(transformed.headers);
+  headers.set('Cache-Control', 'public, max-age=300');
+  return new Response(transformed.body, {
+    status: transformed.status,
+    statusText: transformed.statusText,
+    headers,
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    // 1. Dynamic OG Preview Image: GET /og/<code>.jpg
+    const ogMatch = request.method === 'GET' ? path.match(/^\/og\/([a-z0-9]{4,12})\.jpg$/i) : null;
+    if (ogMatch) {
+      const code = ogMatch[1].toLowerCase();
+      const row = await fetchShortShare(code, { includeImage: true });
+      if (row && typeof row.og_image_b64 === 'string' && row.og_image_b64.length > 100) {
+        try {
+          const bytes = base64ToUint8Array(row.og_image_b64);
+          // Validate JPEG SOI header (0xFF 0xD8)
+          if (bytes.length > 256 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+            return new Response(bytes, {
+              status: 200,
+              headers: {
+                'Content-Type': 'image/jpeg',
+                'Cache-Control': 'public, max-age=31536000, immutable',
+                'X-Content-Type-Options': 'nosniff',
+              },
+            });
+          }
+        } catch (_) {}
+      }
+      // Clean fallback to default preview image
+      return env.ASSETS.fetch(new Request(new URL('/assets/preview.jpg', url.origin), request));
+    }
+
+    // 2. Short Share Link: GET /c/<code>
+    const shortMatch = request.method === 'GET' ? path.match(/^\/c\/([a-z0-9]{4,12})\/?$/i) : null;
+    if (shortMatch) {
+      const code = shortMatch[1].toLowerCase();
+      const [assetRes, row] = await Promise.all([
+        env.ASSETS.fetch(new Request(new URL('/', url.origin), request)),
+        fetchShortShare(code, { includeImage: false }),
+      ]);
+      const meta = row ? buildMetaFromRecord(row.kind, row.payload) : null;
+      const ogImageUrl = row?.has_image
+        ? `${url.origin}/og/${code}.jpg`
+        : `${url.origin}/assets/preview.jpg?v=2`;
+      const shareInject = row ? { kind: row.kind, payload: row.payload, code } : null;
+      return rewriteHtmlResponse(assetRes, {
+        meta,
+        pageUrl: url.toString(),
+        ogImageUrl,
+        injectBase: true,
+        shareInject,
+      });
+    }
+
+    // 3. Compact Offline Fallback Link: GET /p/<packed>
+    const packedMatch = request.method === 'GET' ? path.match(/^\/p\/([A-Za-z0-9_-]{12,160})\/?$/) : null;
+    if (packedMatch) {
+      const decoded = decodeCompactChallenge(packedMatch[1]);
+      const assetRes = await env.ASSETS.fetch(new Request(new URL('/', url.origin), request));
+      const meta = decoded ? buildMetaFromRecord('challenge', decoded) : null;
+      const ogImageUrl = `${url.origin}/assets/preview.jpg?v=2`;
+      const shareInject = decoded ? { kind: 'challenge', payload: decoded } : null;
+      return rewriteHtmlResponse(assetRes, {
+        meta,
+        pageUrl: url.toString(),
+        ogImageUrl,
+        injectBase: true,
+        shareInject,
+      });
+    }
+
+    // 4. Standard Root / Legacy Query-Param Share Links
+    const meta = request.method === 'GET' ? buildDynamicMetaFromQuery(url) : null;
+    const response = await env.ASSETS.fetch(request);
+    if (!meta) {
+      return response;
+    }
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('text/html')) {
+      return response;
+    }
+
+    return rewriteHtmlResponse(response, {
+      meta,
+      pageUrl: url.toString(),
+      ogImageUrl: `${url.origin}/assets/preview.jpg?v=2`,
+      injectBase: false,
+      shareInject: null,
     });
   },
 };
