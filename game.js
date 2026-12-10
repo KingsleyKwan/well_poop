@@ -5021,9 +5021,38 @@ class WellPoopGame {
     return `🚽 順暢大師 Well Poop`;
   }
 
+  buildUniversalShareUrl(payload) {
+    const base = this.getShareBaseUrl();
+    const params = new URLSearchParams();
+    const playerName = (this.saveData.playerName || '').trim().slice(0, 12);
+    const unlocked = new Set(this.saveData.unlockedTitles || []);
+    const count = TITLE_CATALOG.filter((t) => unlocked.has(t.id)).length;
+    const total = TITLE_CATALOG.length;
+
+    if (payload.type === 'story') {
+      const st = this.getStoryStats();
+      params.set('mode', 'story');
+      params.set('ts', String(Math.round(st.totalScore)));
+      params.set('ch', String(st.completedCount));
+      params.set('rk', st.overallRank);
+    } else if (payload.type === 'collection') {
+      params.set('mode', 'collection');
+      params.set('tc', String(count));
+      params.set('tt', String(total));
+    } else if (payload.type === 'title' && payload.titleObj) {
+      params.set('mode', 'title');
+      params.set('tid', payload.titleObj.id);
+      params.set('tc', String(count));
+      params.set('tt', String(total));
+    }
+    if (playerName) params.set('by', playerName);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
+  }
+
   buildUniversalShareText(payload) {
     const headline = this.buildUniversalShareHeadline(payload);
-    const url = this.getShareBaseUrl();
+    const url = this.buildUniversalShareUrl(payload);
     const cta = payload.type === 'story'
       ? `⚔️ 嚟體驗香港人如廁日常 👉 ${url}`
       : `🚽 嚟順暢大師收集稱號 👉 ${url}`;
