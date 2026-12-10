@@ -1815,6 +1815,12 @@ class WellPoopGame {
     const bowlWidth = Math.min(420, Math.max(225, this.width - sideMargin * 2));
     const left = (this.width - bowlWidth) * 0.5 - Math.min(28, this.width * 0.065);
     const hudBottom = Math.max(122, this.height * 0.155);
+    const hudRect = (this.dom.hud && !this.dom.hud.classList.contains('hidden'))
+      ? this.dom.hud.getBoundingClientRect()
+      : null;
+    const visualHudBottom = hudRect && hudRect.bottom > 80
+      ? Math.min(this.height * 0.34, Math.ceil(hudRect.bottom))
+      : Math.max(158, hudBottom + 36);
     const availH = Math.max(360, this.height - hudBottom - 16);
     // Lock height relative to bowlWidth so the cutaway toilet stays plump & authentic
     const height = Math.min(availH, bowlWidth * 2.02);
@@ -1841,6 +1847,7 @@ class WellPoopGame {
       left,
       top,
       hudBottom,
+      visualHudBottom,
       width: bowlWidth,
       height,
       turbX,
@@ -4142,7 +4149,28 @@ class WellPoopGame {
   }
 
   addFloatingText(x, y, text, color) {
-    this.floatingTexts.push({ x, y, text, color, life: 1.1, maxLife: 1.1 });
+    // Keep the critical poop stream & water surface 100% clear of text clutter!
+    let tx = x;
+    let ty = y;
+    if (this.toilet && this.width > 0) {
+      const pf = this.getPlayfield();
+      const inBowlWaterZone = Math.abs(tx - pf.nozzleX) < pf.width * 0.24 && ty > pf.rimY - 10 && ty < pf.waterY + 18;
+      if (inBowlWaterZone) {
+        // Lift callouts neatly above the toilet rim so the drop & water entry remain unobstructed
+        ty = Math.max(pf.visualHudBottom + 24, pf.rimY - 22);
+      }
+      tx = Math.max(78, Math.min(this.width - 78, tx));
+    }
+    // Avoid overlapping existing floating texts (stack cleanly upward, cap at 3 concurrent)
+    for (const ft of this.floatingTexts) {
+      if (Math.abs(ft.y - ty) < 22 && Math.abs(ft.x - tx) < 120) {
+        ty -= 22;
+      }
+    }
+    if (this.floatingTexts.length >= 3) {
+      this.floatingTexts.shift();
+    }
+    this.floatingTexts.push({ x: tx, y: ty, text, color, life: 1.05, maxLife: 1.05 });
   }
 
   triggerShake(duration, intensity) {
@@ -6211,11 +6239,13 @@ class WellPoopGame {
   drawWaterPaceCue(ctx, pf) {
     if (this.ritualPhase !== 'poop' || !this.toilet || this.toilet.isDryPit) return;
     if (this.livePaceState !== 'too_fast' && this.livePaceState !== 'good_gentle') return;
+    // Yield bottom space if tutorial coach or an interactive bottom button/banner is visible
+    if (this.tutorialActive || this.severeTurbTimer > 0 || this.quakeTimer > 0 || this.phoneState === 'falling' || this.doorOpenState === 'opening') return;
 
     const isWarn = this.livePaceState === 'too_fast';
     const label = isWarn ? '⚠️ 太快！收力貼水緩降' : '✨ 貼水緩降中！';
-    const cx = Math.max(88, Math.min(this.width - 88, (pf.poolLeftX + pf.poolRightX) * 0.5));
-    const cy = Math.max(pf.rimY + 26, pf.waterY - 24);
+    const cx = this.width * 0.5;
+    const cy = Math.min(this.height - 22, pf.floorY + 22);
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
 
     ctx.save();
@@ -6224,7 +6254,7 @@ class WellPoopGame {
     const w = ctx.measureText(label).width + padX * 2;
     const h = 22;
     const x = cx - w * 0.5;
-    const y = cy - h * 0.5 - (isWarn ? pulse * 2.5 : 0);
+    const y = cy - h * 0.5 - (isWarn ? pulse * 2.0 : 0);
 
     ctx.fillStyle = isWarn ? 'rgba(220, 38, 38, 0.92)' : 'rgba(5, 150, 105, 0.90)';
     ctx.shadowColor = isWarn ? 'rgba(220, 38, 38, 0.35)' : 'rgba(5, 150, 105, 0.30)';
@@ -6430,31 +6460,88 @@ class WellPoopGame {
       ctx.fillStyle = '#FEE2E2';
       ctx.fillRect(-20, -19, 40, 4);
     } else {
-      // Resting classic red HK plastic bucket beside the old-school toilet on the floor!
-      const bx = Math.min(this.width - 28, pf.toX(0.92));
-      const by = pf.floorY - 19;
+      // Vintage HK broken flush lever & yellowed tag near rear of toilet ("❌ 壞水箱")
+      if (this.toilet && this.toilet.needsBucketFlush) {
+        ctx.save();
+        const tagX = pf.toX(0.14);
+        const tagY = pf.rimY - 24;
+        ctx.fillStyle = '#FEF3C7';
+        ctx.strokeStyle = '#B45309';
+        ctx.lineWidth = 1.4;
+        this.roundRect(ctx, tagX - 24, tagY - 10, 52, 20, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#B91C1C';
+        ctx.font = '800 9.5px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('❌壞水箱', tagX + 2, tagY + 0.5);
+        ctx.restore();
+      }
+
+      // Prominent iconic Hong Kong Red Plastic Bucket (紅膠桶) + Blue Plastic Ladle (水殼)!
+      const bx = Math.max(92, pf.toX(0.22));
+      const by = pf.floorY - 30;
       ctx.translate(bx, by);
-      // Wire handle
-      ctx.strokeStyle = '#94A3B8';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(0, -14, 14, Math.PI, 0);
+
+      // Blue HK plastic ladle handle poking out of bucket!
+      ctx.save();
+      ctx.rotate(-0.42);
+      ctx.fillStyle = '#38BDF8';
+      ctx.strokeStyle = '#0369A1';
+      ctx.lineWidth = 1.4;
+      this.roundRect(ctx, 4, -40, 6, 26, 3);
+      ctx.fill();
       ctx.stroke();
-      // Red plastic bucket body
-      ctx.fillStyle = '#EF4444';
-      ctx.strokeStyle = '#991B1B';
-      ctx.lineWidth = 1.6;
+      ctx.restore();
+
+      // Wire bail handle
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-16, -14);
-      ctx.lineTo(16, -14);
-      ctx.lineTo(12, 18);
-      ctx.lineTo(-12, 18);
+      ctx.arc(0, -22, 20, Math.PI, 0);
+      ctx.stroke();
+
+      // Bold red plastic bucket body with gradient sheen
+      const bGrad = ctx.createLinearGradient(-24, 0, 24, 0);
+      bGrad.addColorStop(0, '#DC2626');
+      bGrad.addColorStop(0.35, '#F87171');
+      bGrad.addColorStop(0.7, '#EF4444');
+      bGrad.addColorStop(1, '#991B1B');
+      ctx.fillStyle = bGrad;
+      ctx.strokeStyle = '#7F1D1D';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-25, -22);
+      ctx.lineTo(25, -22);
+      ctx.lineTo(19, 30);
+      ctx.lineTo(-19, 30);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // Water visible near top of bucket
+
+      // Molded white-tinted plastic top lip & shimmering water inside
+      ctx.fillStyle = '#FCA5A5';
+      this.roundRect(ctx, -27, -25, 54, 6, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#991B1B';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
       ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(-13, -12, 26, 4);
+      ctx.fillRect(-20, -19, 40, 5);
+
+      // Subtle molded plastic ribs + crisp HK label
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-21, -8);
+      ctx.lineTo(21, -8);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.font = '800 9.5px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('紅膠桶', 0, 8);
     }
     ctx.restore();
   }
@@ -7045,13 +7132,25 @@ class WellPoopGame {
     ctx.shadowBlur = 16;
     ctx.shadowOffsetY = 6;
     const shellGrad = ctx.createLinearGradient(x(0.06), ty(0.0), x(0.92), ty(1.0));
-    shellGrad.addColorStop(0, '#EBE7DF');
-    shellGrad.addColorStop(0.45, '#F9F7F3');
-    shellGrad.addColorStop(1, '#DED9D0');
+    if (t.needsBucketFlush) {
+      // Authentic vintage HK aged ivory/cream ceramic
+      shellGrad.addColorStop(0, '#E3D8C3');
+      shellGrad.addColorStop(0.45, '#F2EBD9');
+      shellGrad.addColorStop(1, '#CFC3AC');
+    } else if (t.hasBidet) {
+      // Sleek bright pearl-white modern Japanese Washlet ceramic
+      shellGrad.addColorStop(0, '#E2F2FA');
+      shellGrad.addColorStop(0.45, '#FFFFFF');
+      shellGrad.addColorStop(1, '#DCEAF2');
+    } else {
+      shellGrad.addColorStop(0, '#EBE7DF');
+      shellGrad.addColorStop(0.45, '#F9F7F3');
+      shellGrad.addColorStop(1, '#DED9D0');
+    }
     ctx.fillStyle = shellGrad;
     ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = '#BDB6AC';
+    ctx.strokeStyle = t.needsBucketFlush ? '#A69882' : t.hasBidet ? '#94C5DB' : '#BDB6AC';
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -7454,19 +7553,34 @@ class WellPoopGame {
       ctx.clip();
     }
 
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      ctx.beginPath();
-      ctx.arc(n.x + 1.5, n.y + 2, n.r, 0, Math.PI * 2);
-      ctx.fillStyle = shadowColor;
-      ctx.fill();
-    }
-
+    // 1. Soft dark warm cartoon outline pass (gives plump mascot-like volume!)
     if (nodes.length > 1) {
       for (let i = 0; i < nodes.length - 1; i++) {
         const a = nodes[i];
         const b = nodes[i + 1];
-        // Don't draw a stretched bridge across huge gaps if one node exited
+        if (Math.hypot(b.x - a.x, b.y - a.y) > (a.r + b.r) * 3.2) continue;
+        ctx.beginPath();
+        ctx.moveTo(a.x + 1, a.y + 1.5);
+        ctx.lineTo(b.x + 1, b.y + 1.5);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = (a.r + b.r) + 3.2;
+        ctx.strokeStyle = shadowColor;
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      ctx.beginPath();
+      ctx.arc(n.x + 1, n.y + 1.5, n.r + 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = shadowColor;
+      ctx.fill();
+    }
+
+    // 2. Main plump body pass
+    if (nodes.length > 1) {
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i];
+        const b = nodes[i + 1];
         if (Math.hypot(b.x - a.x, b.y - a.y) > (a.r + b.r) * 3.2) continue;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -7478,6 +7592,26 @@ class WellPoopGame {
       }
     }
 
+    // 3. Continuous warm highlight ribbon along upper-left contour (3D glossy sheen!)
+    if (nodes.length > 1) {
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i];
+        const b = nodes[i + 1];
+        if (Math.hypot(b.x - a.x, b.y - a.y) > (a.r + b.r) * 3.2) continue;
+        ctx.beginPath();
+        ctx.moveTo(a.x - a.r * 0.28, a.y - a.r * 0.2);
+        ctx.lineTo(b.x - b.r * 0.28, b.y - b.r * 0.2);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(2.2, (a.r + b.r) * 0.28);
+        ctx.strokeStyle = highlightColor;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4. Plump rounded node highlights + cute creamy specular glints
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       ctx.beginPath();
@@ -7486,10 +7620,19 @@ class WellPoopGame {
       ctx.fill();
 
       ctx.beginPath();
-      ctx.arc(n.x - n.r * 0.28, n.y - n.r * 0.24, Math.max(1.5, n.r * 0.34), 0, Math.PI * 2);
+      ctx.arc(n.x - n.r * 0.26, n.y - n.r * 0.22, Math.max(1.8, n.r * 0.42), 0, Math.PI * 2);
       ctx.fillStyle = highlightColor;
-      ctx.globalAlpha = 0.52;
+      ctx.globalAlpha = 0.58;
       ctx.fill();
+
+      // Cute glossy mascot-style specular dot on every few nodes or pellets
+      if (i % 2 === 0 || nodes.length <= 3) {
+        ctx.beginPath();
+        ctx.arc(n.x - n.r * 0.34, n.y - n.r * 0.32, Math.max(1.1, n.r * 0.16), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+        ctx.globalAlpha = 1;
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
 
       // Tiny black dragonfruit seeds dotted on vibrant red dragonfruit stool!
@@ -7758,30 +7901,66 @@ class WellPoopGame {
       ctx.stroke();
     }
 
-    // 1b. Japanese Washlet: sleek high-tech LED control panel + retractable bidet wand!
+    // 1b. Japanese Washlet: bold futuristic heated-seat glow + illuminated side control panel + chrome bidet nozzle!
     if (t.hasBidet) {
-      // High-tech side keypad with glowing LED dots
-      const kx = x(0.11);
+      // Subtle heated-seat warm amber glow strip along top rim
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x(0.24), pf.rimY - 1);
+      ctx.lineTo(x(0.86), pf.rimY - 1);
+      ctx.stroke();
+
+      // Sleek high-tech side control armrest panel ("WASHLET 38°C" + 4 glowing buttons!)
+      const kx = Math.max(66, x(0.06));
       const ky = pf.rimY + 4;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = '#94A3B8';
-      ctx.lineWidth = 1.5;
-      this.roundRect(ctx, kx, ky, 34, 18, 5);
+      const kw = 58;
+      const kh = 32;
+      ctx.fillStyle = '#F8FAFC';
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 1.8;
+      this.roundRect(ctx, kx, ky, kw, kh, 7);
       ctx.fill();
       ctx.stroke();
-      const leds = ['#06B6D4', '#EC4899', '#22C55E'];
+
+      // Digital dark LED header strip ("免治 38°C")
+      ctx.fillStyle = '#0F172A';
+      this.roundRect(ctx, kx + 4, ky + 4, kw - 8, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = '800 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('免治 38°C', kx + kw * 0.5, ky + 10.5);
+
+      // 4 glowing tactile bidet buttons (Cyan Spray / Pink Soft / Amber Dry / Red Stop)
+      const leds = ['#06B6D4', '#EC4899', '#F59E0B', '#EF4444'];
       leds.forEach((col, idx) => {
         ctx.beginPath();
-        ctx.arc(kx + 8 + idx * 9, ky + 9, 3, 0, Math.PI * 2);
+        ctx.arc(kx + 11 + idx * 12, ky + 23.5, 4, 0, Math.PI * 2);
         ctx.fillStyle = col;
         ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
       });
+
+      // Parked stainless chrome bidet nozzle housing visibly tucked under rear inner rim
+      ctx.fillStyle = '#CBD5E1';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.2;
+      this.roundRect(ctx, x(0.32), pf.rimY + 11, 14, 7, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
 
       // Animated retractable chrome bidet wand spraying warm sparkling water!
       if (this.bidetAnimTimer > 0) {
         const ext = Math.sin(Math.min(1, this.bidetAnimTimer / 0.85) * Math.PI);
         const wandStartX = x(0.34);
-        const wandStartY = pf.rimY + 16;
+        const wandStartY = pf.rimY + 15;
         const wandTipX = wandStartX + (pf.nozzleX - wandStartX - 8) * Math.min(1, ext * 1.4);
         const wandTipY = wandStartY + 6;
         ctx.strokeStyle = '#CBD5E1';
@@ -7981,26 +8160,44 @@ class WellPoopGame {
     const strainFrac = Math.min(1, this.strain / 100);
     const leanForward = this.force * 14;
     const stand = this.standProgress || 0;
+    const isDarkScene = Boolean(t.hasDarkInterior || this.blackoutTimer > 0);
 
-    const sr = Math.round(40 + strainFrac * 112);
-    const sg = Math.round(45 - strainFrac * 18);
-    const sb = Math.round(54 - strainFrac * 24);
-    // Smooth editorial fade-out at top edge so the zoomed-in cropped upper torso melts gracefully below HUD
-    const fadeTop = pf.hudBottom + 6;
-    const fadeSolid = pf.hudBottom + 68;
+    // High-contrast luminous slate silhouette on dark Marathon/Blackout interiors so the person never disappears!
+    const baseR = isDarkScene ? 92 : 40;
+    const baseG = isDarkScene ? 108 : 45;
+    const baseB = isDarkScene ? 136 : 54;
+    const sr = Math.round(baseR + strainFrac * (isDarkScene ? 90 : 112));
+    const sg = Math.round(baseG - strainFrac * 18);
+    const sb = Math.round(baseB - strainFrac * 24);
+
+    // Silky 4-stop editorial fade starting VISIBLY below the live #game-hud bottom (no hard HUD cut!)
+    const hudEdge = pf.visualHudBottom || (pf.hudBottom + 36);
+    const fadeTop = hudEdge + 2;
+    const fadeSolid = hudEdge + 72;
     const silFill = ctx.createLinearGradient(0, fadeTop, 0, fadeSolid);
     silFill.addColorStop(0, `rgba(${sr}, ${sg}, ${sb}, 0)`);
-    silFill.addColorStop(0.55, `rgba(${sr}, ${sg}, ${sb}, 0.88)`);
+    silFill.addColorStop(0.28, `rgba(${sr}, ${sg}, ${sb}, 0.28)`);
+    silFill.addColorStop(0.68, `rgba(${sr}, ${sg}, ${sb}, 0.80)`);
     silFill.addColorStop(1, `rgba(${sr}, ${sg}, ${sb}, 1)`);
+
+    // Matching top-faded moonlight rim stroke on dark interiors so the outline also melts softly at top!
+    const darkRimStroke = ctx.createLinearGradient(0, fadeTop, 0, fadeSolid);
+    darkRimStroke.addColorStop(0, 'rgba(226, 232, 240, 0)');
+    darkRimStroke.addColorStop(0.45, 'rgba(226, 232, 240, 0.26)');
+    darkRimStroke.addColorStop(1, 'rgba(226, 232, 240, 0.56)');
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, pf.hudBottom + 2, this.width, this.height - (pf.hudBottom + 2));
+    ctx.rect(0, hudEdge, this.width, this.height - hudEdge);
     ctx.clip();
 
     ctx.fillStyle = silFill;
-    ctx.strokeStyle = this.buttShockTimer > 0 ? '#38BDF8' : 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = this.buttShockTimer > 0 ? 2.6 : 1;
+    ctx.strokeStyle = this.buttShockTimer > 0
+      ? '#38BDF8'
+      : isDarkScene
+        ? darkRimStroke
+        : 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = this.buttShockTimer > 0 ? 2.6 : isDarkScene ? 2.1 : 1;
 
     // Once stood up (> 0.55), draw the crisp standing silhouette beside the toilet (pants pulled neatly up!)
     if (stand > 0.55) {
@@ -8015,8 +8212,8 @@ class WellPoopGame {
       ctx.translate(0, riseEase);
       // Clean upright standing legs (trousers pulled all the way up!) + lower torso
       ctx.beginPath();
-      ctx.moveTo(standX - 24 * s, pf.hudBottom - 20);
-      ctx.lineTo(standX + 26 * s, pf.hudBottom - 20);
+      ctx.moveTo(standX - 24 * s, hudEdge);
+      ctx.lineTo(standX + 26 * s, hudEdge);
       ctx.lineTo(standX + 24 * s, floorY - 16 * s);
       // Standing shoe
       ctx.quadraticCurveTo(standX + 42 * s, floorY - 8 * s, standX + 34 * s, floorY + 2);
@@ -8054,66 +8251,70 @@ class WellPoopGame {
     }
 
     if (t.posture === 'squat') {
-      // ---- ZOOMED-IN NATURAL ASIAN SQUAT SILHOUETTE (with gathered pants at ankles!) ----
+      // ---- GROUNDED DEEP ASIAN SQUAT SILHOUETTE (butt low over pit, foot planted solidly on footrest!) ----
       const ox = pf.nozzleX;
-      const hipY = pf.nozzleY - 4;
       const floorY = pf.rimY;
-      const s = Math.max(0.9, Math.min(1.35, pf.width / 260));
+      // Butt sits genuinely low in a realistic deep squat right above the opening (no floating!)
+      const hipY = pf.nozzleY + 2;
+      const s = Math.max(0.88, Math.min(1.28, pf.width / 260));
 
-      const kneeX = ox + 74 * s;
-      const kneeY = hipY - 36 * s;
-      const ankleX = pf.toX(0.68);
-      const cropTopY = pf.hudBottom - 26;
+      // Plant ankle & shoe squarely on the footrest deck beside the squat hole
+      const ankleX = pf.toX(0.75);
+      const kneeX = Math.max(ox + 66 * s, ankleX - 4 * s);
+      const kneeY = hipY - 38 * s;
+      const cropTopY = hudEdge;
 
-      // 1. Unified crouched torso + butt + thigh + rounded knee + upper shin
+      // 1. Unified deep-squat torso + low butt + angled thigh + rounded knee
       ctx.beginPath();
-      ctx.moveTo(ox - 24 * s + leanForward * 0.45, cropTopY);
-      // Curved crouched back down to low squatting butt
-      ctx.bezierCurveTo(ox - 50 * s, hipY - 82 * s, ox - 52 * s, hipY - 22 * s, ox - 20 * s, hipY + 5 * s);
-      // Bottom of butt over squat bowl
-      ctx.quadraticCurveTo(ox + 4 * s, hipY + 11 * s, ox + 24 * s, hipY + 2 * s);
-      // Underside of thigh angling cleanly up to knee crease
-      ctx.quadraticCurveTo(ox + 48 * s, hipY - 8 * s, kneeX - 4 * s, kneeY + 16 * s);
-      // Front of knee & shin dropping smoothly into gathered ankle pants
+      ctx.moveTo(ox - 20 * s + leanForward * 0.45, cropTopY);
+      // Curved crouched back dropping low over squat hole
+      ctx.bezierCurveTo(ox - 48 * s, hipY - 82 * s, ox - 50 * s, hipY - 20 * s, ox - 18 * s, hipY + 5 * s);
+      // Bottom of squatting butt nestled right above nozzle
+      ctx.quadraticCurveTo(ox + 4 * s, hipY + 10 * s, ox + 22 * s, hipY + 3 * s);
+      // Underside of thigh angling cleanly up-forward to knee
+      ctx.quadraticCurveTo(ox + 46 * s, hipY - 4 * s, kneeX - 6 * s, kneeY + 15 * s);
+      // Rounded kneecap curving cleanly into shin
       ctx.bezierCurveTo(kneeX + 16 * s, kneeY + 14 * s, kneeX + 20 * s, kneeY - 12 * s, kneeX + 4 * s, kneeY - 18 * s);
       // Top of thigh back to hip crease
-      ctx.quadraticCurveTo(ox + 44 * s, hipY - 32 * s, ox + 28 * s, hipY - 42 * s);
-      // Front torso curving gently forward toward top fade
-      ctx.bezierCurveTo(ox + 38 * s + leanForward * 0.4, hipY - 86 * s, ox + 42 * s + leanForward * 0.8, cropTopY + 28, ox + 36 * s + leanForward * 0.8, cropTopY);
+      ctx.quadraticCurveTo(ox + 42 * s, hipY - 30 * s, ox + 26 * s, hipY - 40 * s);
+      // Forward-leaning chest/belly rising into smooth top fade
+      ctx.bezierCurveTo(ox + 36 * s + leanForward * 0.4, hipY - 86 * s, ox + 40 * s + leanForward * 0.75, cropTopY + 30, ox + 34 * s + leanForward * 0.75, cropTopY);
       ctx.closePath();
       ctx.fill();
+      if (isDarkScene) ctx.stroke();
 
-      // 2. Smooth shin + softly gathered trousers + clean side-profile shoe on footrest
+      // 2. Grounded lower leg + gathered ankle trousers + flat sneaker planted solidly on footrest deck!
       ctx.beginPath();
-      ctx.moveTo(kneeX - 10 * s, kneeY + 12 * s);
-      ctx.lineTo(kneeX + 14 * s, kneeY + 6 * s);
-      ctx.bezierCurveTo(kneeX + 18 * s, kneeY + 34 * s, ankleX + 16 * s, floorY - 34 * s, ankleX + 14 * s, floorY - 13 * s);
-      // Shoe upper + rounded toe
-      ctx.bezierCurveTo(ankleX + 28 * s, floorY - 10 * s, ankleX + 36 * s, floorY - 3 * s, ankleX + 26 * s, floorY + 1);
-      ctx.lineTo(ankleX - 16 * s, floorY + 1);
-      ctx.quadraticCurveTo(ankleX - 22 * s, floorY, ankleX - 18 * s, floorY - 13 * s);
-      // Calf back curve
-      ctx.bezierCurveTo(ankleX - 20 * s, floorY - 36 * s, kneeX - 18 * s, kneeY + 36 * s, kneeX - 10 * s, kneeY + 12 * s);
+      ctx.moveTo(kneeX - 10 * s, kneeY + 11 * s);
+      ctx.lineTo(kneeX + 13 * s, kneeY + 5 * s);
+      ctx.bezierCurveTo(kneeX + 17 * s, kneeY + 30 * s, ankleX + 14 * s, floorY - 26 * s, ankleX + 11 * s, floorY - 11 * s);
+      // Flat sneaker resting solidly across footrest plate (zero gap!)
+      ctx.bezierCurveTo(ankleX + 24 * s, floorY - 9 * s, ankleX + 34 * s, floorY - 4 * s, ankleX + 29 * s, floorY + 1);
+      ctx.lineTo(ankleX - 18 * s, floorY + 1);
+      ctx.quadraticCurveTo(ankleX - 24 * s, floorY, ankleX - 18 * s, floorY - 11 * s);
+      // Calf back curve cleanly tucked behind knee
+      ctx.bezierCurveTo(ankleX - 20 * s, floorY - 28 * s, kneeX - 18 * s, kneeY + 32 * s, kneeX - 10 * s, kneeY + 11 * s);
       ctx.closePath();
       ctx.fill();
+      if (isDarkScene) ctx.stroke();
 
       // Subtle trouser fold highlights near ankle
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.strokeStyle = isDarkScene ? 'rgba(226, 232, 240, 0.30)' : 'rgba(255, 255, 255, 0.16)';
       ctx.lineWidth = 1.6 * s;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(ankleX - 14 * s, floorY - 22 * s);
-      ctx.quadraticCurveTo(ankleX, floorY - 16 * s, ankleX + 12 * s, floorY - 23 * s);
+      ctx.moveTo(ankleX - 14 * s, floorY - 18 * s);
+      ctx.quadraticCurveTo(ankleX, floorY - 13 * s, ankleX + 11 * s, floorY - 19 * s);
       ctx.stroke();
       ctx.restore();
 
       // 3. Sculpted tapered arm resting forearm cleanly across knee
       const shX = ox + 12 * s + leanForward * 0.5;
-      const shY = cropTopY + 18;
+      const shY = Math.max(cropTopY + 6, hipY - 112 * s);
       const elX = kneeX - 12 * s;
       const elY = kneeY - 16 * s;
-      const hdX = kneeX + 22 * s;
+      const hdX = kneeX + 20 * s;
       const hdY = kneeY - 26 * s;
 
       ctx.beginPath();
@@ -8126,8 +8327,9 @@ class WellPoopGame {
       ctx.quadraticCurveTo(shX + 18 * s, (shY + elY) * 0.45, shX + 11 * s, shY);
       ctx.closePath();
       ctx.fill();
+      if (isDarkScene) ctx.stroke();
 
-      this.drawSilhouetteReactions(ctx, ox + 28 * s, pf.hudBottom + 36, pf);
+      this.drawSilhouetteReactions(ctx, ox + 28 * s, hudEdge + 34, pf);
     } else {
       // ---- ZOOMED-IN SEATED SILHOUETTE (clean anatomical cartoon proportions, facing right!) ----
       // Naturally hunched seated torso -> butt -> full thigh -> rounded knee -> anatomical bare calf
@@ -8144,7 +8346,7 @@ class WellPoopGame {
       const kneeY = seatY - 17 * s;
       // Gentle forward stance keeps calf & pants clearly away from toilet porcelain AND left of right slider
       const ankleX = kneeX + 14 * s;
-      const cropTopY = pf.hudBottom - 26;
+      const cropTopY = hudEdge;
 
       // Dropped trousers gathered softly around the LOWER half of the calf & ankles (like reference!)
       const pantsTopY = seatY + 68 * s;
@@ -8196,6 +8398,7 @@ class WellPoopGame {
       );
       ctx.closePath();
       ctx.fill();
+      if (isDarkScene) ctx.stroke();
 
       // 2. Softly bunched dropped trousers around lower calf/ankles + sleek sneaker on floor
       ctx.beginPath();
@@ -8234,6 +8437,7 @@ class WellPoopGame {
       );
       ctx.closePath();
       ctx.fill();
+      if (isDarkScene) ctx.stroke();
 
       // Subtle trouser cuff & gathered fabric crease lines
       ctx.save();
