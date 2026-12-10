@@ -1093,7 +1093,7 @@ class WellPoopGame {
           <div class="level-meta">
             <div class="story-card-timeplace">${lvl.timePlace || ''}</div>
             <div class="level-title">${lvl.title}</div>
-            <div class="level-sub">${unlocked ? lvl.subtitle : `上一章需達 C 級（${passScore} 分以上）先可解鎖`}</div>
+            <div class="level-sub">${unlocked ? lvl.subtitle : `上一章需達 B 級（${passScore} 分以上）先可解鎖`}</div>
             <div class="level-tags">
               <span>${stool.emoji} ${stool.name}</span>
               <span>${toilet.name}</span>
@@ -1345,7 +1345,7 @@ class WellPoopGame {
   }
 
   getStoryPassScore() {
-    return 900; // C 級或以上先算過關並解鎖下一章！
+    return 1350; // B 級或以上先算過關並解鎖下一章！
   }
 
   isStoryChapterPassed(idx) {
@@ -1426,7 +1426,7 @@ class WellPoopGame {
       <span>目標 ${lvl.targetGrams}g</span>
       <span>🎯 評分目標 ${lvl.parTime}s</span>
       <span>⏳ 最長 ${lvl.timeLimit}s</span>
-      <span>✅ 過關需 C 級（${this.getStoryPassScore()}分+）</span>
+      <span>✅ 過關需 B 級（${this.getStoryPassScore()}分+）</span>
     `;
     this.dom.storyTip.textContent = `💡 攻略貼士：${lvl.tip}`;
 
@@ -4620,7 +4620,7 @@ class WellPoopGame {
     this.dom.resRank.textContent = sc.rank;
     this.dom.resRank.className = `result-rank rank-${sc.rank.replace('+', 'plus')}`;
     this.dom.resTitle.textContent =
-      (this.mode === 'campaign' && !storyRunPassed) ? `未過關！（需 C 級 ${passScore} 分）` :
+      (this.mode === 'campaign' && !storyRunPassed) ? `未過關！（需 B 級 ${passScore} 分）` :
       sc.volRatio < 0.05 ? '齋坐冇出貨・零分收場！' :
       sc.splashPts < 0 ? '水花四濺・倒扣慘敗！' :
       this.finishReason === 'timeout' ? '時間到！沖廁結算' :
@@ -4636,7 +4636,7 @@ class WellPoopGame {
       this.dom.resNextRank.classList.remove('top-rank', 'locked-warn');
       if (this.mode === 'campaign' && !storyChapterPassed) {
         const gap = Math.max(1, passScore - sc.total);
-        this.dom.resNextRank.textContent = `🔒 需達 C 級（${passScore} 分）先可解鎖下一章（仲差 ${gap} 分）`;
+        this.dom.resNextRank.textContent = `🔒 需達 B 級（${passScore} 分）先可解鎖下一章（仲差 ${gap} 分）`;
         this.dom.resNextRank.classList.add('locked-warn');
       } else if (sc.nextRank) {
         const floorNote = sc.rawTotal < 0 ? '（總分最低保底 0 分）· ' : '';
