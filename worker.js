@@ -4,7 +4,7 @@ import {
   WATER_DEPTHS,
   TITLE_CATALOG,
   getTitleById,
-} from '../levels.js';
+} from './levels.js';
 
 function cleanName(raw, fallback = '朋友') {
   const s = (raw || '').replace(/[\r\n\t<>]/g, '').trim().slice(0, 12);
@@ -92,72 +92,73 @@ function buildDynamicMeta(url) {
   return null;
 }
 
-export async function onRequestGet(context) {
-  const url = new URL(context.request.url);
-  const meta = buildDynamicMeta(url);
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const meta = request.method === 'GET' ? buildDynamicMeta(url) : null;
 
-  // Fast pass-through for normal visits without share query parameters
-  if (!meta) {
-    return context.next();
-  }
+    const response = await env.ASSETS.fetch(request);
+    if (!meta) {
+      return response;
+    }
 
-  const response = await context.next();
-  const contentType = response.headers.get('content-type') || '';
-  if (!contentType.includes('text/html')) {
-    return response;
-  }
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('text/html')) {
+      return response;
+    }
 
-  const pageUrl = url.toString();
-  const previewImgUrl = `${url.origin}/assets/preview.jpg?v=2`;
+    const pageUrl = url.toString();
+    const previewImgUrl = `${url.origin}/assets/preview.jpg?v=2`;
 
-  const rewriter = new HTMLRewriter()
-    .on('title', {
-      element(el) {
-        el.setInnerContent(meta.title);
-      },
-    })
-    .on('meta[property="og:title"]', {
-      element(el) {
-        el.setAttribute('content', meta.ogTitle);
-      },
-    })
-    .on('meta[property="og:description"]', {
-      element(el) {
-        el.setAttribute('content', meta.ogDesc);
-      },
-    })
-    .on('meta[property="og:url"]', {
-      element(el) {
-        el.setAttribute('content', pageUrl);
-      },
-    })
-    .on('meta[property="og:image"]', {
-      element(el) {
-        el.setAttribute('content', previewImgUrl);
-      },
-    })
-    .on('meta[name="twitter:title"]', {
-      element(el) {
-        el.setAttribute('content', meta.ogTitle);
-      },
-    })
-    .on('meta[name="twitter:description"]', {
-      element(el) {
-        el.setAttribute('content', meta.ogDesc);
-      },
-    })
-    .on('meta[name="twitter:image"]', {
-      element(el) {
-        el.setAttribute('content', previewImgUrl);
-      },
+    const rewriter = new HTMLRewriter()
+      .on('title', {
+        element(el) {
+          el.setInnerContent(meta.title);
+        },
+      })
+      .on('meta[property="og:title"]', {
+        element(el) {
+          el.setAttribute('content', meta.ogTitle);
+        },
+      })
+      .on('meta[property="og:description"]', {
+        element(el) {
+          el.setAttribute('content', meta.ogDesc);
+        },
+      })
+      .on('meta[property="og:url"]', {
+        element(el) {
+          el.setAttribute('content', pageUrl);
+        },
+      })
+      .on('meta[property="og:image"]', {
+        element(el) {
+          el.setAttribute('content', previewImgUrl);
+        },
+      })
+      .on('meta[name="twitter:title"]', {
+        element(el) {
+          el.setAttribute('content', meta.ogTitle);
+        },
+      })
+      .on('meta[name="twitter:description"]', {
+        element(el) {
+          el.setAttribute('content', meta.ogDesc);
+        },
+      })
+      .on('meta[name="twitter:image"]', {
+        element(el) {
+          el.setAttribute('content', previewImgUrl);
+        },
+      });
+
+    const transformed = rewriter.transform(response);
+    const headers = new Headers(transformed.headers);
+    headers.set('Cache-Control', 'public, max-age=300');
+    return new Response(transformed.body, {
+      status: transformed.status,
+      statusText: transformed.statusText,
+      headers,
     });
-
-  const transformed = rewriter.transform(response);
-  const headers = new Headers(transformed.headers);
-  headers.set('Cache-Control', 'public, max-age=300');
-  return new Response(transformed.body, {
-    status: transformed.status,
-    statusText: transformed.statusText,
-    headers,
-  });
-}
+  },
+};
