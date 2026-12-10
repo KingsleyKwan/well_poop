@@ -1284,13 +1284,13 @@ class WellPoopGame {
       const minPct = Math.max(25, Math.round((this.stool.minAperture + 0.10) * 100));
       el.classList.add('step-open');
       this.dom.coachStepPill.textContent = '🎓 新手教學 · 1 / 3（計時暫停）';
-      this.dom.coachSkipBtn.textContent = '略過';
+      this.dom.coachSkipBtn.textContent = '跳過';
       this.dom.coachTitle.textContent = '👈 先點／拉高左邊「開合」到綠色區！';
       this.dom.coachDesc.textContent = `推到綠色區（約 ${minPct}%）打開出口，放手會自動固定；睇教學期間唔會扣時間！`;
     } else if (this.tutorialStep === 'push') {
       el.classList.add('step-push');
       this.dom.coachStepPill.textContent = '🎓 新手教學 · 2 / 3（計時暫停）';
-      this.dom.coachSkipBtn.textContent = '略過';
+      this.dom.coachSkipBtn.textContent = '跳過';
       this.dom.coachTitle.textContent = `👉 輕推右邊「力度」到綠色區（25–${safeMaxPct}%）`;
       this.dom.coachDesc.textContent = '切忌拉入紅區！輕力慢慢擠出先唔會飛墜濺水，出貨後正式計時！';
     } else if (this.tutorialStep === 'pinch') {
@@ -1563,7 +1563,7 @@ class WellPoopGame {
     const toilet = TOILET_DESIGNS[this.customConfig.toilet];
     const depth = WATER_DEPTHS[this.customConfig.waterDepth];
     this.setupRound({
-      title: `自由實驗 · ${stool.name} × ${toilet.name}`,
+      title: `自由配搭 · ${stool.name} × ${toilet.name}`,
       stoolId: stool.id,
       toiletId: toilet.id,
       waterDepthId: depth.id,
@@ -2138,7 +2138,7 @@ class WellPoopGame {
       if (this.severeTurbTimer <= 0) {
         if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
         this.sound.playEasterEgg();
-        this.addFloatingText(pf.nozzleX, pf.nozzleY - 14, '✈️ 氣流過咗！三萬呎生還 +99分!', '#0284C7');
+        this.addFloatingText(pf.nozzleX, pf.nozzleY - 14, '✈️ 氣流過咗！三萬呎生還 +99分！', '#0284C7');
       }
     }
 
@@ -2523,36 +2523,51 @@ class WellPoopGame {
       el.classList.remove('alert');
     };
 
+    const stepNum = (key) => {
+      const idx = phases.indexOf(key);
+      return idx >= 0 ? `${idx + 1}.` : '';
+    };
+
     setStep(this.dom.stepBidet, 'bidet', !hasBidet);
+    if (this.dom.stepBidet && hasBidet) {
+      this.dom.stepBidet.textContent = `${stepNum('bidet')}🫧 洗屁股`;
+    }
     if (this.dom.arrowBidet) this.dom.arrowBidet.classList.toggle('hidden', !hasBidet);
 
     setStep(this.dom.stepWipe, 'wipe');
     if (this.dom.stepWipe) {
       if (this.ritualPhase === 'no_paper') {
-        this.dom.stepWipe.textContent = '😱 無廁紙!';
+        this.dom.stepWipe.textContent = '😱 無廁紙！';
         this.dom.stepWipe.classList.add('alert');
       } else {
-        this.dom.stepWipe.textContent = hasBidet ? '🧻 抹乾' : '1.🧻 抹紙';
+        this.dom.stepWipe.textContent = hasBidet ? `${stepNum('wipe')}🧻 抹乾` : `${stepNum('wipe')}🧻 抹紙`;
       }
     }
     setStep(this.dom.stepStand, 'stand');
+    if (this.dom.stepStand) {
+      this.dom.stepStand.textContent = `${stepNum('stand')}🧍 企起身`;
+    }
     setStep(this.dom.stepLid, 'lid', skipLid);
+    if (this.dom.stepLid && !skipLid) {
+      this.dom.stepLid.textContent = `${stepNum('lid')}🚽 閂廁板`;
+    }
     if (this.dom.stepLid && this.dom.stepLid.previousElementSibling) {
       this.dom.stepLid.previousElementSibling.classList.toggle('hidden', skipLid);
     }
     setStep(this.dom.stepFlush, 'ready_flush');
     if (this.dom.stepFlush) {
+      const fNum = stepNum('ready_flush');
       if (this.ritualPhase === 'no_water') {
-        this.dom.stepFlush.textContent = '🚱 無水!';
+        this.dom.stepFlush.textContent = '🚱 無水！';
         this.dom.stepFlush.classList.add('alert');
       } else if (this.toilet.needsBucketFlush) {
-        this.dom.stepFlush.textContent = '🪣 倒水沖';
+        this.dom.stepFlush.textContent = `${fNum}🪣 倒水沖`;
       } else if (this.toilet.isOpenSea) {
-        this.dom.stepFlush.textContent = '🌊 退潮走';
+        this.dom.stepFlush.textContent = `${fNum}🌊 退潮走`;
       } else if (this.toilet.isPortaPotty) {
-        this.dom.stepFlush.textContent = '🏃 衝去起跑';
+        this.dom.stepFlush.textContent = `${fNum}🏃 衝去起跑`;
       } else {
-        this.dom.stepFlush.textContent = '🌀 沖廁';
+        this.dom.stepFlush.textContent = `${fNum}🌀 沖廁`;
       }
     }
 
@@ -2589,7 +2604,7 @@ class WellPoopGame {
       this.dom.ritualDesc.textContent = '🇯🇵 日式智能免治馬桶專屬程序：先用溫水自動洗淨屁股～';
       btn.textContent = '🫧 撳掣溫水洗屁股！';
       btn.classList.add('step-bidet-btn');
-      this.dom.hudTip.textContent = `🫧 排便時間已鎖定 ${this.elapsed.toFixed(2)}s！先享受日式免治洗屁股～`;
+      this.dom.hudTip.textContent = `🫧 排出時間已鎖定 ${this.elapsed.toFixed(2)}s！先享受日式免治洗屁股～`;
     } else if (this.ritualPhase === 'wipe') {
       const rem = Math.max(0, this.wipesNeeded - this.wipesDone);
       const stoolHint = hasBidet
@@ -2604,7 +2619,7 @@ class WellPoopGame {
         ? '🧻 印乾水漬（1 張）'
         : `🧻 抹一張廁紙（${this.wipesDone} / ${this.wipesNeeded} · 剩 ${rem} 次）`;
       btn.classList.add('step-wipe-btn');
-      this.dom.hudTip.textContent = `🧻 排便時間已鎖定 ${this.elapsed.toFixed(2)}s！先欣賞作品再抹紙～`;
+      this.dom.hudTip.textContent = `🧻 排出時間已鎖定 ${this.elapsed.toFixed(2)}s！先欣賞作品再抹紙～`;
     } else if (this.ritualPhase === 'stand') {
       this.dom.ritualDesc.textContent = '✨ 搞掂晒！企起身拉返條褲先～（可撳掣或向上掃）';
       btn.textContent = '🧍 企起身（拉返條褲！）';
@@ -2624,12 +2639,12 @@ class WellPoopGame {
         btn.classList.add('step-bucket-btn');
         this.dom.hudTip.textContent = '🪣 拎起紅膠桶倒水沖廁！';
       } else if (this.toilet.isOpenSea) {
-        this.dom.ritualDesc.textContent = '🌊 企起身啦！交俾海浪退潮帶走大自然嘅禮物～';
+        this.dom.ritualDesc.textContent = '🌊 企起身啦！交畀海浪退潮帶走大自然嘅禮物～';
         btn.textContent = '🌊 睇海浪退潮收工！';
         btn.classList.add('step-flush-btn');
         this.dom.hudTip.textContent = '🌊 準備等海浪帶走作品！';
       } else if (this.toilet.isPortaPotty) {
-        this.dom.ritualDesc.textContent = '🏃‍♂️ 流動廁所唔駛沖水！快啲推門出去趕馬拉松起跑！';
+        this.dom.ritualDesc.textContent = '🏃‍♂️ 流動廁所唔使沖水！快啲推門出去趕馬拉松起跑！';
         btn.textContent = '🏃‍♂️ 推門衝去起跑線！';
         btn.classList.add('step-stand-btn');
         this.dom.hudTip.textContent = '🏃‍♂️ 搞掂！衝出流動廁所去起跑！';
@@ -3352,7 +3367,7 @@ class WellPoopGame {
             if (!this.cornDiscovered) {
               this.cornDiscovered = true;
               this.sound.playEasterEgg();
-              this.addFloatingText(pf.nozzleX, pf.nozzleY + 18, '🌽 隱藏彩蛋！昨晚食過粟米粒！！', '#CA8A04');
+              this.addFloatingText(pf.nozzleX, pf.nozzleY + 18, '🌽 隱藏彩蛋！尋晚食過粟米粒！！', '#CA8A04');
             }
           }
         }
@@ -4099,9 +4114,9 @@ class WellPoopGame {
 
           const ptsLost = Math.round(dmg * 11);
           if (this.totalSplashDamage > 55) {
-            this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, `💦 濕透倒扣 -${ptsLost}分!`, '#EF4444');
+            this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, `💦 濕透倒扣 -${ptsLost}分！`, '#EF4444');
           } else {
-            this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, `💦 彈中身體 -${ptsLost}分!`, '#EA580C');
+            this.addFloatingText(playfield.nozzleX, playfield.buttDangerY - 14, `💦 彈中身體 -${ptsLost}分！`, '#EA580C');
           }
         }
         this.droplets.splice(i, 1);
@@ -4684,7 +4699,7 @@ class WellPoopGame {
       if (sc.eggBonusPts > 0) {
         const eggParts = [];
         if (this.enokiDiscovered) eggParts.push('🍄 原條金菇「聽日見」(+88)');
-        if (this.cornDiscovered) eggParts.push('🌽 昨晚粒粒粟米 (+77)');
+        if (this.cornDiscovered) eggParts.push('🌽 尋晚粒粒粟米 (+77)');
         if (this.dragonfruitAnnounced) eggParts.push('🐉 紅肉火龍果紅屎 (+85)');
         if (this.severeTurbTriggered) eggParts.push('✈️🌩️ 三萬呎劇烈氣流 (+99)');
         if (this.blackoutTriggered) eggParts.push('🔦 突然停電摸黑頂住 (+78)');
@@ -4727,7 +4742,7 @@ class WellPoopGame {
       } else if (sc.volRatio < 0.95) {
         nextTip = '💡 下次做法：排清 ≥95% 先撳「完事」，可以拎滿份量分同快過目標加分！';
       } else if (sc.elapsedCs > sc.parCs) {
-        nextTip = `💡 下次做法：已經零水花！下次保持貼水緩降同時稍穩喺綠區上限（約 ${safeMaxPct}%），快過 ${this.parTime} 秒每 0.01 秒仲有 +1 分！`;
+        nextTip = `💡 下次做法：已經零水花！下次保持貼水緩降，同時穩住喺綠區上限（約 ${safeMaxPct}%），快過 ${this.parTime} 秒每 0.01 秒仲有 +1 分！`;
       } else {
         nextTip = '🌟 手法完美！已經完全掌握「貼水緩降」零水花秘訣，快啲分享戰績挑機或者試其他馬桶！';
         isGreat = true;
@@ -4964,7 +4979,7 @@ class WellPoopGame {
           ? '🎲 即場隨機'
           : this.mode === 'campaign'
             ? `🎯 ${CAMPAIGN_LEVELS[this.currentLevelIdx].title}`
-            : '🧪 自由實驗';
+            : '🧪 自由配搭';
     const modeFit = fitText(modeTag, 380, 21, 16, '700');
     const modeW = Math.min(410, ctx.measureText(modeFit.text).width + 34);
     rr(W - 68 - modeW, 53, modeW, 46, 23);
@@ -5097,7 +5112,7 @@ class WellPoopGame {
       },
       {
         label: this.splashHits === 0 ? '💧 乾爽度' : '💦 水花',
-        val: this.splashHits === 0 ? '零水花!' : `彈中 ${this.splashHits}次`,
+        val: this.splashHits === 0 ? '零水花！' : `彈中 ${this.splashHits}次`,
         bg: this.splashHits === 0 ? '#ECFDF5' : '#FEF2F2',
         border: this.splashHits === 0 ? '#6EE7B7' : '#FCA5A5',
         valCol: this.splashHits === 0 ? '#047857' : '#B91C1C',
@@ -6101,7 +6116,7 @@ class WellPoopGame {
     this.dom.hudStrainFill.style.width = `${Math.round(this.strain)}%`;
     if (this.dom.hudStrainPct) {
       this.dom.hudStrainPct.textContent = this.overstrainedTimer > 0
-        ? '抽筋!'
+        ? '抽筋！'
         : `${Math.round(this.strain)}%`;
     }
     this.dom.hudStrainWrap.classList.toggle('hot', this.strain > 65 || this.overstrainedTimer > 0);
@@ -6131,7 +6146,7 @@ class WellPoopGame {
         this.dom.hudTip.classList.add('tip-warn');
         this.dom.hudTip.classList.remove('tip-good');
       } else if (this.livePaceState === 'too_fast') {
-        this.dom.hudTip.textContent = `⚠️ 太快就快濺水！快收細右邊力度（≤${safeMaxPct}%）「貼水緩降」！`;
+        this.dom.hudTip.textContent = `⚠️ 太快就會濺水！快收細右邊力度（≤${safeMaxPct}%）「貼水緩降」！`;
         this.dom.hudTip.classList.add('tip-warn');
         this.dom.hudTip.classList.remove('tip-good');
       } else if (this.livePaceState === 'good_gentle') {
@@ -6364,7 +6379,7 @@ class WellPoopGame {
       ctx.fillStyle = '#C2410C';
       ctx.font = '800 11px "Noto Sans TC", sans-serif';
       ctx.textAlign = 'center';
-      const txt = this.toilet.id === 'marathon' ? '✊ 快啲啦就起跑啦！' : '✊ 叩叩叩！幾耐呀？';
+      const txt = this.toilet.id === 'marathon' ? '✊ 快啲啦，就起跑啦！' : '✊ 叩叩叩！幾耐呀？';
       ctx.fillText(txt, bx + bw / 2, by + 19);
       ctx.restore();
     }
@@ -6773,7 +6788,7 @@ class WellPoopGame {
           ctx.fillStyle = urgent ? '#DC2626' : '#B45309';
           ctx.font = '800 12px "Noto Sans TC", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('?! 拍!', 0, 0);
+          ctx.fillText('?! 拍！', 0, 0);
 
           // Shrinking reaction-window bar inside bottom of bubble
           ctx.fillStyle = 'rgba(0,0,0,0.12)';
@@ -6841,7 +6856,7 @@ class WellPoopGame {
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = '#FFFFFF';
-      const stamp = this.roachSwatHit ? '💥 啪！KO!' : '💨 拍空!';
+      const stamp = this.roachSwatHit ? '💥 啪！KO!' : '💨 拍空！';
       ctx.strokeText(stamp, 0, -24 - tNorm * 10);
       ctx.fillStyle = this.roachSwatHit ? '#DC2626' : '#64748B';
       ctx.fillText(stamp, 0, -24 - tNorm * 10);
@@ -8144,7 +8159,7 @@ class WellPoopGame {
     ctx.font = '900 11px "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
-    ctx.fillText('😱 無晒紙!', 0, -26);
+    ctx.fillText('😱 無晒紙！', 0, -26);
 
     ctx.restore();
   }
