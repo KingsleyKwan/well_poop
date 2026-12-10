@@ -359,6 +359,7 @@ class WellPoopGame {
       hudDryness: document.getElementById('hud-dryness'),
       hudDrynessFill: document.getElementById('hud-dryness-fill'),
       hudStrainFill: document.getElementById('hud-strain-fill'),
+      hudStrainPct: document.getElementById('hud-strain-pct'),
       hudStrainWrap: document.getElementById('hud-strain-wrap'),
       hudMood: document.getElementById('hud-mood'),
       hudTip: document.getElementById('hud-tip'),
@@ -421,6 +422,7 @@ class WellPoopGame {
       resEggTitle: document.getElementById('res-egg-title'),
       resEggVal: document.getElementById('res-egg-val'),
       resEggPts: document.getElementById('res-egg-pts'),
+      resNextTip: document.getElementById('res-next-tip'),
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
       resStoryFinaleBtn: document.getElementById('res-story-finale-btn'),
@@ -1121,8 +1123,8 @@ class WellPoopGame {
       <span>${stoolShortTag}</span>
       <span>${depth.name}</span>
       <span>目標 ${ch.targetGrams}g</span>
-      <span>🎯 達標 ${ch.parTime}s</span>
-      <span>⏳ 限時 ${ch.timeLimit}s</span>
+      <span>🎯 評分目標 ${ch.parTime}s</span>
+      <span>⏳ 最長 ${ch.timeLimit}s</span>
     `;
   }
 
@@ -1142,8 +1144,8 @@ class WellPoopGame {
       <span>${stoolShortTag}</span>
       <span>${depth.name}</span>
       <span>目標 ${d.targetGrams}g</span>
-      <span>🎯 達標 ${d.parTime}s</span>
-      <span>⏳ 限時 ${d.timeLimit}s</span>
+      <span>🎯 評分目標 ${d.parTime}s</span>
+      <span>⏳ 最長 ${d.timeLimit}s</span>
     `;
     this.dom.dailyComboDesc.textContent = `${stool.desc} ${toilet.desc}`;
 
@@ -1273,14 +1275,14 @@ class WellPoopGame {
       el.classList.add('step-open');
       this.dom.coachStepPill.textContent = '🎓 新手教學 · 1 / 3（計時暫停）';
       this.dom.coachSkipBtn.textContent = '略過';
-      this.dom.coachTitle.textContent = '👈 先點／拉高左邊「開閂」到綠色區！';
+      this.dom.coachTitle.textContent = '👈 先點／拉高左邊「開合」到綠色區！';
       this.dom.coachDesc.textContent = `推到綠色區（約 ${minPct}%）打開出口，放手會自動固定；睇教學期間唔會扣時間！`;
     } else if (this.tutorialStep === 'push') {
       el.classList.add('step-push');
       this.dom.coachStepPill.textContent = '🎓 新手教學 · 2 / 3（計時暫停）';
       this.dom.coachSkipBtn.textContent = '略過';
       this.dom.coachTitle.textContent = `👉 輕推右邊「力度」到綠色區（25–${safeMaxPct}%）`;
-      this.dom.coachDesc.textContent = '切忌拉爆！輕力慢慢擠出先唔會飛墜濺水，出貨後正式計時！';
+      this.dom.coachDesc.textContent = '切忌拉入紅區！輕力慢慢擠出先唔會飛墜濺水，出貨後正式計時！';
     } else if (this.tutorialStep === 'pinch') {
       el.classList.add('step-pinch');
       this.dom.coachStepPill.textContent = '🌊 貼水緩降教學 · 3 / 3';
@@ -1318,7 +1320,7 @@ class WellPoopGame {
     if (this.elapsed >= 3.5 && this.outputGrams < 2 && this.dom.hudTip) {
       const minOpen = Math.max(0.16, this.stool.minAperture + 0.02);
       if (this.aperture < minOpen) {
-        this.dom.hudTip.textContent = `👈 提示：先點／拉高左邊「開閂」到綠色區（${Math.round(minOpen * 100)}%+），出口開咗先出到貨！`;
+        this.dom.hudTip.textContent = `👈 提示：先點／拉高左邊「開合」到綠色區（${Math.round(minOpen * 100)}%+），出口開咗先出到貨！`;
       } else if (this.force < 0.12) {
         this.dom.hudTip.textContent = '👉 提示：左邊開好啦！輕推右邊「力度」到綠色區即刻順暢出貨！';
       }
@@ -1387,8 +1389,8 @@ class WellPoopGame {
       <span>${stoolShortTag}</span>
       <span>${toilet.isDryPit ? '無水乾坑' : depth.name}</span>
       <span>目標 ${lvl.targetGrams}g</span>
-      <span>🎯 達標 ${lvl.parTime}s</span>
-      <span>⏳ 限時 ${lvl.timeLimit}s</span>
+      <span>🎯 評分目標 ${lvl.parTime}s</span>
+      <span>⏳ 最長 ${lvl.timeLimit}s</span>
     `;
     this.dom.storyTip.textContent = `💡 攻略貼士：${lvl.tip}`;
 
@@ -4585,6 +4587,27 @@ class WellPoopGame {
       }
     }
 
+    // Actionable next-run coaching tip tailored to the exact reason points were lost (or mastered!)
+    if (this.dom.resNextTip) {
+      const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
+      let nextTip = '';
+      let isGreat = false;
+      if (this.splashHits >= 1 && !this.toilet.isDryPit) {
+        nextTip = `💡 下次做法：左邊「開合」留喺綠色區，右邊「力度」保持 25–${safeMaxPct}% 貼水慢慢落（唔好拉入紅區），零水花即多拎 +500 分！`;
+      } else if (this.overstrainCount >= 1) {
+        nextTip = '💡 下次做法：留意頂部「腹壓 %」，就快 100% 時記得放鬆右邊力度唞一唞，唔會抽筋斷屎！';
+      } else if (sc.volRatio < 0.95) {
+        nextTip = '💡 下次做法：排清 ≥95% 先撳「完事」，可以拎滿份量分同快過目標加分！';
+      } else if (sc.elapsedCs > sc.parCs) {
+        nextTip = `💡 下次做法：已經零水花！下次保持貼水緩降同時稍穩喺綠區上限（約 ${safeMaxPct}%），快過 ${this.parTime} 秒每 0.01 秒仲有 +1 分！`;
+      } else {
+        nextTip = '🌟 手法完美！已經完全掌握「貼水緩降」零水花秘訣，快啲分享戰績挑機或者試其他馬桶！';
+        isGreat = true;
+      }
+      this.dom.resNextTip.textContent = nextTip;
+      this.dom.resNextTip.classList.toggle('tip-great', isGreat);
+    }
+
     if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
       this.dom.resNextBtn.classList.remove('hidden');
       this.dom.resNextBtn.textContent = '下一章 →';
@@ -5941,6 +5964,11 @@ class WellPoopGame {
     this.dom.hudDrynessFill.classList.toggle('danger', this.dryness < 60);
 
     this.dom.hudStrainFill.style.width = `${Math.round(this.strain)}%`;
+    if (this.dom.hudStrainPct) {
+      this.dom.hudStrainPct.textContent = this.overstrainedTimer > 0
+        ? '抽筋!'
+        : `${Math.round(this.strain)}%`;
+    }
     this.dom.hudStrainWrap.classList.toggle('hot', this.strain > 65 || this.overstrainedTimer > 0);
     this.dom.hudMood.textContent = this.expression;
 
@@ -8237,7 +8265,7 @@ class WellPoopGame {
       active: this.leftPointerId !== null || this.keys.w || this.keys.s,
       labelTop: '張大',
       labelBottom: '✂️夾斷',
-      title: '開閂',
+      title: '開合',
       pctText: `${Math.round(this.aperture * 100)}%`,
       fillColor: '#F59E0B',
       fillTopColor: '#F97316',
@@ -8261,7 +8289,7 @@ class WellPoopGame {
       width: trackW,
       value: this.force,
       active: this.rightPointerId !== null || this.rightTapHoldTimer > 0 || this.keys.up || this.keys.down,
-      labelTop: '谷盡',
+      labelTop: '⚠️易濺',
       labelBottom: '放鬆',
       title: '力度',
       pctText: `${Math.round(this.force * 100)}%`,

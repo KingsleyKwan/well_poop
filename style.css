@@ -156,7 +156,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .metric-chip {
@@ -166,11 +166,17 @@ body {
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid var(--border-soft);
   border-radius: 999px;
-  padding: 2px 5px;
-  font-size: 10.5px;
+  padding: 2px 4px;
+  font-size: 9.6px;
   color: var(--text-muted);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.hud-used-lbl {
+  font-size: 8.8px;
+  color: var(--text-muted);
+  font-weight: 700;
 }
 
 .metric-chip strong {
@@ -183,8 +189,8 @@ body {
 }
 
 .mood-chip {
-  font-size: 14px;
-  padding: 1px 5px;
+  font-size: 12.5px;
+  padding: 1px 3.5px;
 }
 
 .strain-chip.hot {
@@ -193,8 +199,18 @@ body {
   color: var(--accent-danger);
 }
 
+.strain-chip.hot .strain-pct {
+  color: var(--accent-danger);
+}
+
+.strain-pct {
+  font-size: 9.2px;
+  min-width: 18px;
+  text-align: right;
+}
+
 .mini-bar {
-  width: 24px;
+  width: 14px;
   height: 6px;
   border-radius: 999px;
   background: #E7E5E4;
@@ -209,6 +225,25 @@ body {
   border-radius: 999px;
   background: linear-gradient(90deg, #F59E0B, #EF4444);
   transition: width 0.08s linear;
+}
+
+.res-next-tip {
+  margin: 10px 0 4px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #FFFBEB;
+  border: 1.5px solid #FDE68A;
+  color: #92400E;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.res-next-tip.tip-great {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+  color: #065F46;
 }
 
 .hud-bars-row {

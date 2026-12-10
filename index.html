@@ -45,11 +45,12 @@
         <div class="hud-center-meta">
           <div id="hud-level-title" class="hud-title">第一關 · 晨早舒暢</div>
           <div class="hud-metrics-strip">
-            <span class="metric-chip timer-chip">⏱️ <strong id="hud-timer">0.00s</strong><span id="hud-par-time" class="hud-par-tag">目標16s</span></span>
+            <span class="metric-chip timer-chip">⏱️<span class="hud-used-lbl">已用</span><strong id="hud-timer">0.00s</strong><span id="hud-par-time" class="hud-par-tag">目標16s</span></span>
             <span class="metric-chip mood-chip"><span id="hud-mood">😌</span></span>
-            <span class="metric-chip strain-chip" id="hud-strain-wrap">
+            <span class="metric-chip strain-chip" id="hud-strain-wrap" title="腹壓達 100% 會谷爆氣抽筋失控斷屎，記得適時放鬆">
               <span>腹壓</span>
               <span class="mini-bar"><span id="hud-strain-fill" class="mini-fill strain-fill"></span></span>
+              <strong id="hud-strain-pct" class="strain-pct">0%</strong>
             </span>
           </div>
         </div>
@@ -82,7 +83,7 @@
         </div>
       </div>
 
-      <div id="hud-tip" class="hud-tip">💡 先拉高左邊「開閂」，再拉住右邊「力度」就會出貨！</div>
+      <div id="hud-tip" class="hud-tip">💡 先拉高左邊「開合」，再輕推右邊「力度」綠區貼水緩降！</div>
     </header>
 
     <!-- Airplane Severe Turbulence PA Alert Banner (Hidden Easter Egg!) -->
@@ -145,7 +146,7 @@
         <span id="coach-step-pill" class="coach-step-pill">🎓 新手教學 · 1 / 3</span>
         <button id="coach-skip-btn" class="coach-skip-btn" type="button">略過</button>
       </div>
-      <div id="coach-title" class="coach-title">👈 第一步：點或向上拉左邊「開閂」滑桿！</div>
+      <div id="coach-title" class="coach-title">👈 第一步：點或向上拉左邊「開合」滑桿！</div>
       <div id="coach-desc" class="coach-desc">拉到綠色建議區（30–50%）打開出口，放手會自動固定幅度！</div>
     </div>
 
@@ -171,13 +172,13 @@
         <!-- Quick Visual Control Guide -->
         <div class="guide-strip">
           <div class="guide-item">
-            <span class="guide-key left-key">① 左邊點／拉高</span>
-            <span class="guide-desc">開「開閂」（放手自動固定；拉到底夾斷）</span>
+            <span class="guide-key left-key">① 左邊「開合」</span>
+            <span class="guide-desc">拉到綠區打開出口（放手固定；拉底夾斷）</span>
           </div>
           <div class="guide-divider"></div>
           <div class="guide-item">
-            <span class="guide-key right-key">② 右邊拉／連點</span>
-            <span class="guide-desc">加「力度」擠出（長按更流暢；唔好太大力）</span>
+            <span class="guide-key right-key">② 右邊「力度」</span>
+            <span class="guide-desc">保持綠區貼水緩降（紅區太大力易濺水）</span>
           </div>
         </div>
 
@@ -362,6 +363,8 @@
           </div>
         </div>
 
+        <div id="res-next-tip" class="res-next-tip"></div>
+
         <div class="result-actions">
           <button id="res-retry-btn" class="secondary-btn" type="button">再挑戰</button>
           <button id="res-next-btn" class="primary-cta" type="button">下一章 →</button>
@@ -474,7 +477,7 @@
           <div class="guide-step-card">
             <div class="guide-step-num left-badge">1</div>
             <div class="guide-step-body">
-              <div class="guide-step-title">⭕ 左邊「開閂」滑桿（打開出口）</div>
+              <div class="guide-step-title">⭕ 左邊「開合」滑桿（打開出口）</div>
               <div class="guide-step-desc">點擊或向上拉到綠色建議區（約 30–50%），<strong>放手會自動保持幅度</strong>！拉到最底（&lt;12%）即刻 <strong>✂️ 夾斷</strong>。</div>
             </div>
           </div>
@@ -482,8 +485,8 @@
           <div class="guide-step-card">
             <div class="guide-step-num right-badge">2</div>
             <div class="guide-step-body">
-              <div class="guide-step-title">💪 右邊「力度」滑桿（用力擠出）</div>
-              <div class="guide-step-desc">出口開好之後，向上<strong>拉住</strong>（或者<strong>點擊</strong>）右邊滑桿就會出貨！太大力會爆腹壓抽筋兼彈起大水花。</div>
+              <div class="guide-step-title">💪 右邊「力度」滑桿（綠區貼水緩降）</div>
+              <div class="guide-step-desc">保持喺<strong>綠色安全區（約 25–50%）</strong>令屎尾慢慢貼水入水；拉入上方<strong>紅色區（⚠️易濺）</strong>會飛墜濺水，而且<strong>「腹壓」谷到 100% 會抽筋失控斷屎</strong>，記得適時放鬆！</div>
             </div>
           </div>
 
