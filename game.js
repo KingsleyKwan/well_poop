@@ -168,6 +168,12 @@ class WellPoopGame {
     this.leftPointerId = null;
     this.rightPointerId = null;
     this.keys = { w: false, s: false, up: false, down: false };
+    this.rightPointerDownAt = 0;
+    this.rightTapHoldTimer = 0;
+    this.tutorialActive = false;
+    this.tutorialStep = 'done'; // 'open' | 'push' | 'pinch' | 'done'
+    this.tutorialStep3Timer = 0;
+    this.forceTutorialNextRound = false;
 
     // Physics entities
     this.activePiece = null;
@@ -465,6 +471,19 @@ class WellPoopGame {
       uShareTextBtn: document.getElementById('u-share-text-btn'),
       uShareCopyBtn: document.getElementById('u-share-copy-btn'),
       uShareStatus: document.getElementById('u-share-status'),
+
+      // Interactive Live Tutorial Coach & How-To-Play Guide Modal
+      btnHelp: document.getElementById('btn-help'),
+      tutorialCoach: document.getElementById('tutorial-coach'),
+      coachStepPill: document.getElementById('coach-step-pill'),
+      coachSkipBtn: document.getElementById('coach-skip-btn'),
+      coachTitle: document.getElementById('coach-title'),
+      coachDesc: document.getElementById('coach-desc'),
+      openGuideBtn: document.getElementById('open-guide-btn'),
+      guideModal: document.getElementById('guide-modal'),
+      closeGuideBtn: document.getElementById('close-guide-btn'),
+      guidePracticeBtn: document.getElementById('guide-practice-btn'),
+      guideOkBtn: document.getElementById('guide-ok-btn'),
     };
   }
 
@@ -718,6 +737,40 @@ class WellPoopGame {
     if (this.dom.uShareCopyBtn) {
       this.dom.uShareCopyBtn.addEventListener('click', () => this.copyUniversalText());
     }
+
+    // How-To-Play Guide Modal & Live Interactive Tutorial Coach
+    if (this.dom.openGuideBtn) {
+      this.dom.openGuideBtn.addEventListener('click', () => this.openGuideModal());
+    }
+    if (this.dom.btnHelp) {
+      this.dom.btnHelp.addEventListener('click', () => this.openGuideModal());
+    }
+    if (this.dom.closeGuideBtn) {
+      this.dom.closeGuideBtn.addEventListener('click', () => this.closeGuideModal());
+    }
+    if (this.dom.guideOkBtn) {
+      this.dom.guideOkBtn.addEventListener('click', () => this.closeGuideModal());
+    }
+    if (this.dom.guideModal) {
+      this.dom.guideModal.addEventListener('click', (e) => {
+        if (e.target === this.dom.guideModal) this.closeGuideModal();
+      });
+    }
+    if (this.dom.guidePracticeBtn) {
+      this.dom.guidePracticeBtn.addEventListener('click', () => {
+        this.sound.init();
+        this.closeGuideModal();
+        this.forceTutorialNextRound = true;
+        this.startCampaignLevel(0);
+      });
+    }
+    if (this.dom.coachSkipBtn) {
+      this.dom.coachSkipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.dismissTutorialCoach();
+      });
+    }
+
     if (this.dom.phoneCatchBtn) {
       this.dom.phoneCatchBtn.addEventListener('click', () => {
         this.sound.init();
@@ -850,12 +903,17 @@ class WellPoopGame {
 
     if (isLeft && this.leftPointerId === null) {
       this.leftPointerId = e.pointerId;
-      this.targetAperture = this.yToSliderVal(e.clientY);
+      const val = this.yToSliderVal(e.clientY);
+      // Pulling or tapping near the very bottom (<12%) snaps cleanly shut to pinch off!
+      this.targetAperture = val < 0.12 ? 0 : val;
       try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
       this.hideControlsHint();
     } else if (!isLeft && this.rightPointerId === null) {
       this.rightPointerId = e.pointerId;
-      this.targetForce = this.yToSliderVal(e.clientY);
+      this.rightPointerDownAt = performance.now();
+      this.rightTapHoldTimer = 0;
+      const val = this.yToSliderVal(e.clientY);
+      this.targetForce = val < 0.08 ? 0 : val;
       try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
       this.hideControlsHint();
     }
@@ -865,9 +923,11 @@ class WellPoopGame {
     if (this.state !== 'playing' || this.flushing) return;
     if (this.ritualPhase !== 'poop') return;
     if (e.pointerId === this.leftPointerId) {
-      this.targetAperture = this.yToSliderVal(e.clientY);
+      const val = this.yToSliderVal(e.clientY);
+      this.targetAperture = val < 0.12 ? 0 : val;
     } else if (e.pointerId === this.rightPointerId) {
-      this.targetForce = this.yToSliderVal(e.clientY);
+      const val = this.yToSliderVal(e.clientY);
+      this.targetForce = val < 0.08 ? 0 : val;
     }
   }
 
@@ -890,15 +950,22 @@ class WellPoopGame {
 
     if (e.pointerId === this.leftPointerId) {
       this.leftPointerId = null;
-      // On multi-touch mobile, lifting left thumb naturally pinches shut;
-      // on single-cursor desktop mouse, keep left aperture set so user can drag right slider!
-      if (e.pointerType === 'touch') {
+      // Keep left aperture sticky on both touch and mouse so one-handed players can tap Left to open,
+      // then push Right! Drag/tap down below 12% cleanly snaps shut to pinch off.
+      if (this.targetAperture < 0.12) {
         this.targetAperture = 0;
       }
     } else if (e.pointerId === this.rightPointerId) {
       this.rightPointerId = null;
-      // Releasing right thumb / mouse relaxes pushing force
-      this.targetForce = 0;
+      const heldMs = performance.now() - (this.rightPointerDownAt || 0);
+      // Quick tap on right force slider triggers a smooth 0.65s push pulse so tapping works too;
+      // holding & dragging relaxes immediately on release for precision control!
+      if (heldMs <= 280 && this.targetForce >= 0.15) {
+        this.rightTapHoldTimer = 0.65;
+      } else {
+        this.rightTapHoldTimer = 0;
+        this.targetForce = 0;
+      }
     }
   }
 
@@ -1146,7 +1213,104 @@ class WellPoopGame {
     if (this.dom.titlesModal) this.dom.titlesModal.classList.add('hidden');
     if (this.dom.storyModal) this.dom.storyModal.classList.add('hidden');
     if (this.dom.uShareModal) this.dom.uShareModal.classList.add('hidden');
+    if (this.dom.guideModal) this.dom.guideModal.classList.add('hidden');
+    if (this.dom.tutorialCoach) this.dom.tutorialCoach.classList.add('hidden');
+    this.tutorialActive = false;
     this.renderMenu();
+  }
+
+  openGuideModal() {
+    if (!this.dom.guideModal) return;
+    this.dom.guideModal.classList.remove('hidden');
+    this.dom.guideModal.scrollTop = 0;
+  }
+
+  closeGuideModal() {
+    if (this.dom.guideModal) {
+      this.dom.guideModal.classList.add('hidden');
+    }
+  }
+
+  startTutorialCoach() {
+    this.tutorialActive = true;
+    this.tutorialStep = 'open';
+    this.tutorialStep3Timer = 0;
+    this.renderTutorialCoach();
+    if (this.dom.tutorialCoach) {
+      this.dom.tutorialCoach.classList.remove('hidden');
+    }
+  }
+
+  dismissTutorialCoach() {
+    this.tutorialActive = false;
+    this.tutorialStep = 'done';
+    this.saveData.tutorialDone = true;
+    this.persistSave();
+    if (this.dom.tutorialCoach) {
+      this.dom.tutorialCoach.classList.add('hidden');
+    }
+  }
+
+  renderTutorialCoach() {
+    if (!this.dom.tutorialCoach || !this.tutorialActive) return;
+    const el = this.dom.tutorialCoach;
+    el.classList.remove('step-open', 'step-push', 'step-pinch');
+
+    if (this.tutorialStep === 'open') {
+      const minPct = Math.max(25, Math.round((this.stool.minAperture + 0.10) * 100));
+      el.classList.add('step-open');
+      this.dom.coachStepPill.textContent = '🎓 新手教學 · 1 / 3';
+      this.dom.coachSkipBtn.textContent = '略過';
+      this.dom.coachTitle.textContent = '👈 先點／拉高左邊「開閂」滑桿！';
+      this.dom.coachDesc.textContent = `推到綠色建議區（約 ${minPct}%+）打開出口，放手會自動固定！`;
+    } else if (this.tutorialStep === 'push') {
+      el.classList.add('step-push');
+      this.dom.coachStepPill.textContent = '🎓 新手教學 · 2 / 3';
+      this.dom.coachSkipBtn.textContent = '略過';
+      this.dom.coachTitle.textContent = '👉 拉住（或點）右邊「力度」出貨！';
+      this.dom.coachDesc.textContent = '出口開好啦！向上拉住或點擊右邊滑桿（35–65%）就會擠出大便！';
+    } else if (this.tutorialStep === 'pinch') {
+      el.classList.add('step-pinch');
+      this.dom.coachStepPill.textContent = '🎉 成功出貨 · 3 / 3';
+      this.dom.coachSkipBtn.textContent = '明白！';
+      this.dom.coachTitle.textContent = '✨ 正呀！試吓尖頭垂直貼水壓水花';
+      this.dom.coachDesc.textContent = '想隨時夾斷：將左邊拉到最底（<12%）即刻 ✂️ 夾斷！';
+    }
+  }
+
+  updateTutorialCoach(dt) {
+    if (this.ritualPhase !== 'poop') {
+      if (this.dom.tutorialCoach) this.dom.tutorialCoach.classList.add('hidden');
+      return;
+    }
+
+    if (this.tutorialActive) {
+      const minOpen = Math.max(0.18, this.stool.minAperture + 0.03);
+      if (this.tutorialStep === 'open' && this.aperture >= minOpen) {
+        this.tutorialStep = 'push';
+        this.renderTutorialCoach();
+      } else if (this.tutorialStep === 'push' && this.outputGrams >= 16) {
+        this.tutorialStep = 'pinch';
+        this.tutorialStep3Timer = 0;
+        this.renderTutorialCoach();
+      } else if (this.tutorialStep === 'pinch') {
+        this.tutorialStep3Timer += dt;
+        if (this.outputGrams >= 75 || this.tutorialStep3Timer >= 5.5) {
+          this.dismissTutorialCoach();
+        }
+      }
+      return;
+    }
+
+    // Even after tutorial is done, gently nudge if a player is stuck at 0g after 3.5s!
+    if (this.elapsed >= 3.5 && this.outputGrams < 2 && this.dom.hudTip) {
+      const minOpen = Math.max(0.16, this.stool.minAperture + 0.02);
+      if (this.aperture < minOpen) {
+        this.dom.hudTip.textContent = `👈 提示：先點／拉高左邊「開閂」到綠色區（${Math.round(minOpen * 100)}%+），出口開咗先出到貨！`;
+      } else if (this.force < 0.12) {
+        this.dom.hudTip.textContent = '👉 提示：左邊開好啦！向上拉住或點擊右邊「力度」滑桿即刻出貨！';
+      }
+    }
   }
 
   getStoryStats() {
@@ -1607,8 +1771,18 @@ class WellPoopGame {
     this.dom.hud.classList.toggle('dark-theme', Boolean(this.toilet.hasDarkInterior));
     this.dom.hudLevelTitle.textContent = title;
     this.dom.hudTip.textContent = `💡 ${tip}`;
-    this.dom.controlsHint.classList.remove('hidden');
-    this.dom.controlsHint.classList.remove('fade-out');
+    this.dom.controlsHint.classList.add('hidden');
+    this.rightTapHoldTimer = 0;
+
+    // Launch live Interactive 3-Step Tutorial Coach automatically for first-time players (or practice mode)!
+    if (!this.saveData.tutorialDone || this.forceTutorialNextRound) {
+      this.forceTutorialNextRound = false;
+      this.startTutorialCoach();
+    } else {
+      this.tutorialActive = false;
+      this.tutorialStep = 'done';
+      if (this.dom.tutorialCoach) this.dom.tutorialCoach.classList.add('hidden');
+    }
 
     this.state = 'playing';
     this.resize();
@@ -1734,12 +1908,21 @@ class WellPoopGame {
     if (this.keys.up) this.targetForce = Math.min(1, this.targetForce + keyRate * dt);
     if (this.keys.down) this.targetForce = Math.max(0, this.targetForce - keyRate * dt);
 
+    // Quick tap-push pulse decay for one-handed / tap play on the right force slider
+    if (this.rightPointerId === null && this.rightTapHoldTimer > 0) {
+      this.rightTapHoldTimer = Math.max(0, this.rightTapHoldTimer - dt);
+      if (this.rightTapHoldTimer <= 0) {
+        this.targetForce = 0;
+      }
+    }
+
     // Smooth slider response
     this.prevAperture = this.aperture;
     this.aperture += (this.targetAperture - this.aperture) * Math.min(1, dt * 18);
     this.force += (this.targetForce - this.force) * Math.min(1, dt * 16);
 
     this.elapsed += dt;
+    this.updateTutorialCoach(dt);
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
     if (this.buttShockTimer > 0) this.buttShockTimer = Math.max(0, this.buttShockTimer - dt);
     if (this.balanceLossTimer > 0) {
@@ -2188,12 +2371,14 @@ class WellPoopGame {
     this.wipesNeeded = this.toilet.hasBidet ? 1 : (this.stool.wipesNeeded ?? 2);
     this.leftPointerId = null;
     this.rightPointerId = null;
+    this.rightTapHoldTimer = 0;
     this.targetAperture = 0;
     this.targetForce = 0;
     this.severeTurbTimer = 0;
     this.blackoutTimer = 0;
     this.quakeTimer = 0;
     this.hideControlsHint();
+    if (this.dom.tutorialCoach) this.dom.tutorialCoach.classList.add('hidden');
 
     if (this.dom.btnFlush) this.dom.btnFlush.classList.add('hidden');
     if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
@@ -7777,9 +7962,14 @@ class WellPoopGame {
   drawDualSliders(ctx) {
     const { railTop, railBottom, railHeight, leftX, rightX } = this.getSliderGeometry();
     const trackW = 14;
+    const minOpen = Math.max(0.16, this.stool.minAperture + 0.02);
+    const stuckIdle = !this.tutorialActive && this.elapsed >= 3.5 && this.outputGrams < 2;
+    const guideLeft = (this.tutorialActive && this.tutorialStep === 'open') || (stuckIdle && this.aperture < minOpen);
+    const guideRight = (this.tutorialActive && this.tutorialStep === 'push') || (stuckIdle && this.aperture >= minOpen && this.force < 0.12);
 
     // ---- LEFT SLIDER: 肛門開閂幅度 (Aperture) ----
     this.drawOneSlider(ctx, {
+      side: 'left',
       x: leftX,
       top: railTop,
       bottom: railBottom,
@@ -7788,7 +7978,7 @@ class WellPoopGame {
       value: this.aperture,
       active: this.leftPointerId !== null || this.keys.w || this.keys.s,
       labelTop: '張大',
-      labelBottom: '夾緊',
+      labelBottom: '✂️夾斷',
       title: '開閂',
       pctText: `${Math.round(this.aperture * 100)}%`,
       fillColor: '#F59E0B',
@@ -7797,17 +7987,20 @@ class WellPoopGame {
       // Highlight sweet-spot aperture band for current stool
       sweetMin: Math.max(0.14, this.stool.minAperture + 0.04),
       sweetMax: Math.min(0.62, this.stool.minAperture + 0.34),
+      guideHighlight: guideLeft,
+      guideText: '👈 ① 點／拉高呢度！',
     });
 
     // ---- RIGHT SLIDER: 用力擠出力度 (Push Force) ----
     this.drawOneSlider(ctx, {
+      side: 'right',
       x: rightX,
       top: railTop,
       bottom: railBottom,
       height: railHeight,
       width: trackW,
       value: this.force,
-      active: this.rightPointerId !== null || this.keys.up || this.keys.down,
+      active: this.rightPointerId !== null || this.rightTapHoldTimer > 0 || this.keys.up || this.keys.down,
       labelTop: '谷盡',
       labelBottom: '放鬆',
       title: '力度',
@@ -7817,20 +8010,41 @@ class WellPoopGame {
       knobEmoji: '💪',
       sweetMin: 0.22,
       sweetMax: 0.68,
+      guideHighlight: guideRight,
+      guideText: '② 拉住／點呢度 👉',
     });
   }
 
   drawOneSlider(ctx, cfg) {
     ctx.save();
-    const { x, top, bottom, height, width, value, active, labelTop, labelBottom, title, pctText, fillColor, fillTopColor, sweetMin, sweetMax } = cfg;
+    const {
+      side, x, top, bottom, height, width, value, active,
+      labelTop, labelBottom, title, pctText, fillColor, fillTopColor,
+      sweetMin, sweetMax, guideHighlight, guideText,
+    } = cfg;
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.009);
 
-    // Touch zone subtle backdrop pill
-    ctx.fillStyle = active ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.52)';
-    ctx.strokeStyle = active ? 'rgba(15, 23, 42, 0.18)' : 'rgba(15, 23, 42, 0.08)';
-    ctx.lineWidth = 1.5;
+    // Touch zone subtle backdrop pill (glows brightly when highlighted by Interactive Tutorial Coach!)
+    ctx.fillStyle = guideHighlight
+      ? `rgba(255, 255, 255, ${(0.84 + pulse * 0.14).toFixed(2)})`
+      : active
+        ? 'rgba(255, 255, 255, 0.78)'
+        : 'rgba(255, 255, 255, 0.52)';
+    if (guideHighlight) {
+      ctx.shadowColor = fillColor;
+      ctx.shadowBlur = 14 + pulse * 10;
+    }
+    ctx.strokeStyle = guideHighlight
+      ? fillColor
+      : active
+        ? 'rgba(15, 23, 42, 0.18)'
+        : 'rgba(15, 23, 42, 0.08)';
+    ctx.lineWidth = guideHighlight ? 3 : 1.5;
     this.roundRect(ctx, x - 27, top - 48, 54, height + 96, 27);
     ctx.fill();
     ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
 
     // Rail background
     ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
@@ -7840,7 +8054,9 @@ class WellPoopGame {
     // Sweet spot zone indicator inside rail
     const sTop = bottom - sweetMax * height;
     const sHeight = (sweetMax - sweetMin) * height;
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.20)';
+    ctx.fillStyle = guideHighlight
+      ? `rgba(16, 185, 129, ${(0.34 + pulse * 0.26).toFixed(2)})`
+      : 'rgba(16, 185, 129, 0.20)';
     this.roundRect(ctx, x - width * 0.5, sTop, width, sHeight, 4);
     ctx.fill();
 
@@ -7884,6 +8100,36 @@ class WellPoopGame {
     ctx.fillText(labelTop, x, top - 23);
     ctx.fillText(labelBottom, x, bottom + 26);
     ctx.fillText('▲▼', x, bottom + 39);
+
+    // Animated bouncing pointer callout pointing directly at the sweet-spot zone!
+    if (guideHighlight && guideText) {
+      const targetY = bottom - ((sweetMin + sweetMax) * 0.5) * height;
+      const bounce = Math.sin(performance.now() * 0.011) * 6;
+      const pillW = 122;
+      const pillH = 30;
+      const pillX = side === 'left'
+        ? x + 36 + bounce
+        : x - 36 - pillW - bounce;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(28, 25, 23, 0.22)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      ctx.fillStyle = side === 'left' ? '#FEF3C7' : '#D1FAE5';
+      ctx.strokeStyle = fillColor;
+      ctx.lineWidth = 2;
+      this.roundRect(ctx, pillX, targetY - pillH / 2, pillW, pillH, 15);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowColor = 'transparent';
+
+      ctx.font = '800 12px "Noto Sans TC", sans-serif';
+      ctx.fillStyle = side === 'left' ? '#92400E' : '#065F46';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(guideText, pillX + pillW / 2, targetY + 0.5);
+      ctx.restore();
+    }
 
     ctx.restore();
   }

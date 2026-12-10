@@ -54,6 +54,7 @@
           </div>
         </div>
         <div class="hud-right-actions">
+          <button id="btn-help" class="icon-btn" type="button" title="玩法教學" aria-label="玩法教學">❓</button>
           <button id="btn-sound" class="icon-btn" type="button" title="音效開關" aria-label="音效開關">🔊</button>
           <button id="btn-flush" class="flush-btn" type="button" title="完事準備抹紙沖廁">完事</button>
         </div>
@@ -81,7 +82,7 @@
         </div>
       </div>
 
-      <div id="hud-tip" class="hud-tip">💡 左手開細少少 + 右手溫柔推，貼近水面再夾斷！</div>
+      <div id="hud-tip" class="hud-tip">💡 先拉高左邊「開閂」，再拉住右邊「力度」就會出貨！</div>
     </header>
 
     <!-- Airplane Severe Turbulence PA Alert Banner (Hidden Easter Egg!) -->
@@ -135,18 +136,17 @@
       </button>
     </div>
 
-    <!-- First-Touch Dual Controls Overlay Hint -->
-    <div id="controls-hint" class="controls-hint hidden" aria-hidden="true">
-      <div class="hint-side hint-left">
-        <div class="hint-arrow">⬆️⬇️</div>
-        <div class="hint-title">左邊上下拉</div>
-        <div class="hint-sub">控制開閂幅度<br />放手／拉低即夾斷</div>
+    <!-- First-Touch Dual Controls Overlay Hint (kept hidden; replaced by Interactive Live Coach!) -->
+    <div id="controls-hint" class="controls-hint hidden" aria-hidden="true"></div>
+
+    <!-- Live Interactive 3-Step First-Time Tutorial Coach (non-blocking, guides real gameplay!) -->
+    <div id="tutorial-coach" class="tutorial-coach hidden" role="status">
+      <div class="coach-top">
+        <span id="coach-step-pill" class="coach-step-pill">🎓 新手教學 · 1 / 3</span>
+        <button id="coach-skip-btn" class="coach-skip-btn" type="button">略過</button>
       </div>
-      <div class="hint-side hint-right">
-        <div class="hint-arrow">⬆️⬇️</div>
-        <div class="hint-title">右邊上下拉</div>
-        <div class="hint-sub">控制擠出力度<br />太大力易彈水花！</div>
-      </div>
+      <div id="coach-title" class="coach-title">👈 第一步：點或向上拉左邊「開閂」滑桿！</div>
+      <div id="coach-desc" class="coach-desc">拉到綠色建議區（30–50%）打開出口，放手會自動固定幅度！</div>
     </div>
 
     <!-- Main Menu Overlay -->
@@ -158,21 +158,26 @@
           </div>
           <h1 class="hero-title">順暢大師 <span>Well Poop</span></h1>
           <p class="hero-subtitle">雙手拉桿物理如廁挑戰 · 拼速度、拼份量、挑戰零水花！</p>
-          <button id="open-titles-btn" class="titles-trigger-btn" type="button">
-            🏅 稱號圖鑑 <span id="titles-progress-pill" class="titles-progress-pill">0 / 46</span>
-          </button>
+          <div class="hero-btn-row">
+            <button id="open-titles-btn" class="titles-trigger-btn" type="button">
+              🏅 稱號圖鑑 <span id="titles-progress-pill" class="titles-progress-pill">0 / 49</span>
+            </button>
+            <button id="open-guide-btn" class="titles-trigger-btn guide-trigger-btn" type="button">
+              ❓ 玩法教學
+            </button>
+          </div>
         </div>
 
         <!-- Quick Visual Control Guide -->
         <div class="guide-strip">
           <div class="guide-item">
-            <span class="guide-key left-key">左邊上下拉</span>
-            <span class="guide-desc">控開閂大小與夾斷時機</span>
+            <span class="guide-key left-key">① 左邊點／拉高</span>
+            <span class="guide-desc">開「開閂」（放手自動固定；拉到底夾斷）</span>
           </div>
           <div class="guide-divider"></div>
           <div class="guide-item">
-            <span class="guide-key right-key">右邊上下拉</span>
-            <span class="guide-desc">控擠出力度與憋氣節奏</span>
+            <span class="guide-key right-key">② 右邊拉／連點</span>
+            <span class="guide-desc">加「力度」擠出（長按更流暢；唔好太大力）</span>
           </div>
         </div>
 
@@ -453,6 +458,56 @@
           <button id="u-share-copy-btn" class="share-btn share-copy-btn" type="button">📋 複製短文字</button>
         </div>
         <div id="u-share-status" class="share-status hidden"></div>
+      </div>
+    </section>
+
+    <!-- How-To-Play Illustrated Guide Modal (玩法教學) -->
+    <section id="guide-modal" class="titles-modal guide-modal hidden" role="dialog" aria-modal="true" aria-label="玩法教學">
+      <div class="titles-card guide-card">
+        <div class="titles-head">
+          <h2>🎓 玩法教學 · 30 秒變順暢大師</h2>
+          <button id="close-guide-btn" class="titles-close-btn" type="button" aria-label="關閉教學">✕</button>
+        </div>
+        <p class="titles-sub">支援「雙手同時拉桿」同「單手先點左邊、再推右邊」，點拉都出到貨！</p>
+
+        <div class="guide-steps-list">
+          <div class="guide-step-card">
+            <div class="guide-step-num left-badge">1</div>
+            <div class="guide-step-body">
+              <div class="guide-step-title">⭕ 左邊「開閂」滑桿（打開出口）</div>
+              <div class="guide-step-desc">點擊或向上拉到綠色建議區（約 30–50%），<strong>放手會自動保持幅度</strong>！拉到最底（&lt;12%）即刻 <strong>✂️ 夾斷</strong>。</div>
+            </div>
+          </div>
+
+          <div class="guide-step-card">
+            <div class="guide-step-num right-badge">2</div>
+            <div class="guide-step-body">
+              <div class="guide-step-title">💪 右邊「力度」滑桿（用力擠出）</div>
+              <div class="guide-step-desc">出口開好之後，向上<strong>拉住</strong>（或者<strong>點擊</strong>）右邊滑桿就會出貨！太大力會爆腹壓抽筋兼彈起大水花。</div>
+            </div>
+          </div>
+
+          <div class="guide-step-card">
+            <div class="guide-step-num dive-badge">3</div>
+            <div class="guide-step-body">
+              <div class="guide-step-title">🏅 跳水壓水花 ＋ 零水花大獎</div>
+              <div class="guide-step-desc">先用細口塑出「尖頭」垂直入水可觸發<strong>跳水壓水花加分</strong>；全程零水花彈中屁股更送 <strong>+500 分</strong>！</div>
+            </div>
+          </div>
+
+          <div class="guide-step-card">
+            <div class="guide-step-num ritual-badge">4</div>
+            <div class="guide-step-body">
+              <div class="guide-step-title">🧻 完事衛生四步曲（排完即鎖時間）</div>
+              <div class="guide-step-desc">100% 排完會即時鎖定秒數，輕鬆按順序 <strong>抹紙 → 企起身 → 閂廁板 → 沖廁</strong>！仲有 13 個隱藏惡趣味彩蛋等你撞中！</div>
+            </div>
+          </div>
+        </div>
+
+        <button id="guide-practice-btn" class="primary-cta guide-practice-btn" type="button">
+          🎓 立即開局（開啟畫面步步指引）
+        </button>
+        <button id="guide-ok-btn" class="text-link-btn" type="button">明白，返回剛才畫面</button>
       </div>
     </section>
   </main>
