@@ -617,6 +617,7 @@ class WellPoopGame {
     this.dom.resNextBtn.addEventListener('click', () => {
       this.sound.init();
       if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
+        if (!this.isStoryChapterUnlocked(this.currentLevelIdx + 1)) return;
         this.dom.resultModal.classList.add('hidden');
         this.openStoryBriefing(this.currentLevelIdx + 1);
       } else if (this.mode === 'daily' || this.mode === 'random' || this.mode === 'challenge') {
@@ -1061,22 +1062,38 @@ class WellPoopGame {
     }
     this.dom.campaignList.appendChild(summaryCard);
 
+    const passScore = this.getStoryPassScore();
     CAMPAIGN_LEVELS.forEach((lvl, idx) => {
       const stool = STOOL_TYPES[lvl.stool];
       const toilet = TOILET_DESIGNS[lvl.toilet];
       const bestRank = this.saveData.bestRanks[lvl.id];
       const bestScore = this.saveData.bestScores[lvl.id];
+      const unlocked = this.isStoryChapterUnlocked(idx);
+      const passed = this.isStoryChapterPassed(idx);
 
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'level-card';
+      card.className = `level-card${unlocked ? '' : ' locked'}`;
+      if (!unlocked) card.disabled = true;
+
+      let rightHtml = '<div class="play-arrow">睇故事 →</div>';
+      if (!unlocked) {
+        rightHtml = '<div class="lock-badge">🔒 未解鎖</div>';
+      } else if (bestRank) {
+        rightHtml = `
+          <div class="rank-pill rank-${bestRank.replace('+', 'plus')}">${bestRank}</div>
+          <div class="best-pts">${bestScore}分</div>
+          ${passed ? '' : '<div class="unpassed-badge">未過關</div>'}
+        `;
+      }
+
       card.innerHTML = `
         <div class="level-card-left">
-          <div class="level-badge-icons">${lvl.storyMood || stool.emoji}<span>×</span>${toilet.emoji}</div>
+          <div class="level-badge-icons">${unlocked ? (lvl.storyMood || stool.emoji) : '🔒'}<span>×</span>${toilet.emoji}</div>
           <div class="level-meta">
             <div class="story-card-timeplace">${lvl.timePlace || ''}</div>
             <div class="level-title">${lvl.title}</div>
-            <div class="level-sub">${lvl.subtitle}</div>
+            <div class="level-sub">${unlocked ? lvl.subtitle : `上一章需達 C 級（${passScore} 分以上）先可解鎖`}</div>
             <div class="level-tags">
               <span>${stool.emoji} ${stool.name}</span>
               <span>${toilet.name}</span>
@@ -1085,15 +1102,15 @@ class WellPoopGame {
           </div>
         </div>
         <div class="level-card-right">
-          ${bestRank
-            ? `<div class="rank-pill rank-${bestRank.replace('+', 'plus')}">${bestRank}</div><div class="best-pts">${bestScore}分</div>`
-            : `<div class="play-arrow">睇故事 →</div>`}
+          ${rightHtml}
         </div>
       `;
-      card.addEventListener('click', () => {
-        this.sound.init();
-        this.openStoryBriefing(idx);
-      });
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          this.sound.init();
+          this.openStoryBriefing(idx);
+        });
+      }
       this.dom.campaignList.appendChild(card);
     });
 
@@ -1327,23 +1344,40 @@ class WellPoopGame {
     }
   }
 
+  getStoryPassScore() {
+    return 900; // C 級或以上先算過關並解鎖下一章！
+  }
+
+  isStoryChapterPassed(idx) {
+    const lvl = CAMPAIGN_LEVELS[idx];
+    if (!lvl) return false;
+    const score = this.saveData.bestScores?.[lvl.id];
+    return typeof score === 'number' && score >= this.getStoryPassScore();
+  }
+
+  isStoryChapterUnlocked(idx) {
+    if (idx <= 0) return true;
+    return this.isStoryChapterPassed(idx - 1);
+  }
+
   getStoryStats() {
+    const passScore = this.getStoryPassScore();
     const chapters = CAMPAIGN_LEVELS.map((lvl) => {
       const score = this.saveData.bestScores?.[lvl.id];
       const rank = this.saveData.bestRanks?.[lvl.id] || null;
-      const cleared = score !== undefined && score !== null;
+      const cleared = typeof score === 'number' && score >= passScore;
       return {
         id: lvl.id,
         chapter: lvl.chapter || `第 ${lvl.id} 章`,
         mood: lvl.storyMood || '🚽',
         cleared,
-        score: cleared ? Math.round(score) : 0,
+        score: typeof score === 'number' ? Math.round(score) : 0,
         rank,
       };
     });
     const completedCount = chapters.filter((c) => c.cleared).length;
     const totalChapters = CAMPAIGN_LEVELS.length;
-    const totalScore = chapters.reduce((acc, c) => acc + c.score, 0);
+    const totalScore = chapters.reduce((acc, c) => acc + (c.cleared ? c.score : 0), 0);
     const avgScore = completedCount > 0 ? totalScore / completedCount : 0;
 
     let overallRank = 'C';
@@ -1367,6 +1401,7 @@ class WellPoopGame {
   }
 
   openStoryBriefing(idx) {
+    if (!this.isStoryChapterUnlocked(idx)) return;
     const lvl = CAMPAIGN_LEVELS[idx];
     if (!lvl || !this.dom.storyModal) {
       this.startCampaignLevel(idx);
@@ -1391,6 +1426,7 @@ class WellPoopGame {
       <span>目標 ${lvl.targetGrams}g</span>
       <span>🎯 評分目標 ${lvl.parTime}s</span>
       <span>⏳ 最長 ${lvl.timeLimit}s</span>
+      <span>✅ 過關需 C 級（${this.getStoryPassScore()}分+）</span>
     `;
     this.dom.storyTip.textContent = `💡 攻略貼士：${lvl.tip}`;
 
@@ -4547,6 +4583,10 @@ class WellPoopGame {
       this.updateTitlesProgressUi();
     }
 
+    const passScore = this.getStoryPassScore();
+    let storyRunPassed = true;
+    let storyChapterPassed = true;
+
     if (this.mode === 'campaign') {
       const lvl = CAMPAIGN_LEVELS[this.currentLevelIdx];
       const prevBest = this.saveData.bestScores[lvl.id] ?? -9999;
@@ -4554,7 +4594,9 @@ class WellPoopGame {
         this.saveData.bestScores[lvl.id] = sc.total;
         this.saveData.bestRanks[lvl.id] = sc.rank;
       }
-      if (this.currentLevelIdx + 1 >= this.saveData.unlockedLevel) {
+      storyRunPassed = sc.total >= passScore;
+      storyChapterPassed = this.isStoryChapterPassed(this.currentLevelIdx);
+      if (storyChapterPassed && this.currentLevelIdx + 1 >= this.saveData.unlockedLevel) {
         this.saveData.unlockedLevel = Math.min(CAMPAIGN_LEVELS.length, this.currentLevelIdx + 2);
       }
       // Unlock Legend achievement "📖 香港如廁生活大師" once all 10 Story chapters are cleared!
@@ -4578,6 +4620,7 @@ class WellPoopGame {
     this.dom.resRank.textContent = sc.rank;
     this.dom.resRank.className = `result-rank rank-${sc.rank.replace('+', 'plus')}`;
     this.dom.resTitle.textContent =
+      (this.mode === 'campaign' && !storyRunPassed) ? `未過關！（需 C 級 ${passScore} 分）` :
       sc.volRatio < 0.05 ? '齋坐冇出貨・零分收場！' :
       sc.splashPts < 0 ? '水花四濺・倒扣慘敗！' :
       this.finishReason === 'timeout' ? '時間到！沖廁結算' :
@@ -4590,10 +4633,14 @@ class WellPoopGame {
     this.dom.resTotalScore.textContent = `${sc.total}`;
     this.dom.resTotalScore.classList.toggle('negative', sc.rawTotal < 0);
     if (this.dom.resNextRank) {
-      if (sc.nextRank) {
+      this.dom.resNextRank.classList.remove('top-rank', 'locked-warn');
+      if (this.mode === 'campaign' && !storyChapterPassed) {
+        const gap = Math.max(1, passScore - sc.total);
+        this.dom.resNextRank.textContent = `🔒 需達 C 級（${passScore} 分）先可解鎖下一章（仲差 ${gap} 分）`;
+        this.dom.resNextRank.classList.add('locked-warn');
+      } else if (sc.nextRank) {
         const floorNote = sc.rawTotal < 0 ? '（總分最低保底 0 分）· ' : '';
         this.dom.resNextRank.textContent = `${floorNote}📈 距離 ${sc.nextRank} 級（${sc.nextRankMin} 分）仲差 ${sc.nextRankGap} 分`;
-        this.dom.resNextRank.classList.remove('top-rank');
       } else {
         this.dom.resNextRank.textContent = '👑 已登頂最高 S+ 級！神級控水大師！';
         this.dom.resNextRank.classList.add('top-rank');
@@ -4752,8 +4799,12 @@ class WellPoopGame {
     }
 
     if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
-      this.dom.resNextBtn.classList.remove('hidden');
-      this.dom.resNextBtn.textContent = '下一章 →';
+      if (storyChapterPassed) {
+        this.dom.resNextBtn.classList.remove('hidden');
+        this.dom.resNextBtn.textContent = '下一章 →';
+      } else {
+        this.dom.resNextBtn.classList.add('hidden');
+      }
     } else if (this.mode === 'daily' || this.mode === 'challenge') {
       this.dom.resNextBtn.classList.remove('hidden');
       this.dom.resNextBtn.textContent = '🎲 隨機試一局';
@@ -4766,7 +4817,7 @@ class WellPoopGame {
 
     if (this.dom.resStoryFinaleBtn) {
       const st = this.getStoryStats();
-      const showFinale = this.mode === 'campaign' && (st.isAllCleared || this.currentLevelIdx + 1 >= CAMPAIGN_LEVELS.length);
+      const showFinale = this.mode === 'campaign' && (st.isAllCleared || (storyChapterPassed && this.currentLevelIdx + 1 >= CAMPAIGN_LEVELS.length));
       this.dom.resStoryFinaleBtn.classList.toggle('hidden', !showFinale);
       if (showFinale) {
         this.dom.resStoryFinaleBtn.textContent = st.isAllCleared
