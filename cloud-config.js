@@ -10,8 +10,8 @@
  * - 切勿喺呢度填入 service_role / secret key！
  */
 export const CLOUD_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://xgvkvgbafmjnedndvbzj.supabase.co',
+  supabaseAnonKey: 'sb_publishable_-hTcz0xe-zp9Kk6gi-GQ6g_ajEBE0IZ',
   providers: {
     google: true,
     facebook: true,

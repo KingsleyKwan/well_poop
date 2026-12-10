@@ -166,6 +166,7 @@ export class CloudSaveClient {
     this.pendingSave = null;
     this.hasSyncedThisSession = false;
     this.isInitialized = false;
+    this.liveProviders = null; // Detected from /auth/v1/settings when available
 
     window.addEventListener('online', () => {
       if (this.user && this.pendingSave) {
@@ -181,11 +182,43 @@ export class CloudSaveClient {
   }
 
   getEnabledProviders() {
+    const cfgGoogle = this.config?.providers?.google !== false;
+    const cfgFacebook = this.config?.providers?.facebook !== false;
+    const cfgEmail = this.config?.providers?.emailOtp !== false;
+    if (this.liveProviders) {
+      return {
+        google: cfgGoogle && Boolean(this.liveProviders.google),
+        facebook: cfgFacebook && Boolean(this.liveProviders.facebook),
+        emailOtp: cfgEmail && this.liveProviders.email !== false,
+      };
+    }
     return {
-      google: this.config?.providers?.google !== false,
-      facebook: this.config?.providers?.facebook !== false,
-      emailOtp: this.config?.providers?.emailOtp !== false,
+      google: cfgGoogle,
+      facebook: cfgFacebook,
+      emailOtp: cfgEmail,
     };
+  }
+
+  async detectLiveProviders() {
+    if (!this.isConfigured()) return;
+    try {
+      const base = this.config.supabaseUrl.trim().replace(/\/+$/, '');
+      const res = await fetch(`${base}/auth/v1/settings`, {
+        headers: { apikey: this.config.supabaseAnonKey.trim() },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && isPlainObj(data.external)) {
+        this.liveProviders = {
+          google: Boolean(data.external.google),
+          facebook: Boolean(data.external.facebook),
+          email: data.external.email !== false,
+        };
+        this.emitState();
+      }
+    } catch (_) {
+      // Offline or CORS fallback: keep static CLOUD_CONFIG.providers
+    }
   }
 
   getStateSnapshot() {
@@ -263,6 +296,9 @@ export class CloudSaveClient {
       this.emitState();
       return;
     }
+
+    // Fire-and-forget live provider detection so disabled OAuth buttons auto-hide
+    this.detectLiveProviders();
 
     try {
       const { createClient } = await this.loadSupabaseModule();

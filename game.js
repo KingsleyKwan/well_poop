@@ -1473,16 +1473,19 @@ class WellPoopGame {
       if (this.dom.accountSetupNotice) {
         this.dom.accountSetupNotice.classList.toggle('hidden', enabled);
       }
+      const hasOAuth = Boolean(snap.providers.google || snap.providers.facebook);
       if (this.dom.authGoogleBtn) {
         this.dom.authGoogleBtn.classList.toggle('hidden', !snap.providers.google);
         this.dom.authGoogleBtn.disabled = !enabled;
+        const oauthStack = this.dom.authGoogleBtn.parentElement;
+        if (oauthStack) oauthStack.classList.toggle('hidden', !hasOAuth);
       }
       if (this.dom.authFacebookBtn) {
         this.dom.authFacebookBtn.classList.toggle('hidden', !snap.providers.facebook);
         this.dom.authFacebookBtn.disabled = !enabled;
       }
       if (this.dom.authEmailDivider) {
-        this.dom.authEmailDivider.classList.toggle('hidden', !snap.providers.emailOtp);
+        this.dom.authEmailDivider.classList.toggle('hidden', !snap.providers.emailOtp || !hasOAuth);
       }
       if (this.dom.authEmailBox) {
         this.dom.authEmailBox.classList.toggle('hidden', !snap.providers.emailOtp);
@@ -1534,11 +1537,16 @@ class WellPoopGame {
 
   async handleOAuthLogin(provider) {
     if (!this.cloud?.isConfigured()) return;
-    this.setAccountMsg('auth', `🔄 正在跳轉至 ${provider === 'google' ? 'Google' : 'Facebook'} 登入…`, 'info');
+    const providerLabel = provider === 'google' ? 'Google' : 'Facebook';
+    this.setAccountMsg('auth', `🔄 正在跳轉至 ${providerLabel} 登入…`, 'info');
     try {
       await this.cloud.signInWithProvider(provider);
     } catch (err) {
-      this.setAccountMsg('auth', `⚠️ 登入失敗：${err?.message || '請稍後再試'}`, 'error');
+      const raw = String(err?.message || '');
+      const friendly = /provider is not enabled|unsupported provider/i.test(raw)
+        ? `${providerLabel} 登入尚未喺 Supabase 後台啟用，請先使用下方 Email 登入！`
+        : raw || '請稍後再試';
+      this.setAccountMsg('auth', `⚠️ 登入失敗：${friendly}`, 'error');
     }
   }
 
