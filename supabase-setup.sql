@@ -12,6 +12,10 @@ create table if not exists public.well_poop_saves (
 -- 開啟 Row Level Security（每位玩家只可以讀寫刪除自己嘅儲檔）
 alter table public.well_poop_saves enable row level security;
 
+-- 確保 authenticated 角色有讀寫該表嘅基本權限（實際每列仍由下方 RLS 嚴格限制）
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.well_poop_saves to authenticated;
+
 drop policy if exists "Users can view own save" on public.well_poop_saves;
 create policy "Users can view own save"
   on public.well_poop_saves
