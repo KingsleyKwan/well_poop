@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <title>私隱政策與資料刪除說明 · 順暢大師 Well Poop</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #FBF8F3;
+      --card: #FFFFFF;
+      --border: #E7DED0;
+      --text: #1C1917;
+      --muted: #57534E;
+      --accent: #0284C7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang HK", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 24px 22px;
+      box-shadow: 0 8px 24px rgba(28, 25, 23, 0.06);
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    h2 { margin: 22px 0 8px; font-size: 16px; color: #0F172A; }
+    p, li { color: var(--muted); font-size: 14.5px; }
+    ul { padding-left: 20px; }
+    .meta { font-size: 12.5px; color: #78716C; margin-bottom: 16px; }
+    .back-link {
+      display: inline-block;
+      margin-top: 18px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>🚽 順暢大師 Well Poop — 私隱政策與資料刪除說明</h1>
+    <div class="meta">最後更新：2026 年 · Privacy Policy &amp; User Data Deletion</div>
+
+    <h2>1. 我哋收集咩資料？</h2>
+    <p>《順暢大師 Well Poop》支援免登入訪客遊玩（資料只存於你瀏覽器本機 <code>localStorage</code>）。如果你自願啟用「雲端儲檔」並透過 Google、Facebook 或 Email 登入，我哋只會透過 Supabase 驗證服務儲存：</p>
+    <ul>
+      <li>基本帳號識別資料（User ID、電郵地址、第三方登入提供嘅公開顯示名稱）</li>
+      <li>你的遊戲儲檔資料（故事模式各章分數與評級、每日挑戰紀錄、已解鎖稱號、玩家自訂署名與教學狀態）</li>
+    </ul>
+
+    <h2>2. 資料用途與保護</h2>
+    <ul>
+      <li>所有資料<strong>只用於跨裝置、跨網址同步你嘅遊戲儲檔</strong>。</li>
+      <li>我哋<strong>不會</strong>出售、出租或向任何廣告商／第三方分享你嘅個人資料，亦無植入廣告追蹤器。</li>
+      <li>雲端資料庫採用 Row Level Security (RLS) 保護，只有你本人登入後先可以存取或修改自己嘅儲檔。</li>
+    </ul>
+
+    <h2>3. 如何刪除你嘅雲端資料（User Data Deletion）</h2>
+    <p>你隨時可以透過以下方式完全刪除雲端儲檔資料：</p>
+    <ul>
+      <li><strong>遊戲內一鍵刪除：</strong>登入後喺主選單撳「☁️ 雲端儲檔」→ 撳「🗑️ 刪除雲端儲檔」確認，系統會即時從資料庫永久移除你嘅雲端儲檔紀錄。</li>
+      <li><strong>完全刪除登入帳號：</strong>如需徹底移除驗證系統中嘅電郵／OAuth 帳號紀錄，請透過 GitHub 專案頁（<code>KingsleyKwan/well_poop</code>）開 Issue 或聯絡開發者，我們將於 7 日內處理並刪除所有相關資料。</li>
+    </ul>
+
+    <hr />
+
+    <h2>Privacy Policy &amp; Data Deletion (English Summary)</h2>
+    <p><strong>Well Poop</strong> can be played without an account (local browser storage only). If you optionally sign in with Google, Facebook, or Email via Supabase Authentication to enable Cloud Save, we store only your authentication identifier/email, optional display name, and game progress (scores, unlocked chapters, and titles) solely to synchronize your save data across devices.</p>
+    <p>We never sell or share your personal data with third parties. To delete your cloud save data at any time, sign in inside the game, open <strong>Cloud Save (☁️ 雲端儲檔)</strong>, and choose <strong>Delete Cloud Save (🗑️ 刪除雲端儲檔)</strong>. For full account deletion requests, please contact the repository maintainer via <code>github.com/KingsleyKwan/well_poop</code>.</p>
+
+    <a class="back-link" href="./">← 返回《順暢大師 Well Poop》</a>
+  </main>
+</body>
+</html>

@@ -167,6 +167,10 @@
             <button id="open-guide-btn" class="titles-trigger-btn guide-trigger-btn" type="button">
               ❓ 玩法教學
             </button>
+            <button id="open-account-btn" class="titles-trigger-btn account-trigger-btn" type="button">
+              <span id="account-btn-dot" class="account-dot"></span>
+              <span id="account-btn-label">☁️ 雲端儲檔</span>
+            </button>
           </div>
         </div>
 
@@ -515,6 +519,122 @@
         <button id="guide-ok-btn" class="text-link-btn" type="button">明白，返回剛才畫面</button>
       </div>
     </section>
+
+    <!-- Cloud Save & Account Login Modal (雲端帳號與儲檔同步) -->
+    <section id="account-modal" class="titles-modal account-modal hidden" role="dialog" aria-modal="true" aria-label="雲端儲檔與帳號">
+      <div class="titles-card account-card">
+        <div class="titles-head">
+          <h2>☁️ 雲端儲檔與帳號</h2>
+          <button id="close-account-btn" class="titles-close-btn" type="button" aria-label="關閉雲端儲檔">✕</button>
+        </div>
+
+        <!-- Local / Current Progress Summary Strip -->
+        <div class="account-stats-strip">
+          <div class="acc-stat-item">
+            <span class="acc-stat-lbl">📖 故事過關</span>
+            <strong id="acc-stat-story" class="acc-stat-val">0 / 10 章</strong>
+          </div>
+          <div class="acc-stat-item">
+            <span class="acc-stat-lbl">🏅 稱號圖鑑</span>
+            <strong id="acc-stat-titles" class="acc-stat-val">0 / 49</strong>
+          </div>
+          <div class="acc-stat-item">
+            <span class="acc-stat-lbl">📅 每日挑戰</span>
+            <strong id="acc-stat-daily" class="acc-stat-val">0 日</strong>
+          </div>
+        </div>
+
+        <!-- Logged-Out / Guest View -->
+        <div id="account-logged-out" class="account-section">
+          <p class="account-intro">
+            免費登入帳號，無論轉用電話、電腦、舊網址（<code>github.io</code>）定新網址（<code>workers.dev</code>），所有高分、故事進度同稱號都會<strong>自動合併同步</strong>，唔會覆蓋舊紀錄！
+          </p>
+
+          <!-- Notice shown only while Supabase keys are not yet filled in cloud-config.js -->
+          <div id="account-setup-notice" class="account-notice hidden">
+            <strong>🛠️ 雲端伺服器設定中</strong>
+            <span>管理者填妥 <code>cloud-config.js</code> 嘅 Supabase URL 同 Publishable Key 後，Google、Facebook 同 Email 登入就會即時啟用。目前本機儲檔仍會正常保存！</span>
+          </div>
+
+          <div class="oauth-btn-stack">
+            <button id="auth-google-btn" class="oauth-btn oauth-google" type="button">
+              <svg class="oauth-svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.89c2.28-2.1 3.53-5.19 3.53-8.87z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.89-3c-1.07.72-2.45 1.16-4.05 1.16-3.12 0-5.76-2.11-6.7-4.94H1.28v3.09A12 12 0 0 0 12 24z"/>
+                <path fill="#FBBC05" d="M5.3 14.31A7.22 7.22 0 0 1 4.92 12c0-.8.14-1.58.38-2.31V6.6H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l4.02-3.09z"/>
+                <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.6l4.02 3.09C6.24 6.86 8.88 4.75 12 4.75z"/>
+              </svg>
+              <span>使用 Google 帳號登入</span>
+            </button>
+
+            <button id="auth-facebook-btn" class="oauth-btn oauth-facebook" type="button">
+              <svg class="oauth-svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path fill="#FFFFFF" d="M22.68 0H1.32C.59 0 0 .59 0 1.32v21.36C0 23.41.59 24 1.32 24h11.5v-9.29H9.69v-3.62h3.13V8.41c0-3.1 1.89-4.79 4.66-4.79 1.32 0 2.46.1 2.79.14v3.24h-1.91c-1.5 0-1.79.71-1.79 1.76v2.31h3.59l-.47 3.62h-3.12V24h6.11c.73 0 1.32-.59 1.32-1.32V1.32C24 .59 23.41 0 22.68 0z"/>
+              </svg>
+              <span>使用 Facebook 帳號登入</span>
+            </button>
+          </div>
+
+          <div id="auth-email-divider" class="account-divider"><span>或用 Email 登入（免記密碼）</span></div>
+
+          <div id="auth-email-box" class="email-auth-box">
+            <div class="email-input-row">
+              <input id="auth-email-input" class="account-input" type="email" inputmode="email" autocomplete="email" placeholder="輸入你嘅 Email 地址" />
+              <button id="auth-send-otp-btn" class="email-send-btn" type="button">寄驗證碼</button>
+            </div>
+
+            <div id="auth-otp-step" class="otp-step hidden">
+              <div class="otp-hint">📬 已寄出登入連結＋6 位數字驗證碼至你嘅電郵（如未見可睇垃圾桶）：</div>
+              <div class="email-input-row">
+                <input id="auth-otp-input" class="account-input otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="輸入 6 位驗證碼" />
+                <button id="auth-verify-otp-btn" class="email-verify-btn" type="button">驗證登入</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="account-auth-msg" class="account-msg hidden"></div>
+
+          <div class="account-footer-links">
+            <span>免登入亦可照常遊玩（本機自動存檔）</span>
+            <a href="./privacy.html" target="_blank" rel="noopener">私隱政策與資料刪除</a>
+          </div>
+        </div>
+
+        <!-- Logged-In View -->
+        <div id="account-logged-in" class="account-section hidden">
+          <div class="account-profile-card">
+            <div id="acc-avatar" class="acc-avatar">K</div>
+            <div class="acc-profile-meta">
+              <div class="acc-name-row">
+                <strong id="acc-display-name" class="acc-display-name">玩家</strong>
+                <span id="acc-provider-pill" class="acc-provider-pill">Google</span>
+              </div>
+              <div id="acc-email-text" class="acc-email-text">player@example.com</div>
+            </div>
+          </div>
+
+          <div id="acc-sync-banner" class="acc-sync-banner synced">
+            <span id="acc-sync-text">✅ 雲端儲檔已同步</span>
+          </div>
+
+          <div class="account-actions-stack">
+            <button id="acc-sync-now-btn" class="primary-cta acc-action-btn" type="button">🔄 立即雙向合併同步</button>
+            <button id="acc-signout-btn" class="secondary-btn acc-action-btn" type="button">🚪 登出帳號（保留本機進度）</button>
+            <button id="acc-delete-cloud-btn" class="acc-danger-btn" type="button">🗑️ 刪除雲端儲檔資料</button>
+          </div>
+
+          <div id="account-signedin-msg" class="account-msg hidden"></div>
+
+          <div class="account-footer-links">
+            <span>每局完結後會自動背景同步</span>
+            <a href="./privacy.html" target="_blank" rel="noopener">私隱政策與資料刪除</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Non-blocking Cloud Sync Toast -->
+    <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
 
   <script type="module" src="./game.js"></script>

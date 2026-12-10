@@ -4,6 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
 
@@ -204,10 +205,41 @@ class WellPoopGame {
 
     this.lastFrameTime = 0;
     this.rafId = null;
+    this.cloudToastTimer = null;
+    this.deleteCloudArmed = false;
+    this.deleteCloudArmTimer = null;
+    this.pendingOtpEmail = '';
+
+    this.cloud = new CloudSaveClient({
+      getLocalSave: () => this.saveData,
+      onMergedSave: (merged) => {
+        this.saveData = normalizeSaveData(merged);
+        this.persistSave({ skipCloud: true });
+        if (this.dom?.shareNameInput && this.saveData.playerName) {
+          this.dom.shareNameInput.value = this.saveData.playerName;
+        }
+        if (this.dom?.uShareNameInput && this.saveData.playerName) {
+          this.dom.uShareNameInput.value = this.saveData.playerName;
+        }
+        this.renderMenu();
+        if (this.dom?.titlesModal && !this.dom.titlesModal.classList.contains('hidden')) {
+          this.renderTitlesList();
+        }
+        this.renderAccountUi();
+      },
+      onStateChange: () => {
+        this.renderAccountUi();
+      },
+      onToast: (msg, tone) => {
+        this.showCloudToast(msg, tone);
+      },
+    });
 
     this.cacheDom();
     this.bindEvents();
     this.renderMenu();
+    this.renderAccountUi();
+    this.cloud.init();
     this.resize();
     this.loop(performance.now());
   }
@@ -216,25 +248,19 @@ class WellPoopGame {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          bestScores: parsed.bestScores || {},
-          bestRanks: parsed.bestRanks || {},
-          dailyScores: parsed.dailyScores || {},
-          dailyRanks: parsed.dailyRanks || {},
-          unlockedTitles: Array.isArray(parsed.unlockedTitles) ? parsed.unlockedTitles : [],
-          playerName: typeof parsed.playerName === 'string' ? parsed.playerName.slice(0, 12) : '',
-          unlockedLevel: parsed.unlockedLevel || 1,
-        };
+        return normalizeSaveData(JSON.parse(raw));
       }
     } catch (_) {}
-    return { bestScores: {}, bestRanks: {}, dailyScores: {}, dailyRanks: {}, unlockedTitles: [], playerName: '', unlockedLevel: 1 };
+    return normalizeSaveData({});
   }
 
-  persistSave() {
+  persistSave({ skipCloud = false } = {}) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.saveData));
     } catch (_) {}
+    if (!skipCloud && this.cloud) {
+      this.cloud.schedulePush(this.saveData);
+    }
   }
 
   parseSharedChallengeFromUrl() {
@@ -489,6 +515,40 @@ class WellPoopGame {
       closeGuideBtn: document.getElementById('close-guide-btn'),
       guidePracticeBtn: document.getElementById('guide-practice-btn'),
       guideOkBtn: document.getElementById('guide-ok-btn'),
+
+      // Cloud Save & Account Login Modal
+      openAccountBtn: document.getElementById('open-account-btn'),
+      accountBtnDot: document.getElementById('account-btn-dot'),
+      accountBtnLabel: document.getElementById('account-btn-label'),
+      accountModal: document.getElementById('account-modal'),
+      closeAccountBtn: document.getElementById('close-account-btn'),
+      accStatStory: document.getElementById('acc-stat-story'),
+      accStatTitles: document.getElementById('acc-stat-titles'),
+      accStatDaily: document.getElementById('acc-stat-daily'),
+      accountLoggedOut: document.getElementById('account-logged-out'),
+      accountSetupNotice: document.getElementById('account-setup-notice'),
+      authGoogleBtn: document.getElementById('auth-google-btn'),
+      authFacebookBtn: document.getElementById('auth-facebook-btn'),
+      authEmailDivider: document.getElementById('auth-email-divider'),
+      authEmailBox: document.getElementById('auth-email-box'),
+      authEmailInput: document.getElementById('auth-email-input'),
+      authSendOtpBtn: document.getElementById('auth-send-otp-btn'),
+      authOtpStep: document.getElementById('auth-otp-step'),
+      authOtpInput: document.getElementById('auth-otp-input'),
+      authVerifyOtpBtn: document.getElementById('auth-verify-otp-btn'),
+      accountAuthMsg: document.getElementById('account-auth-msg'),
+      accountLoggedIn: document.getElementById('account-logged-in'),
+      accAvatar: document.getElementById('acc-avatar'),
+      accDisplayName: document.getElementById('acc-display-name'),
+      accProviderPill: document.getElementById('acc-provider-pill'),
+      accEmailText: document.getElementById('acc-email-text'),
+      accSyncBanner: document.getElementById('acc-sync-banner'),
+      accSyncText: document.getElementById('acc-sync-text'),
+      accSyncNowBtn: document.getElementById('acc-sync-now-btn'),
+      accSignoutBtn: document.getElementById('acc-signout-btn'),
+      accDeleteCloudBtn: document.getElementById('acc-delete-cloud-btn'),
+      accountSignedinMsg: document.getElementById('account-signedin-msg'),
+      cloudToast: document.getElementById('cloud-toast'),
     };
   }
 
@@ -782,6 +842,56 @@ class WellPoopGame {
         e.stopPropagation();
         this.dismissTutorialCoach();
       });
+    }
+
+    // Cloud Save & Account Login Modal
+    if (this.dom.openAccountBtn) {
+      this.dom.openAccountBtn.addEventListener('click', () => this.openAccountModal());
+    }
+    if (this.dom.closeAccountBtn) {
+      this.dom.closeAccountBtn.addEventListener('click', () => this.closeAccountModal());
+    }
+    if (this.dom.accountModal) {
+      this.dom.accountModal.addEventListener('click', (e) => {
+        if (e.target === this.dom.accountModal) this.closeAccountModal();
+      });
+    }
+    if (this.dom.authGoogleBtn) {
+      this.dom.authGoogleBtn.addEventListener('click', () => this.handleOAuthLogin('google'));
+    }
+    if (this.dom.authFacebookBtn) {
+      this.dom.authFacebookBtn.addEventListener('click', () => this.handleOAuthLogin('facebook'));
+    }
+    if (this.dom.authSendOtpBtn) {
+      this.dom.authSendOtpBtn.addEventListener('click', () => this.handleSendEmailOtp());
+    }
+    if (this.dom.authEmailInput) {
+      this.dom.authEmailInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.handleSendEmailOtp();
+        }
+      });
+    }
+    if (this.dom.authVerifyOtpBtn) {
+      this.dom.authVerifyOtpBtn.addEventListener('click', () => this.handleVerifyEmailOtp());
+    }
+    if (this.dom.authOtpInput) {
+      this.dom.authOtpInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.handleVerifyEmailOtp();
+        }
+      });
+    }
+    if (this.dom.accSyncNowBtn) {
+      this.dom.accSyncNowBtn.addEventListener('click', () => this.handleManualCloudSync());
+    }
+    if (this.dom.accSignoutBtn) {
+      this.dom.accSignoutBtn.addEventListener('click', () => this.handleCloudSignOut());
+    }
+    if (this.dom.accDeleteCloudBtn) {
+      this.dom.accDeleteCloudBtn.addEventListener('click', () => this.handleDeleteCloudSave());
     }
 
     if (this.dom.phoneCatchBtn) {
@@ -1245,9 +1355,11 @@ class WellPoopGame {
     if (this.dom.storyModal) this.dom.storyModal.classList.add('hidden');
     if (this.dom.uShareModal) this.dom.uShareModal.classList.add('hidden');
     if (this.dom.guideModal) this.dom.guideModal.classList.add('hidden');
+    if (this.dom.accountModal) this.dom.accountModal.classList.add('hidden');
     if (this.dom.tutorialCoach) this.dom.tutorialCoach.classList.add('hidden');
     this.tutorialActive = false;
     this.renderMenu();
+    this.renderAccountUi();
   }
 
   openGuideModal() {
@@ -1259,6 +1371,273 @@ class WellPoopGame {
   closeGuideModal() {
     if (this.dom.guideModal) {
       this.dom.guideModal.classList.add('hidden');
+    }
+  }
+
+  showCloudToast(message, tone = 'info') {
+    const el = this.dom?.cloudToast;
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove('hidden', 'info', 'success', 'error');
+    el.classList.add(tone);
+    if (this.cloudToastTimer) clearTimeout(this.cloudToastTimer);
+    this.cloudToastTimer = setTimeout(() => {
+      el.classList.add('hidden');
+    }, 3400);
+  }
+
+  setAccountMsg(target, text, tone = 'info') {
+    const el = target === 'signedin' ? this.dom?.accountSignedinMsg : this.dom?.accountAuthMsg;
+    if (!el) return;
+    if (!text) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    el.textContent = text;
+    el.classList.remove('hidden', 'info', 'success', 'error');
+    el.classList.add(tone);
+  }
+
+  resetDeleteCloudConfirm() {
+    this.deleteCloudArmed = false;
+    if (this.deleteCloudArmTimer) {
+      clearTimeout(this.deleteCloudArmTimer);
+      this.deleteCloudArmTimer = null;
+    }
+    if (this.dom?.accDeleteCloudBtn) {
+      this.dom.accDeleteCloudBtn.classList.remove('confirm-armed');
+      this.dom.accDeleteCloudBtn.textContent = '🗑️ 刪除雲端儲檔資料';
+    }
+  }
+
+  openAccountModal() {
+    if (!this.dom.accountModal) return;
+    this.setAccountMsg('auth', '');
+    this.setAccountMsg('signedin', '');
+    this.resetDeleteCloudConfirm();
+    this.renderAccountUi();
+    this.dom.accountModal.classList.remove('hidden');
+    this.dom.accountModal.scrollTop = 0;
+  }
+
+  closeAccountModal() {
+    this.resetDeleteCloudConfirm();
+    if (this.dom.accountModal) {
+      this.dom.accountModal.classList.add('hidden');
+    }
+  }
+
+  renderAccountUi() {
+    if (!this.dom || !this.cloud) return;
+    const snap = this.cloud.getStateSnapshot();
+    const stats = getSaveProgressStats(this.saveData);
+
+    // 1. Update Menu Hero Button
+    if (this.dom.openAccountBtn && this.dom.accountBtnLabel) {
+      const btn = this.dom.openAccountBtn;
+      btn.classList.remove('is-signed-in', 'is-syncing', 'is-error');
+      if (snap.user) {
+        btn.classList.add('is-signed-in');
+        if (snap.syncState === 'syncing') btn.classList.add('is-syncing');
+        if (snap.syncState === 'error') btn.classList.add('is-error');
+        const shortName = (this.saveData.playerName || snap.displayName || '已登入').slice(0, 8);
+        this.dom.accountBtnLabel.textContent = `☁️ ${shortName}`;
+      } else {
+        this.dom.accountBtnLabel.textContent = '☁️ 雲端儲檔';
+      }
+    }
+
+    // 2. Update Progress Summary Strip
+    if (this.dom.accStatStory) {
+      this.dom.accStatStory.textContent = `${stats.passedChapters} / ${CAMPAIGN_LEVELS.length} 章`;
+    }
+    if (this.dom.accStatTitles) {
+      this.dom.accStatTitles.textContent = `${stats.titlesCount} / ${TITLE_CATALOG.length}`;
+    }
+    if (this.dom.accStatDaily) {
+      this.dom.accStatDaily.textContent = `${stats.dailyCount} 日`;
+    }
+
+    // 3. Toggle Logged-Out vs Logged-In sections
+    const signedIn = Boolean(snap.user);
+    if (this.dom.accountLoggedOut) {
+      this.dom.accountLoggedOut.classList.toggle('hidden', signedIn);
+    }
+    if (this.dom.accountLoggedIn) {
+      this.dom.accountLoggedIn.classList.toggle('hidden', !signedIn);
+    }
+
+    if (!signedIn) {
+      const enabled = snap.configured;
+      if (this.dom.accountSetupNotice) {
+        this.dom.accountSetupNotice.classList.toggle('hidden', enabled);
+      }
+      if (this.dom.authGoogleBtn) {
+        this.dom.authGoogleBtn.classList.toggle('hidden', !snap.providers.google);
+        this.dom.authGoogleBtn.disabled = !enabled;
+      }
+      if (this.dom.authFacebookBtn) {
+        this.dom.authFacebookBtn.classList.toggle('hidden', !snap.providers.facebook);
+        this.dom.authFacebookBtn.disabled = !enabled;
+      }
+      if (this.dom.authEmailDivider) {
+        this.dom.authEmailDivider.classList.toggle('hidden', !snap.providers.emailOtp);
+      }
+      if (this.dom.authEmailBox) {
+        this.dom.authEmailBox.classList.toggle('hidden', !snap.providers.emailOtp);
+      }
+      if (this.dom.authEmailInput) this.dom.authEmailInput.disabled = !enabled;
+      if (this.dom.authSendOtpBtn) this.dom.authSendOtpBtn.disabled = !enabled;
+      if (this.dom.authOtpInput) this.dom.authOtpInput.disabled = !enabled;
+      if (this.dom.authVerifyOtpBtn) this.dom.authVerifyOtpBtn.disabled = !enabled;
+      return;
+    }
+
+    // 4. Populate Logged-In Profile & Sync Status
+    const labelName = this.saveData.playerName || snap.displayName || '順暢玩家';
+    if (this.dom.accAvatar) {
+      this.dom.accAvatar.textContent = Array.from(labelName)[0]?.toUpperCase() || '👤';
+    }
+    if (this.dom.accDisplayName) {
+      this.dom.accDisplayName.textContent = labelName;
+    }
+    if (this.dom.accProviderPill) {
+      this.dom.accProviderPill.textContent = `${snap.provider.label} 帳號`;
+    }
+    if (this.dom.accEmailText) {
+      this.dom.accEmailText.textContent = snap.email || '已連結第三方帳號';
+    }
+    if (this.dom.accSyncBanner && this.dom.accSyncText) {
+      const banner = this.dom.accSyncBanner;
+      banner.classList.remove('synced', 'syncing', 'error');
+      if (snap.syncState === 'syncing') {
+        banner.classList.add('syncing');
+        this.dom.accSyncText.textContent = '🔄 雲端同步中…';
+      } else if (snap.syncState === 'offline') {
+        banner.classList.add('syncing');
+        this.dom.accSyncText.textContent = '📡 離線中 · 暫存本機，連網後自動同步';
+      } else if (snap.syncState === 'error') {
+        banner.classList.add('error');
+        this.dom.accSyncText.textContent = `⚠️ 同步受阻：${snap.lastError || '請稍後再試'}`;
+      } else {
+        banner.classList.add('synced');
+        const timeStr = snap.lastSyncedAt
+          ? snap.lastSyncedAt.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          : '';
+        this.dom.accSyncText.textContent = timeStr
+          ? `✅ 雲端儲檔已同步（${timeStr}）`
+          : '✅ 已連結雲端儲檔';
+      }
+    }
+  }
+
+  async handleOAuthLogin(provider) {
+    if (!this.cloud?.isConfigured()) return;
+    this.setAccountMsg('auth', `🔄 正在跳轉至 ${provider === 'google' ? 'Google' : 'Facebook'} 登入…`, 'info');
+    try {
+      await this.cloud.signInWithProvider(provider);
+    } catch (err) {
+      this.setAccountMsg('auth', `⚠️ 登入失敗：${err?.message || '請稍後再試'}`, 'error');
+    }
+  }
+
+  async handleSendEmailOtp() {
+    if (!this.cloud?.isConfigured() || !this.dom.authEmailInput) return;
+    const rawEmail = this.dom.authEmailInput.value.trim();
+    if (!rawEmail) {
+      this.setAccountMsg('auth', '請先輸入你嘅 Email 地址！', 'error');
+      this.dom.authEmailInput.focus();
+      return;
+    }
+    this.dom.authSendOtpBtn.disabled = true;
+    this.dom.authSendOtpBtn.textContent = '寄出中…';
+    this.setAccountMsg('auth', '');
+    try {
+      this.pendingOtpEmail = await this.cloud.sendEmailOtp(rawEmail);
+      if (this.dom.authOtpStep) this.dom.authOtpStep.classList.remove('hidden');
+      this.setAccountMsg('auth', `✅ 已寄出驗證電郵到 ${this.pendingOtpEmail}！你可以直接撳電郵內連結，或者輸入 6 位驗證碼。`, 'success');
+      if (this.dom.authOtpInput) this.dom.authOtpInput.focus();
+    } catch (err) {
+      this.setAccountMsg('auth', `⚠️ 寄出失敗：${err?.message || '請檢查 Email 格式或稍後再試'}`, 'error');
+    } finally {
+      this.dom.authSendOtpBtn.disabled = !this.cloud.isConfigured();
+      this.dom.authSendOtpBtn.textContent = '重新寄出';
+    }
+  }
+
+  async handleVerifyEmailOtp() {
+    if (!this.cloud?.isConfigured() || !this.dom.authOtpInput) return;
+    const email = this.pendingOtpEmail || this.dom.authEmailInput?.value.trim() || '';
+    const token = this.dom.authOtpInput.value.trim();
+    if (!token) {
+      this.setAccountMsg('auth', '請輸入電郵內嘅 6 位數字驗證碼！', 'error');
+      this.dom.authOtpInput.focus();
+      return;
+    }
+    this.dom.authVerifyOtpBtn.disabled = true;
+    this.dom.authVerifyOtpBtn.textContent = '驗證中…';
+    this.setAccountMsg('auth', '');
+    try {
+      await this.cloud.verifyEmailOtp(email, token);
+      if (this.dom.authOtpInput) this.dom.authOtpInput.value = '';
+      if (this.dom.authOtpStep) this.dom.authOtpStep.classList.add('hidden');
+      this.setAccountMsg('auth', '');
+    } catch (err) {
+      this.setAccountMsg('auth', `⚠️ 驗證碼無效或已過期：${err?.message || '請重試'}`, 'error');
+    } finally {
+      this.dom.authVerifyOtpBtn.disabled = !this.cloud.isConfigured();
+      this.dom.authVerifyOtpBtn.textContent = '驗證登入';
+    }
+  }
+
+  async handleManualCloudSync() {
+    if (!this.cloud || !this.dom.accSyncNowBtn) return;
+    this.dom.accSyncNowBtn.disabled = true;
+    this.setAccountMsg('signedin', '');
+    try {
+      const merged = await this.cloud.syncNow({ silent: false });
+      if (merged) {
+        this.setAccountMsg('signedin', '✅ 已完成雙向合併同步，本機同雲端進度完全一致！', 'success');
+      }
+    } finally {
+      this.dom.accSyncNowBtn.disabled = false;
+    }
+  }
+
+  async handleCloudSignOut() {
+    if (!this.cloud || !this.dom.accSignoutBtn) return;
+    this.dom.accSignoutBtn.disabled = true;
+    try {
+      await this.cloud.signOut();
+      this.resetDeleteCloudConfirm();
+      this.setAccountMsg('auth', '🚪 已登出帳號，本機紀錄仍然安全保留。', 'info');
+    } catch (err) {
+      this.setAccountMsg('signedin', `⚠️ 登出失敗：${err?.message || '請稍後再試'}`, 'error');
+    } finally {
+      this.dom.accSignoutBtn.disabled = false;
+    }
+  }
+
+  async handleDeleteCloudSave() {
+    if (!this.cloud || !this.dom.accDeleteCloudBtn) return;
+    if (!this.deleteCloudArmed) {
+      this.deleteCloudArmed = true;
+      this.dom.accDeleteCloudBtn.classList.add('confirm-armed');
+      this.dom.accDeleteCloudBtn.textContent = '⚠️ 再撳一次確認永久刪除雲端儲檔';
+      if (this.deleteCloudArmTimer) clearTimeout(this.deleteCloudArmTimer);
+      this.deleteCloudArmTimer = setTimeout(() => this.resetDeleteCloudConfirm(), 5000);
+      return;
+    }
+    this.resetDeleteCloudConfirm();
+    this.dom.accDeleteCloudBtn.disabled = true;
+    try {
+      await this.cloud.deleteCloudSave();
+      this.setAccountMsg('signedin', '🗑️ 已刪除雲端儲檔紀錄（本機紀錄未被刪除；如需再備份可撳「立即雙向合併同步」）。', 'info');
+    } catch (err) {
+      this.setAccountMsg('signedin', `⚠️ 刪除失敗：${err?.message || '請稍後再試'}`, 'error');
+    } finally {
+      this.dom.accDeleteCloudBtn.disabled = false;
     }
   }
 
