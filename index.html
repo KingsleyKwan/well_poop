@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261211o" />
+  <link rel="stylesheet" href="./style.css?v=20261211p" />
 </head>
 <body>
   <main id="app-shell">
@@ -440,10 +440,9 @@
             <label for="share-name-input" class="share-name-label">🏷️ 署名</label>
             <input id="share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選，預設「朋友」）" autocomplete="nickname" />
           </div>
-          <button id="res-share-img-btn" class="share-btn share-img-btn" type="button">🖼️ 分享／儲存戰績預覽圖</button>
+          <button id="res-share-img-btn" class="share-btn share-img-btn" type="button">🖼️ 分享戰績圖</button>
           <div class="share-btn-row">
-            <button id="res-share-btn" class="share-btn share-primary-btn" type="button">🔗 分享短連結</button>
-            <button id="res-copy-link-btn" class="share-btn share-copy-btn" type="button">📋 複製短連結</button>
+            <button id="res-share-btn" class="share-btn share-primary-btn" type="button">🔗 分享連結</button>
           </div>
           <div id="res-share-status" class="share-status hidden"></div>
         </div>
@@ -502,7 +501,7 @@
           <h2 id="u-share-title">🖼️ 分享戰績預覽圖</h2>
           <button id="close-u-share-btn" class="titles-close-btn" type="button" aria-label="關閉分享">✕</button>
         </div>
-        <p id="u-share-sub" class="titles-sub">長按或撳下方按鈕即可直接分享圖片＋短文字！</p>
+        <p id="u-share-sub" class="titles-sub">長按或撳下方按鈕即可直接分享圖片＋連結！</p>
         <div class="share-card-preview-wrap">
           <img id="u-share-card-img" class="share-card-preview-img" alt="分享預覽圖" />
         </div>
@@ -511,10 +510,9 @@
           <label for="u-share-name-input" class="share-name-label">🏷️ 署名</label>
           <input id="u-share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選）" autocomplete="nickname" />
         </div>
-        <button id="u-share-img-btn" class="share-btn share-img-btn" type="button">🖼️ 分享／儲存預覽圖</button>
+        <button id="u-share-img-btn" class="share-btn share-img-btn" type="button">🖼️ 分享預覽圖</button>
         <div class="share-btn-row">
-          <button id="u-share-text-btn" class="share-btn share-primary-btn" type="button">🔗 分享短文字</button>
-          <button id="u-share-copy-btn" class="share-btn share-copy-btn" type="button">📋 複製短文字</button>
+          <button id="u-share-text-btn" class="share-btn share-primary-btn" type="button">🔗 分享連結</button>
         </div>
         <div id="u-share-status" class="share-status hidden"></div>
       </div>
@@ -745,8 +743,8 @@
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
 
-  <script type="module" src="./stats.js?v=20261211o"></script>
-  <script type="module" src="./game.js?v=20261211o"></script>
-  <script type="module" src="./poll.js?v=20261211o"></script>
+  <script type="module" src="./stats.js?v=20261211p"></script>
+  <script type="module" src="./game.js?v=20261211p"></script>
+  <script type="module" src="./poll.js?v=20261211p"></script>
 </body>
 </html>
