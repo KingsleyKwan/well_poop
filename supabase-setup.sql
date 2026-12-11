@@ -142,7 +142,7 @@ create table if not exists public.well_poop_stats_events (
   id bigint generated always as identity primary key,
   day date not null,
   device_key text not null check (char_length(device_key) between 8 and 80),
-  event_type text not null check (event_type in ('session_start', 'round_start', 'round_complete')),
+  event_type text not null check (event_type in ('session_start', 'round_start', 'round_complete', 'share_click')),
   mode text check (mode is null or mode in ('daily', 'random', 'campaign', 'custom', 'challenge')),
   chapter smallint check (chapter is null or chapter between 1 and 10),
   score integer check (score is null or score between -10000 and 100000),
