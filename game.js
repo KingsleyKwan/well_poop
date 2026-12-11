@@ -9757,26 +9757,34 @@ class WellPoopGame {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(0, riseEase);
-      // Complete upright figure: head + natural-length torso + legs, headroom below the HUD
-      const standHeadR = 21 * s;
-      const standHeadCx = standX + 2 * s;
-      const standHeadCy = Math.max(hudEdge + 4 + standHeadR, floorY - 192 * s);
-      const standShoulderY = standHeadCy + 28 * s;
-      const standHipY = floorY - 76 * s;
+      // Upright figure scaled to the toilet, not the frame: total height is
+      // ~2.3x the seat height so the person towers over the bowl and open lid
+      // (the old fixed 213px figure was shorter than the toilet itself). The
+      // head may exit under the HUD — correct scale matters more than showing
+      // the whole figure. Hips sit clearly above seat level, as they should.
+      const seatH = Math.max(60, pf.floorY - pf.rimY);
+      const personH = seatH * 2.3;
+      const u = personH / 213;
+      const standHeadR = Math.max(17 * s, personH * 0.062);
+      const standHeadCx = standX + 2 * u;
+      const standHeadCy = floorY - personH + standHeadR;
+      const standShoulderY = standHeadCy + standHeadR * 1.35;
+      const standHipY = floorY - seatH * 1.18;
+      const ws = u * 0.62;
       ctx.beginPath();
-      ctx.moveTo(standX - 20 * s, standShoulderY);
-      ctx.quadraticCurveTo(standX, standShoulderY - 7 * s, standX + 20 * s, standShoulderY);
-      ctx.lineTo(standX + 23 * s, standHipY);
-      ctx.lineTo(standX + 22 * s, floorY - 14 * s);
+      ctx.moveTo(standX - 20 * ws, standShoulderY);
+      ctx.quadraticCurveTo(standX, standShoulderY - 7 * ws, standX + 20 * ws, standShoulderY);
+      ctx.lineTo(standX + 23 * ws, standHipY);
+      ctx.lineTo(standX + 22 * ws, floorY - 14 * ws);
       // Right shoe
-      ctx.quadraticCurveTo(standX + 40 * s, floorY - 8 * s, standX + 33 * s, floorY + 2);
-      ctx.lineTo(standX + 5 * s, floorY + 2);
+      ctx.quadraticCurveTo(standX + 40 * ws, floorY - 8 * ws, standX + 33 * ws, floorY + 2);
+      ctx.lineTo(standX + 5 * ws, floorY + 2);
       // Inner legs up to the crotch and back down the left leg
-      ctx.lineTo(standX + 2 * s, standHipY + 20 * s);
-      ctx.lineTo(standX - 5 * s, floorY + 2);
-      ctx.lineTo(standX - 22 * s, floorY + 2);
-      ctx.quadraticCurveTo(standX - 28 * s, floorY - 4 * s, standX - 22 * s, floorY - 16 * s);
-      ctx.lineTo(standX - 23 * s, standHipY);
+      ctx.lineTo(standX + 2 * ws, standHipY + 20 * ws);
+      ctx.lineTo(standX - 5 * ws, floorY + 2);
+      ctx.lineTo(standX - 22 * ws, floorY + 2);
+      ctx.quadraticCurveTo(standX - 28 * ws, floorY - 4 * ws, standX - 22 * ws, floorY - 16 * ws);
+      ctx.lineTo(standX - 23 * ws, standHipY);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -9784,8 +9792,8 @@ class WellPoopGame {
 
       // Subtle trouser belt line showing pants pulled cleanly up!
       ctx.beginPath();
-      ctx.moveTo(standX - 22 * s, standHipY);
-      ctx.lineTo(standX + 24 * s, standHipY);
+      ctx.moveTo(standX - 22 * ws, standHipY);
+      ctx.lineTo(standX + 24 * ws, standHipY);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
       ctx.lineWidth = 2.4;
       ctx.stroke();
