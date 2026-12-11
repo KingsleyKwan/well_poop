@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212g';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212h';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -749,6 +749,24 @@ class WellPoopGame {
     }
 
     // Result buttons
+    // Collapsible score-breakdown rows: tap a row to expand its full detail
+    const breakdownEl = document.querySelector('.score-breakdown');
+    if (breakdownEl) {
+      breakdownEl.addEventListener('click', (e) => {
+        const row = e.target.closest('.score-row');
+        if (!row || !breakdownEl.contains(row)) return;
+        const titleEl = row.querySelector('.row-title');
+        if (!titleEl || !titleEl.dataset.compact) return;
+        const expanded = row.classList.toggle('expanded');
+        titleEl.innerHTML = '';
+        titleEl.appendChild(document.createTextNode(expanded ? titleEl.dataset.full : titleEl.dataset.compact));
+        const chev = document.createElement('span');
+        chev.className = 'row-chev';
+        chev.textContent = '▸';
+        titleEl.appendChild(chev);
+      });
+    }
+
     this.dom.resRetryBtn.addEventListener('click', () => {
       this.sound.init();
       this.restartRound();
@@ -5680,6 +5698,8 @@ class WellPoopGame {
       }
     }
 
+    this.setupCompactScoreRows(sc);
+
     // Actionable next-run coaching tip tailored to the exact reason points were lost (or mastered!)
     if (this.dom.resNextTip) {
       const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
@@ -6605,6 +6625,37 @@ class WellPoopGame {
     }
 
     return canvas;
+  }
+
+  // Compact score rows: one short line each (icon + key value), tap to expand
+  // the full title + explanation. Full text stays in the row-sub detail.
+  setupCompactScoreRows(sc) {
+    const elapsedSecStr = (sc.elapsedCs / 100).toFixed(2);
+    const savedSecStr = (Math.max(0, sc.savedCs) / 100).toFixed(2);
+    const setCompact = (rowEl, compact, full) => {
+      if (!rowEl) return;
+      const titleEl = rowEl.querySelector('.row-title');
+      if (!titleEl) return;
+      titleEl.dataset.full = full;
+      titleEl.dataset.compact = compact;
+      rowEl.classList.remove('expanded');
+      titleEl.innerHTML = '';
+      titleEl.appendChild(document.createTextNode(compact));
+      const chev = document.createElement('span');
+      chev.className = 'row-chev';
+      chev.textContent = '▸';
+      titleEl.appendChild(chev);
+    };
+    const rowOf = (el) => (el ? el.closest('.score-row') : null);
+    const titleText = (el) => (el ? el.textContent.trim() : '');
+    setCompact(rowOf(this.dom.resTimeVal), `⏱️ ${elapsedSecStr}s`, '⏱️ 達標時間分');
+    setCompact(this.dom.resSpeedBonusRow, `⚡ 快${savedSecStr}s`, '⚡ 快過達標額外加分');
+    setCompact(rowOf(this.dom.resVolVal), `💩 ${Math.round(this.outputGrams)}g（${Math.round(sc.volRatio * 100)}%）`, '💩 排出份量');
+    setCompact(this.dom.resSplashRow, this.splashHits === 0 ? '💧 零彈中' : `💧 彈中${this.splashHits}次`, '💧 防濺水花分');
+    setCompact(this.dom.resRipRow, sc.isDryLandingMode ? '🎯 乾平台' : `🏅 ${sc.avgDiveScore.toFixed(1)}/10`, titleText(this.dom.resRipTitle) || '🏅 跳水壓水表現');
+    setCompact(this.dom.resBonusRow, '✨ 零水花獎', '✨ 零水花完美大師獎');
+    setCompact(this.dom.resEggRow, '✨ 隱藏彩蛋', titleText(this.dom.resEggTitle) || '✨ 隱藏惡趣味彩蛋！');
+    setCompact(this.dom.resFalseStartRow, '🎨 偷步！', titleText(this.dom.resFalseStartTitle) || '🎨 偷步搶跑重罰！');
   }
 
   renderScorecardImagePreview() {
