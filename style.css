@@ -3218,3 +3218,102 @@ body {
   color: #B45309;
   font-weight: 800;
 }
+
+/* ── Daily leaderboard ── */
+.lb-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.lb-tab {
+  flex: 1;
+  padding: 8px 0;
+  border-radius: 999px;
+  border: 2px solid var(--border, #E7DFD2);
+  background: transparent;
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.lb-tab.active {
+  background: #F5B301;
+  border-color: #F5B301;
+  color: #3A2E00;
+}
+.lb-day-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.04);
+}
+.lb-row-me {
+  background: #FFF3C4;
+  outline: 2px solid #F5B301;
+}
+.lb-pos {
+  width: 30px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 16px;
+}
+.lb-name {
+  flex: 1;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-score {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.lb-empty, .lb-loading {
+  padding: 18px 8px;
+  text-align: center;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.lb-my-standing {
+  margin-top: 12px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 14px;
+}
+.lb-name-editor {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.lb-name-input {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--border, #E7DFD2);
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 0;
+}
+.lb-name-save {
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: none;
+  background: #F5B301;
+  color: #3A2E00;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}

@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261211q" />
+  <link rel="stylesheet" href="./style.css?v=20261211r" />
 </head>
 <body>
   <main id="app-shell">
@@ -285,6 +285,7 @@
             </div>
             <p id="daily-combo-desc" class="daily-combo-desc">每日全球同題，挑戰零水花高分！</p>
             <button id="start-daily-btn" class="primary-cta" type="button">🚀 開始今日挑戰！</button>
+            <button id="open-leaderboard-btn" class="secondary-btn daily-random-btn" type="button">🏆 今日排行榜（頭十名）</button>
             <button id="start-random-btn" class="secondary-btn daily-random-btn" type="button">🎲 即場隨機抽一局</button>
           </div>
         </div>
@@ -337,6 +338,7 @@
           <strong id="res-total-score" class="total-num">920</strong>
         </div>
         <div id="res-next-rank" class="res-next-rank"></div>
+        <div id="res-lb-line" class="res-next-rank hidden"></div>
 
         <!-- Head-to-Head VS Comparison Card (Shown when playing a shared challenge link!) -->
         <div id="res-vs-card" class="res-vs-card hidden">
@@ -630,6 +632,16 @@
       </div>
     </section>
 
+    <section id="leaderboard-modal" class="titles-modal poll-modal hidden" role="dialog" aria-modal="true" aria-label="每日挑戰排行榜">
+      <div class="titles-card poll-card">
+        <div class="titles-head">
+          <h2>🏆 每日挑戰排行榜</h2>
+          <button id="close-leaderboard-btn" class="titles-close-btn" type="button" aria-label="關閉排行榜">✕</button>
+        </div>
+        <div id="leaderboard-body"></div>
+      </div>
+    </section>
+
     <section id="account-modal" class="titles-modal account-modal hidden" role="dialog" aria-modal="true" aria-label="雲端儲檔與帳號">
       <div class="titles-card account-card">
         <div class="titles-head">
@@ -746,8 +758,9 @@
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
 
-  <script type="module" src="./stats.js?v=20261211q"></script>
-  <script type="module" src="./game.js?v=20261211q"></script>
-  <script type="module" src="./poll.js?v=20261211q"></script>
+  <script type="module" src="./stats.js?v=20261211r"></script>
+  <script type="module" src="./game.js?v=20261211r"></script>
+  <script type="module" src="./poll.js?v=20261211r"></script>
+  <script type="module" src="./leaderboard.js?v=20261211r"></script>
 </body>
 </html>

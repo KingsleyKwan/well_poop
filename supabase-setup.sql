@@ -329,3 +329,61 @@ drop trigger if exists well_poop_shares_validate_trg on public.well_poop_shares;
 create trigger well_poop_shares_validate_trg
   before insert or update on public.well_poop_shares
   for each row execute function public.well_poop_shares_validate();
+
+-- ─────────────────────────────────────────────────────────────
+-- 7. Daily challenge leaderboard (Kwan, 2026-12-11): top 10 by
+-- score per HKT day, showing only display name + score. One row
+-- per player per day; only the best score is kept. Run once in
+-- SQL Editor.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.well_poop_daily_leaderboard (
+  day date not null,
+  player_key text not null check (char_length(player_key) between 3 and 80),
+  name text not null check (char_length(name) between 1 and 12),
+  score integer not null check (score between -2000 and 5000),
+  rank text not null check (rank in ('S+','S','A','B','C','D','F')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (day, player_key)
+);
+create index if not exists well_poop_daily_lb_day_score_idx
+  on public.well_poop_daily_leaderboard (day, score desc);
+
+alter table public.well_poop_daily_leaderboard enable row level security;
+drop policy if exists "anon read leaderboard" on public.well_poop_daily_leaderboard;
+create policy "anon read leaderboard" on public.well_poop_daily_leaderboard
+  for select to anon using (true);
+drop policy if exists "anon insert leaderboard" on public.well_poop_daily_leaderboard;
+create policy "anon insert leaderboard" on public.well_poop_daily_leaderboard
+  for insert to anon with check (true);
+drop policy if exists "anon update leaderboard" on public.well_poop_daily_leaderboard;
+create policy "anon update leaderboard" on public.well_poop_daily_leaderboard
+  for update to anon using (true) with check (true);
+
+-- Only today / yesterday (HKT) may be written; keep the best score per day.
+create or replace function public.well_poop_daily_lb_guard()
+returns trigger
+language plpgsql
+as $$
+declare
+  hkt_today date := (now() at time zone 'Asia/Hong_Kong')::date;
+begin
+  if new.day < hkt_today - 1 or new.day > hkt_today then
+    raise exception 'leaderboard day out of range';
+  end if;
+  new.name := left(trim(new.name), 12);
+  if tg_op = 'UPDATE' then
+    if new.score <= old.score then
+      new.score := old.score;
+      new.rank := old.rank;
+    end if;
+    new.updated_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists well_poop_daily_lb_guard_trg on public.well_poop_daily_leaderboard;
+create trigger well_poop_daily_lb_guard_trg
+  before insert or update on public.well_poop_daily_leaderboard
+  for each row execute function public.well_poop_daily_lb_guard();
