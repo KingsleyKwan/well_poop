@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261211s';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212a';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -5274,10 +5274,22 @@ class WellPoopGame {
               try {
                 const standing = await window.__wpLeaderboard.fetchMyStanding(dayKey);
                 if (standing) {
-                  lbLine.textContent =
-                    standing.position <= 10
-                      ? `🏆 今日排行榜第 ${standing.position} 名！（最佳 ${standing.score.toLocaleString()} 分）`
-                      : `🏆 今日排行榜第 ${standing.position} 名（最佳 ${standing.score.toLocaleString()} 分）— 頭十名先上榜，再接再厲！`;
+                  const hasName = (this.saveData.playerName || '').trim().length > 0;
+                  if (!hasName) {
+                    // Most players never set a name — prompt right here.
+                    lbLine.textContent = `🏆 你以「無名大師」排第 ${standing.position} 名——撳度改個上榜名啦！✏️`;
+                    lbLine.style.cursor = 'pointer';
+                    lbLine.style.textDecoration = 'underline';
+                    lbLine.onclick = () => window.__wpLeaderboard.open({ focusName: true });
+                  } else {
+                    lbLine.style.cursor = '';
+                    lbLine.style.textDecoration = '';
+                    lbLine.onclick = null;
+                    lbLine.textContent =
+                      standing.position <= 10
+                        ? `🏆 今日排行榜第 ${standing.position} 名！（最佳 ${standing.score.toLocaleString()} 分）`
+                        : `🏆 今日排行榜第 ${standing.position} 名（最佳 ${standing.score.toLocaleString()} 分）— 頭十名先上榜，再接再厲！`;
+                  }
                 } else {
                   lbLine.classList.add('hidden');
                 }
