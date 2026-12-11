@@ -1489,10 +1489,10 @@ class WellPoopGame {
         btn.classList.add('is-signed-in');
         if (snap.syncState === 'syncing') btn.classList.add('is-syncing');
         if (snap.syncState === 'error') btn.classList.add('is-error');
-        const shortName = (this.saveData.playerName || snap.displayName || '已登入').slice(0, 8);
-        this.dom.accountBtnLabel.textContent = `☁️ ${shortName}`;
+        const shortName = (this.saveData.playerName || snap.displayName || '已登入').slice(0, 6);
+        this.dom.accountBtnLabel.textContent = `☁️${shortName}`;
       } else {
-        this.dom.accountBtnLabel.textContent = '☁️ 雲端儲檔';
+        this.dom.accountBtnLabel.textContent = '☁️儲檔';
       }
     }
 
@@ -1886,7 +1886,7 @@ class WellPoopGame {
     const unlocked = new Set(this.saveData.unlockedTitles || []);
     const count = TITLE_CATALOG.filter((t) => unlocked.has(t.id)).length;
     if (this.dom.titlesProgressPill) {
-      this.dom.titlesProgressPill.textContent = `${count} / ${TITLE_CATALOG.length}`;
+      this.dom.titlesProgressPill.textContent = `${count}/${TITLE_CATALOG.length}`;
     }
   }
 
