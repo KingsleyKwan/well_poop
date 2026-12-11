@@ -225,8 +225,10 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // 1. Dynamic OG Preview Image: GET /og/<code>.jpg
-    const ogMatch = request.method === 'GET' ? path.match(/^\/og\/([a-z0-9]{4,12})\.jpg$/i) : null;
+    const isRead = request.method === 'GET' || request.method === 'HEAD';
+
+    // 1. Dynamic OG Preview Image: GET/HEAD /og/<code>.jpg (Signal/WhatsApp/iMessage often probe with HEAD!)
+    const ogMatch = isRead ? path.match(/^\/og\/([a-z0-9]{4,12})\.jpg$/i) : null;
     if (ogMatch) {
       const code = ogMatch[1].toLowerCase();
       const row = await fetchShortShare(code, { includeImage: true });
@@ -235,10 +237,11 @@ export default {
           const bytes = base64ToUint8Array(row.og_image_b64);
           // Validate JPEG SOI header (0xFF 0xD8)
           if (bytes.length > 256 && bytes[0] === 0xff && bytes[1] === 0xd8) {
-            return new Response(bytes, {
+            return new Response(request.method === 'HEAD' ? null : bytes, {
               status: 200,
               headers: {
                 'Content-Type': 'image/jpeg',
+                'Content-Length': String(bytes.byteLength),
                 'Cache-Control': 'public, max-age=31536000, immutable',
                 'X-Content-Type-Options': 'nosniff',
               },
@@ -250,8 +253,8 @@ export default {
       return env.ASSETS.fetch(new Request(new URL('/assets/preview.jpg', url.origin), request));
     }
 
-    // 2. Short Share Link: GET /c/<code>
-    const shortMatch = request.method === 'GET' ? path.match(/^\/c\/([a-z0-9]{4,12})\/?$/i) : null;
+    // 2. Short Share Link: GET/HEAD /c/<code>
+    const shortMatch = isRead ? path.match(/^\/c\/([a-z0-9]{4,12})\/?$/i) : null;
     if (shortMatch) {
       const code = shortMatch[1].toLowerCase();
       const [assetRes, row] = await Promise.all([
@@ -272,8 +275,8 @@ export default {
       });
     }
 
-    // 3. Compact Offline Fallback Link: GET /p/<packed>
-    const packedMatch = request.method === 'GET' ? path.match(/^\/p\/([A-Za-z0-9_-]{12,160})\/?$/) : null;
+    // 3. Compact Offline Fallback Link: GET/HEAD /p/<packed>
+    const packedMatch = isRead ? path.match(/^\/p\/([A-Za-z0-9_-]{12,160})\/?$/) : null;
     if (packedMatch) {
       const decoded = decodeCompactChallenge(packedMatch[1]);
       const assetRes = await env.ASSETS.fetch(new Request(new URL('/', url.origin), request));
@@ -290,7 +293,7 @@ export default {
     }
 
     // 4. Standard Root / Legacy Query-Param Share Links
-    const meta = request.method === 'GET' ? buildDynamicMetaFromQuery(url) : null;
+    const meta = isRead ? buildDynamicMetaFromQuery(url) : null;
     const response = await env.ASSETS.fetch(request);
     if (!meta) {
       return response;
