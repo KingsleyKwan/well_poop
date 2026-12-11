@@ -267,3 +267,16 @@ select cron.schedule(
   $$delete from public.well_poop_stats_events
     where day < ((now() at time zone 'Asia/Hong_Kong')::date - interval '14 days')::date$$
 );
+
+-- ─────────────────────────────────────────────────────────────
+-- 5. Share-link retention (Kwan, 2026-12-11): each share row stores
+-- a ~150KB OG preview image, so /c/ short links expire after
+-- 30 days. The offline /p/ links keep working forever. Player
+-- saves are never touched.
+-- ─────────────────────────────────────────────────────────────
+select cron.schedule(
+  'well-poop-shares-cleanup-30d',
+  '20 19 * * *',  -- 19:20 UTC = 03:20 HKT daily
+  $$delete from public.well_poop_shares
+    where created_at < now() - interval '30 days'$$
+);
