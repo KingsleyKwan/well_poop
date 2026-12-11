@@ -172,3 +172,17 @@ create policy "Anyone can log stats events"
   for insert
   to anon, authenticated
   with check (true);
+
+-- ─────────────────────────────────────────────────────────────
+-- 4b. Stats retention: keep only the last 90 days (Kwan, 2026-12-11)
+-- Player saves (well_poop_saves) are NEVER auto-deleted; this job
+-- only touches well_poop_stats_events.
+-- ─────────────────────────────────────────────────────────────
+create extension if not exists pg_cron;
+
+select cron.schedule(
+  'well-poop-stats-cleanup',
+  '0 19 * * *',  -- 19:00 UTC = 03:00 HKT daily
+  $$delete from public.well_poop_stats_events
+    where day < (current_date - interval '90 days')::date$$
+);
