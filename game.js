@@ -9939,7 +9939,7 @@ class WellPoopGame {
       // Natural thigh length: knee clears front rim comfortably without over-stretching
       const baseKneeX = Math.max(rimFrontX + 3 * s, Math.min(rimFrontX + 10 * s, pf.nozzleX + 114 * s));
       const kneeX = Math.max(rimFrontX + 3 * s, Math.min(rimFrontX + 10 * s, hipX + 114 * s));
-      const kneeY = baseSeatY - 24 * s + prepLiftY * 0.52;
+      const kneeY = baseSeatY - 30 * s + prepLiftY * 0.52;
       // Ankle tucked closer under the knee so the leg reads shorter against the toilet
       const ankleX = baseKneeX + 8 * s;
 
@@ -9947,25 +9947,18 @@ class WellPoopGame {
       const finalPantsTopY = baseSeatY + 52 * s;
       const pantsTopY = (seatY - 38 * s) * (1 - pantsDropP) + finalPantsTopY * pantsDropP;
       const ankleY = floorY - 17 * s;
-      const calfBackX = kneeX + 2 * s;
-      const calfMidY = baseSeatY + 38 * s;
+      const calfBackX = kneeX - 2 * s;
+      const calfMidY = baseSeatY + 34 * s;
       const pantsMidX = (kneeX + 6 * s + ankleX) * 0.5;
       const pantsMidY = (Math.max(baseSeatY + 20 * s, pantsTopY) + ankleY) * 0.5;
 
-      // 1. Unified hunched torso + butt + full thigh + rounded knee + anatomical bare upper calf
-      // Person scaled to the toilet (not squeezed to fit the frame): a longer torso and a
-      // bigger head so the legs no longer dominate; the head may crop slightly under the
-      // HUD on short screens, which reads better than a shrunken figure.
-      const headR = 23 * s;
-      let shoulderY = seatY - 158 * s;
+      // 1. Big lower body scaled to the toilet + only a short torso stub above the seat.
+      // The figure is anchored by butt/thigh/shin mass; the torso and head crop under
+      // the HUD instead of shrinking the legs to fit the whole person in frame.
+      const headR = 24 * s;
+      const shoulderY = Math.max(seatY - 118 * s, hudEdge + 34 * s);
       const headCx = hipX + 20 * s + leanForward * 0.85;
-      let headCy = shoulderY - 30 * s;
-      const headTopMin = hudEdge - 12;
-      if (headCy - headR < headTopMin) {
-        const shift = headTopMin - (headCy - headR);
-        shoulderY += shift;
-        headCy += shift;
-      }
+      const headCy = shoulderY - 27 * s;
       const neckBackX = headCx - 11 * s;
       const neckBackY = headCy + 13 * s;
       const neckFrontX = headCx + 9 * s;
@@ -9975,36 +9968,36 @@ class WellPoopGame {
       // Upper hunched back/shoulder leaning gently forward from the neck
       ctx.moveTo(neckBackX, neckBackY);
       ctx.bezierCurveTo(
-        hipX - 46 * s + leanForward * 0.35, seatY - 128 * s,
-        hipX - 54 * s, seatY - 58 * s,
-        hipX - 28 * s, seatY + 1
+        hipX - 50 * s + leanForward * 0.35, seatY - 92 * s,
+        hipX - 60 * s, seatY - 46 * s,
+        hipX - 34 * s, seatY + 2
       );
-      // Butt & underside of thigh resting solidly on the toilet seat
-      ctx.quadraticCurveTo(hipX + 4 * s, seatY + 6, hipX + 34 * s, seatY + 1);
-      ctx.lineTo(kneeX - 11 * s, seatY + 1 - prepLiftY * 0.35);
-      // Natural popliteal crease -> subtle human calf muscle curve down into the bunched pants!
+      // Big butt & underside of thigh resting solidly on the toilet seat
+      ctx.quadraticCurveTo(hipX + 4 * s, seatY + 8, hipX + 38 * s, seatY + 1);
+      ctx.lineTo(kneeX - 14 * s, seatY + 1 - prepLiftY * 0.35);
+      // Thick calf muscle curve down into the bunched pants!
       ctx.bezierCurveTo(
-        kneeX - 6 * s, kneeY + 29 * s,
-        calfBackX - 12 * s, calfMidY,
-        kneeX - 6 * s, finalPantsTopY + 10 * s
+        kneeX - 10 * s, kneeY + 34 * s,
+        calfBackX - 16 * s, calfMidY,
+        kneeX - 12 * s, finalPantsTopY + 10 * s
       );
-      ctx.lineTo(kneeX + 19 * s, finalPantsTopY + 10 * s);
-      // Clean straight-ish front shin rising smoothly into rounded kneecap
+      ctx.lineTo(kneeX + 27 * s, finalPantsTopY + 10 * s);
+      // Thick front shin rising smoothly into a big rounded kneecap
       ctx.bezierCurveTo(
-        kneeX + 19 * s, calfMidY,
-        kneeX + 20 * s, kneeY - 8 * s,
-        kneeX + 6 * s, kneeY - 21 * s
+        kneeX + 28 * s, calfMidY,
+        kneeX + 29 * s, kneeY - 10 * s,
+        kneeX + 9 * s, kneeY - 25 * s
       );
-      // Full natural thigh tapering smoothly from hip/lap down toward knee
+      // Full thick thigh tapering smoothly from hip/lap down toward knee
       ctx.bezierCurveTo(
-        kneeX - 22 * s, kneeY - 29 * s,
-        hipX + 44 * s, seatY - 48 * s,
-        hipX + 24 * s, seatY - 56 * s
+        kneeX - 26 * s, kneeY - 34 * s,
+        hipX + 48 * s, seatY - 54 * s,
+        hipX + 26 * s, seatY - 64 * s
       );
-      // Hunched front chest/belly leaning forward over lap, rising to the neck
+      // Short hunched chest/belly leaning forward over lap, rising to the neck
       ctx.bezierCurveTo(
-        hipX + 34 * s + leanForward * 0.45, seatY - 108 * s,
-        hipX + 38 * s + leanForward * 0.7, shoulderY + 12 * s,
+        hipX + 36 * s + leanForward * 0.45, seatY - 86 * s,
+        hipX + 40 * s + leanForward * 0.7, shoulderY + 12 * s,
         neckFrontX, neckFrontY
       );
       ctx.quadraticCurveTo(headCx, neckFrontY - 7 * s, neckBackX, neckBackY);
@@ -10016,38 +10009,38 @@ class WellPoopGame {
       // 2. Softly bunched dropped trousers around lower calf/ankles + sleek sneaker on floor
       const cuffTopY = Math.max(baseSeatY + 8 * s, pantsTopY);
       ctx.beginPath();
-      // Gently cuffed dropped waistband around mid-lower calf
-      ctx.moveTo(kneeX - 10 * s, cuffTopY);
-      ctx.quadraticCurveTo(kneeX + 7 * s, cuffTopY - 4 * s, kneeX + 23 * s, cuffTopY + 1 * s);
-      // Relaxed gathered front trouser folds angling gently forward to ankle
+      // Wide cuffed dropped waistband around the thick calf
+      ctx.moveTo(kneeX - 16 * s, cuffTopY);
+      ctx.quadraticCurveTo(kneeX + 7 * s, cuffTopY - 5 * s, kneeX + 30 * s, cuffTopY + 1 * s);
+      // Chunky gathered front trouser folds angling gently forward to ankle
       ctx.bezierCurveTo(
-        kneeX + 26 * s, cuffTopY + 26 * s,
-        pantsMidX + 21 * s, pantsMidY - 8 * s,
-        pantsMidX + 19 * s, pantsMidY + 10 * s
+        kneeX + 33 * s, cuffTopY + 28 * s,
+        pantsMidX + 27 * s, pantsMidY - 8 * s,
+        pantsMidX + 25 * s, pantsMidY + 10 * s
       );
       ctx.bezierCurveTo(
-        pantsMidX + 22 * s, pantsMidY + 34 * s,
-        ankleX + 18 * s, ankleY - 14 * s,
-        ankleX + 11 * s, ankleY + 1 * s
+        pantsMidX + 28 * s, pantsMidY + 36 * s,
+        ankleX + 22 * s, ankleY - 14 * s,
+        ankleX + 14 * s, ankleY + 1 * s
       );
-      // Clean side-profile sneaker resting solidly on floor (instep arch + rounded toe cap)
+      // Big side-profile sneaker resting solidly on floor (instep arch + rounded toe cap)
       ctx.bezierCurveTo(
-        ankleX + 20 * s, floorY - 12 * s,
-        ankleX + 35 * s, floorY - 8 * s,
-        ankleX + 32 * s, floorY + 1
+        ankleX + 25 * s, floorY - 14 * s,
+        ankleX + 43 * s, floorY - 9 * s,
+        ankleX + 40 * s, floorY + 1
       );
-      ctx.lineTo(ankleX - 15 * s, floorY + 1);
-      ctx.quadraticCurveTo(ankleX - 20 * s, floorY, ankleX - 16 * s, ankleY + 2 * s);
+      ctx.lineTo(ankleX - 19 * s, floorY + 1);
+      ctx.quadraticCurveTo(ankleX - 25 * s, floorY, ankleX - 20 * s, ankleY + 2 * s);
       // Back trouser edge angled forward with clear sanitary gap from toilet porcelain!
       ctx.bezierCurveTo(
-        ankleX - 20 * s, ankleY - 16 * s,
-        pantsMidX - 18 * s, pantsMidY + 32 * s,
-        pantsMidX - 15 * s, pantsMidY + 8 * s
+        ankleX - 25 * s, ankleY - 16 * s,
+        pantsMidX - 23 * s, pantsMidY + 34 * s,
+        pantsMidX - 20 * s, pantsMidY + 8 * s
       );
       ctx.bezierCurveTo(
-        pantsMidX - 18 * s, pantsMidY - 12 * s,
-        kneeX - 14 * s, cuffTopY + 22 * s,
-        kneeX - 10 * s, cuffTopY
+        pantsMidX - 23 * s, pantsMidY - 12 * s,
+        kneeX - 20 * s, cuffTopY + 24 * s,
+        kneeX - 16 * s, cuffTopY
       );
       ctx.closePath();
       ctx.fill();
@@ -10055,7 +10048,7 @@ class WellPoopGame {
 
       // Animated sliding trouser waistband cuff during READY pull-pants-down sequence!
       const beltCenterX = (hipX + 14 * s) * (1 - pantsDropP) + (kneeX + 7 * s) * pantsDropP;
-      const beltHalfW = (32 * (1 - pantsDropP) + 17 * pantsDropP) * s;
+      const beltHalfW = (34 * (1 - pantsDropP) + 23 * pantsDropP) * s;
       if (prepRaw < 0.98) {
         ctx.save();
         // Highlighted moving waistband band so player clearly sees trousers sliding down!
@@ -10196,7 +10189,7 @@ class WellPoopGame {
       }
 
       // Reaction cue beside the head
-      this.drawSilhouetteReactions(ctx, headCx + 28 * s, headCy - 4 * s, pf);
+      this.drawSilhouetteReactions(ctx, headCx + 30 * s, Math.max(headCy - 4 * s, hudEdge + 24 * s), pf);
     }
 
     ctx.restore();
