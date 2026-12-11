@@ -16,7 +16,7 @@
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.5.2`** | 2026-12-11 | 正式上線版本（出口尺坐低先顯示） |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.5.2`** | 2026-12-11 | 出口尺坐低先顯示（已同步正式版） · [睇 Beta 最新變化](https://github.com/KingsleyKwan/well_poop/blob/beta/CHANGELOG.md) |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.5.3-beta.1`** | 2026-12-11 | 修「痾晒唔自動完」測試中 · [睇 Beta 最新變化](https://github.com/KingsleyKwan/well_poop/blob/beta/CHANGELOG.md) |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。

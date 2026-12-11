@@ -2089,6 +2089,7 @@ class WellPoopGame {
     this.timeLimit = timeLimit;
 
     this.elapsed = 0;
+    this.allOutSince = null;
     this._statsCompleteCounted = false;
     try {
       window.__wpStats?.track('round_start', {
@@ -2699,10 +2700,15 @@ class WellPoopGame {
 
     // Auto-transition to Post-Poop Finishing Ritual (no instant forced flush!)
     if (this.remainingGrams <= 0.5 && !this.activePiece) {
+      // Settled dry-pit nodes never get inWater, and a node held above the pit floor
+      // by rope constraints can keep a jittering vy forever — exclude settled nodes
+      // and add a grace timeout so a finished round always transitions.
       const stillFalling = this.fallingPieces.some((p) =>
-        p.nodes.some((n) => !n.inWater && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
+        p.nodes.some((n) => !n.inWater && !n.settledDry && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
       );
-      if (!stillFalling) {
+      if (this.allOutSince == null) this.allOutSince = this.elapsed;
+      const graceExpired = this.elapsed - this.allOutSince >= 1.5;
+      if (!stillFalling || graceExpired) {
         this.enterRitualPhase('complete');
       }
     } else if (this.elapsed >= this.timeLimit) {
