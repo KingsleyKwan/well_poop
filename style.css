@@ -3297,6 +3297,13 @@ body {
   display: flex;
   gap: 8px;
   margin-top: 14px;
+  flex-wrap: wrap;
+}
+.lb-name-label {
+  width: 100%;
+  font-weight: 900;
+  font-size: 14px;
+  color: #B45309;
 }
 .lb-name-input {
   flex: 1;

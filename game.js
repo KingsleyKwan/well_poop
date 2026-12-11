@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261211s';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212c';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -2714,7 +2714,7 @@ class WellPoopGame {
       // by rope constraints can keep a jittering vy forever — exclude settled nodes
       // and add a grace timeout so a finished round always transitions.
       const stillFalling = this.fallingPieces.some((p) =>
-        p.nodes.some((n) => !n.inWater && !n.settledDry && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
+        p.nodes.some((n) => !n.inWater && !n.settledDry && !(n.pileLanded && Math.abs(n.vy) <= 32) && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
       );
       if (this.allOutSince == null) this.allOutSince = this.elapsed;
       const graceExpired = this.elapsed - this.allOutSince >= 1.5;
@@ -3938,14 +3938,18 @@ class WellPoopGame {
       return;
     }
 
-    // Compute net driving pressure
+    // Resistance depends on stool viscosity & how open the aperture is
+    const openRatio = Math.max(0, (this.aperture - stool.minAperture * 0.45) / (1 - stool.minAperture * 0.45));
+
+    // Compute net driving pressure. Auto-pressure (spicy) is gated by the
+    // left hand: a narrow gate holds the pressure back, a wide gate lets it
+    // jet — so the left slider is a real speed control, not just on/off.
+    const gateFactor = stool.autoPressure > 0 ? 0.30 + 0.70 * openRatio : 1;
     const autoWave = stool.autoPressure > 0
-      ? stool.autoPressure * (0.72 + 0.28 * Math.sin(this.elapsed * 3.8))
+      ? stool.autoPressure * (0.72 + 0.28 * Math.sin(this.elapsed * 3.8)) * gateFactor
       : 0;
     const effectivePush = Math.min(1.25, this.force + autoWave);
 
-    // Resistance depends on stool viscosity & how open the aperture is
-    const openRatio = Math.max(0, (this.aperture - stool.minAperture * 0.45) / (1 - stool.minAperture * 0.45));
     const resist = stool.viscosity * (1.0 - openRatio * 0.72);
     const netDrive = Math.max(0, effectivePush - resist * 0.55);
 
@@ -4236,8 +4240,34 @@ class WellPoopGame {
     return this.waterNodes[i0].h * (1 - frac) + this.waterNodes[i1].h * frac;
   }
 
+  // Top surface of the settled stool pile at a given x (Infinity if no pile).
+  // Used so falling pieces land ON the pile (cushioned) instead of punching
+  // through it and registering a full-speed water entry underneath.
+  pileTopAt(x, r) {
+    let top = Infinity;
+    const pile = this._pileNodes || [];
+    for (let i = 0; i < pile.length; i++) {
+      const pn = pile[i];
+      if (Math.abs(pn.x - x) < (pn.r + r) * 0.9) {
+        const t = pn.y - pn.r + 2;
+        if (t < top) top = t;
+      }
+    }
+    return top;
+  }
+
   updateFallingPieces(dt, pf) {
     const gravity = 760 * this.stool.gravityScale;
+
+    // Snapshot settled pile nodes (already in water) for pile-landing checks
+    this._pileNodes = [];
+    if (!this.toilet.isDryPit) {
+      for (const piece of this.fallingPieces) {
+        for (const n of piece.nodes) {
+          if (n.inWater) this._pileNodes.push(n);
+        }
+      }
+    }
 
     for (const piece of this.fallingPieces) {
       const nodes = piece.nodes;
@@ -4279,10 +4309,25 @@ class WellPoopGame {
           // Inner wall bounds
           this.collideNodeWithWalls(n, pf);
 
-          // Enter water?
-          if (n.y + n.r * 0.25 >= localWaterY && overPool) {
+          // Land on the stool pile first if it rises above the waterline:
+          // the pile cushions the fall instead of the node punching through
+          // and registering a full-speed splash underneath it.
+          const pileTop = this.pileTopAt(n.x, n.r);
+          if (pileTop < localWaterY - 4 && n.y + n.r >= pileTop && n.vy >= 0) {
+            n.y = pileTop - n.r;
+            if (!n.pileLanded) {
+              n.pileLanded = true;
+              n.pileEntryVy = n.vy * 0.22; // pile absorbs most of the impact
+            }
+            n.vy = Math.min(n.vy * 0.2, 30);
+            n.vx *= 0.7;
+          } else if (n.y + n.r * 0.25 >= localWaterY && overPool) {
+            // Enter water?
             n.inWater = true;
-            this.handleNodeWaterEntry(n, n.vy, pf, piece);
+            const effVy = n.pileLanded
+              ? Math.min(Math.max(n.vy, n.pileEntryVy || 0), 170)
+              : n.vy;
+            this.handleNodeWaterEntry(n, effVy, pf, piece);
           }
         } else {
           // Real Archimedes Buoyancy + Hydrodynamic Drag!
@@ -5274,10 +5319,22 @@ class WellPoopGame {
               try {
                 const standing = await window.__wpLeaderboard.fetchMyStanding(dayKey);
                 if (standing) {
-                  lbLine.textContent =
-                    standing.position <= 10
-                      ? `🏆 今日排行榜第 ${standing.position} 名！（最佳 ${standing.score.toLocaleString()} 分）`
-                      : `🏆 今日排行榜第 ${standing.position} 名（最佳 ${standing.score.toLocaleString()} 分）— 頭十名先上榜，再接再厲！`;
+                  const hasName = (this.saveData.playerName || '').trim().length > 0;
+                  if (!hasName) {
+                    // Most players never set a name — prompt right here.
+                    lbLine.textContent = `🏆 你以「無名大師」排第 ${standing.position} 名——撳度改個上榜名啦！✏️`;
+                    lbLine.style.cursor = 'pointer';
+                    lbLine.style.textDecoration = 'underline';
+                    lbLine.onclick = () => window.__wpLeaderboard.open({ focusName: true });
+                  } else {
+                    lbLine.style.cursor = '';
+                    lbLine.style.textDecoration = '';
+                    lbLine.onclick = null;
+                    lbLine.textContent =
+                      standing.position <= 10
+                        ? `🏆 今日排行榜第 ${standing.position} 名！（最佳 ${standing.score.toLocaleString()} 分）`
+                        : `🏆 今日排行榜第 ${standing.position} 名（最佳 ${standing.score.toLocaleString()} 分）— 頭十名先上榜，再接再厲！`;
+                  }
                 } else {
                   lbLine.classList.add('hidden');
                 }
