@@ -87,7 +87,7 @@ export const STOOL_TYPES = {
     color: '#9C4A1A',
     highlight: '#C9682C',
     shadow: '#632909',
-    viscosity: 0.28,
+    viscosity: 0.34,
     minAperture: 0.05,
     extrudeSpeed: 1.65,
     gravityScale: 1.05,
