@@ -34,7 +34,8 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 | `worker.js` | Cloudflare Worker entry point serving `/c/<code>` short links, `/p/<packed>` offline fallback links, `/og/<code>.jpg` dynamic 1200×630 scene+stool+score OG preview images, and `HTMLRewriter` metadata/payload injection. |
 | `wrangler.jsonc` | Cloudflare Workers static assets config (`run_worker_first` on `/`, `/index.html`, `/c/*`, `/p/*`, `/og/*`). |
 | `_headers` | Cloudflare response headers (`X-Content-Type-Options`, `Referrer-Policy`, cache durations). |
-| `.assetsignore` | Excludes non-web files (`worker.js`, `wrangler.jsonc`, `README.md`, `AGENTS.md`, `supabase-setup.sql`, `.git`) from Cloudflare static assets. |
+| `.assetsignore` | Excludes non-web files (`worker.js`, `wrangler.jsonc`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `supabase-setup.sql`, `.git`) from Cloudflare static assets. |
+| `CHANGELOG.md` | Release history in Hong Kong Cantonese (`zh-HK`); updated alongside every GitHub Release. |
 | `privacy.html` | Cantonese + English Privacy Policy & User Data Deletion page (required for Google & Meta/Facebook OAuth apps). |
 | `supabase-setup.sql` | Idempotent SQL script creating `public.well_poop_saves` (per-user RLS) and `public.well_poop_shares` (immutable short-link + dynamic OG preview store) with explicit role `GRANT`s. |
 | `manifest.json` & `assets/` | PWA manifest, cute poop mascot app icons (`icon.png`, `icon-192.png`), social preview (`preview.jpg`). |
@@ -98,14 +99,18 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 No build or bundler step is required. Before committing any change:
 1. Run JS syntax checks on all modules:
    ```bash
-   node --check levels.js && node --check audio.js && node --check cloud-config.js && node --check cloud.js && node --check game.js && node --check worker.js
+   node --check levels.js && node --check audio.js && node --check cloud-config.js && node --check cloud.js && node --check share-codec.js && node --check game.js && node --check worker.js
    ```
-2. Serve locally and test in mobile viewport (`390×844`):
+2. Bump the `?v=` cache-busting query string on `./style.css` and `./game.js` in `index.html` whenever CSS/JS changes.
+3. Serve locally and test in mobile viewport (`390×700` & `390×844`):
    ```bash
    python3 -m http.server 8080 --bind 127.0.0.1
    ```
-3. Verify zero console errors, clean HUD/modal alignment, and intact `localStorage` persistence.
-4. Push to `origin/main` (auto-deploys to both Cloudflare Workers and GitHub Pages).
+4. Verify zero console errors, zero-scroll home/challenge fit, clean HUD/modal alignment, and intact `localStorage` persistence.
+5. **Release Notes (Required on every update)**:
+   - Append a concise Hong Kong Cantonese (`zh-HK`) summary to `CHANGELOG.md`.
+   - Push to `origin/main` (auto-deploys to both Cloudflare Workers and GitHub Pages).
+   - Publish a matching GitHub Release with `gh release create vX.Y.Z -R KingsleyKwan/well_poop --title "..." --notes "..."` so every update has a clear public Release Note on GitHub.
 
 ---
 
@@ -115,8 +120,10 @@ No build or bundler step is required. Before committing any change:
 - [x] Core physics, 5 stool types, 9 toilets, 3 water depths, diving rip entry & S-trap flush physics
 - [x] 10-chapter Story Mode (`《普通香港人嘅如廁日常》`) with B-rank (`1,350+`) pass gate
 - [x] 49 unlockable titles + 13 hidden Easter eggs (enoki, corn, dragonfruit, no-paper, no-water, clog, cockroach slap, turbulence, earthquake, blackout, phone slip, door kick, knocking)
-- [x] Shareable scorecard images + Cloudflare Worker dynamic OG link previews
+- [x] 6-char short share links (`/c/<code>`), compact `/p/` fallback, and dynamic 1200×630 scene+stool+score OG preview images (`/og/<code>.jpg`) compatible with WhatsApp, Signal, iMessage, and Telegram
 - [x] Supabase Cloud Save architecture (`cloud.js`, `cloud-config.js`, `supabase-setup.sql`, `privacy.html`) with live Email login & lossless cross-domain sync (`github.io` ↔ `workers.dev`)
+- [x] Zero-scroll compact mobile App Bar header + visual Two-Hand SVG onboarding diagrams & animated finger drag cues + emoji-free minimal share text
+- [x] `CHANGELOG.md` + GitHub Releases workflow
 
 ### Planned / Next Up
 - [ ] **Enable Google OAuth Login** in Supabase Auth Providers (Google Cloud Console OAuth Client → button auto-appears in-game via `detectLiveProviders()`).

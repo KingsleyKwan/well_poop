@@ -5,4 +5,5 @@ wrangler.jsonc
 .gitignore
 README.md
 AGENTS.md
+CHANGELOG.md
 supabase-setup.sql
