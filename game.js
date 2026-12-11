@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212e';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212f';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -4135,7 +4135,7 @@ class WellPoopGame {
         const randomFracture =
           count >= 4 &&
           this.activePiece.grams >= minG * 0.58 &&
-          Math.random() < (stool.randomBreakChance ?? 0.24) * (0.14 + effectivePush * 0.14);
+          Math.random() < (stool.randomBreakChance ?? 0.24) * (0.30 + effectivePush * 0.30) * (1.2 - (stool.cohesion ?? 0.7));
 
         if (hitSegmentLimit || randomFracture) {
           this.detachActivePiece(false, true);
@@ -4731,7 +4731,7 @@ class WellPoopGame {
 
     // Olympic Rip Entry celebration: requires substantial piece mass (anti-chop-farming)!
     // Attached continuous pieces are still growing so they qualify live; final mass is verified in computeScore().
-    const minRipGrams = this.stool.pelletMode ? 6 : 24;
+    const minRipGrams = this.stool.pelletMode ? 6 : ((this.stool.cohesion ?? 0.7) < 0.3 ? 8 : 24);
     const isStillAttached = piece === this.activePiece;
     const isSubstantialNow = piece && (
       piece.grams >= minRipGrams ||
@@ -5054,7 +5054,7 @@ class WellPoopGame {
 
     // Mass-Weighted Olympic Rip Entry Scoring (Anti-Chop-Farming!):
     // Scores QUALITY & COVERAGE across total pooped mass rather than counting tiny chopped pieces!
-    const minRipGrams = this.stool && this.stool.pelletMode ? 6 : 24;
+    const minRipGrams = this.stool && this.stool.pelletMode ? 6 : ((this.stool && (this.stool.cohesion ?? 0.7) < 0.3) ? 8 : 24);
     let totalDiveGrams = 0;
     let weightedDiveSum = 0;
     let ripQualifiedGrams = 0;
