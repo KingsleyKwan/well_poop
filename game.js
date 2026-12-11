@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261211q';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -322,7 +322,9 @@ class WellPoopGame {
     const dateKey = String(raw.dateKey || '').trim().slice(0, 10);
     const rawBadgeId = String(raw.badgeId || '').trim().slice(0, 32);
     const badgeObj = rawBadgeId ? getTitleById(rawBadgeId) : null;
-    const badgeLabel = badgeObj ? `${badgeObj.emoji} ${badgeObj.name}` : (raw.badgeLabel || '');
+    // SECURITY: never trust a raw.badgeLabel from share payloads — badge text must
+    // come only from our own title catalog (stored-XSS via /c/ share links).
+    const badgeLabel = badgeObj ? `${badgeObj.emoji} ${badgeObj.name}` : '';
 
     const clampedScore = Math.max(-9999, Math.min(9999, score));
     const stoolObj = STOOL_TYPES[stoolId];
@@ -1245,13 +1247,16 @@ class WellPoopGame {
       card.className = `level-card${unlocked ? '' : ' locked'}`;
       if (!unlocked) card.disabled = true;
 
+      // Whitelist rank/score from save data before they reach innerHTML
+      const safeRank = ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(bestRank) ? bestRank : null;
+      const safeScore = Number.isFinite(Number(bestScore)) ? Math.round(Number(bestScore)) : 0;
       let rightHtml = '<div class="play-arrow">睇故事 →</div>';
       if (!unlocked) {
         rightHtml = '<div class="lock-badge">🔒 未解鎖</div>';
-      } else if (bestRank) {
+      } else if (safeRank) {
         rightHtml = `
-          <div class="rank-pill rank-${bestRank.replace('+', 'plus')}">${bestRank}</div>
-          <div class="best-pts">${bestScore}分</div>
+          <div class="rank-pill rank-${safeRank.replace('+', 'plus')}">${safeRank}</div>
+          <div class="best-pts">${safeScore}分</div>
           ${passed ? '' : '<div class="unpassed-badge">未過關</div>'}
         `;
       }
@@ -1301,15 +1306,19 @@ class WellPoopGame {
     this.dom.challengeTargetScore.textContent = `${ch.score} 分`;
 
     const splashChip = ch.splashHits === 0 ? '💧 零水花' : `💦 彈中 ${ch.splashHits}次`;
-    const ripChip = ch.ripCount > 0 ? `<span>🏅 壓水 ${ch.ripCount}次</span>` : '';
-    const badgeChip = ch.badgeLabel ? `<span>${ch.badgeLabel}</span>` : '';
-    this.dom.challengeStatsStrip.innerHTML = `
-      <span>⏱️ ${ch.elapsed.toFixed(2)}s</span>
-      <span>💩 ${ch.volPct}%</span>
-      <span>${splashChip}</span>
-      ${ripChip}
-      ${badgeChip}
-    `;
+    // Build chips with textContent only — share payload fields must never reach innerHTML
+    const strip = this.dom.challengeStatsStrip;
+    strip.textContent = '';
+    const addChip = (text) => {
+      const s = document.createElement('span');
+      s.textContent = text;
+      strip.appendChild(s);
+    };
+    addChip(`⏱️ ${ch.elapsed.toFixed(2)}s`);
+    addChip(`💩 ${ch.volPct}%`);
+    addChip(splashChip);
+    if (ch.ripCount > 0) addChip(`🏅 壓水 ${ch.ripCount}次`);
+    if (ch.badgeLabel) addChip(ch.badgeLabel);
 
     this.dom.challengeIcons.innerHTML = `${stool.emoji}<span>×</span>${toilet.emoji}`;
     this.dom.challengeComboTitle.textContent = `${stool.name} × ${toilet.name}`;

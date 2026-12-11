@@ -280,3 +280,52 @@ select cron.schedule(
   $$delete from public.well_poop_shares
     where created_at < now() - interval '30 days'$$
 );
+
+-- ─────────────────────────────────────────────────────────────
+-- 6. Share payload hardening (security fix, 2026-12-11):
+-- anonymous inserts may only carry the exact fields the game
+-- itself writes. Any unexpected key (e.g. a crafted badgeLabel
+-- for stored XSS via /c/ links) is rejected at the database,
+-- and the OG image size is capped. Run once in SQL Editor.
+-- ─────────────────────────────────────────────────────────────
+create or replace function public.well_poop_shares_validate()
+returns trigger
+language plpgsql
+as $$
+declare
+  allowed_keys text[] := array[
+    'stoolId','toiletId','waterDepth','targetGrams','parTime','timeLimit',
+    'score','rank','elapsed','volPct','splashHits','ripCount','badgeId',
+    'challengerName','dateKey',
+    'by','totalScore','completedCount','overallRank','count','total','titleId'
+  ];
+  k text;
+begin
+  if new.kind not in ('challenge','story','collection','title') then
+    raise exception 'invalid share kind';
+  end if;
+  if new.payload is null or jsonb_typeof(new.payload) <> 'object' then
+    raise exception 'payload must be a JSON object';
+  end if;
+  for k in select jsonb_object_keys(new.payload) loop
+    if not (k = any (allowed_keys)) then
+      raise exception 'unexpected payload key: %', k;
+    end if;
+  end loop;
+  if length(coalesce(new.payload->>'challengerName','')) > 24
+     or length(coalesce(new.payload->>'by','')) > 24
+     or length(coalesce(new.payload->>'badgeId','')) > 32
+     or length(coalesce(new.payload->>'titleId','')) > 32 then
+    raise exception 'payload text field too long';
+  end if;
+  if new.og_image_b64 is not null and length(new.og_image_b64) > 400000 then
+    raise exception 'og image too large';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists well_poop_shares_validate_trg on public.well_poop_shares;
+create trigger well_poop_shares_validate_trg
+  before insert or update on public.well_poop_shares
+  for each row execute function public.well_poop_shares_validate();

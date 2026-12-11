@@ -9,9 +9,10 @@ import { CLOUD_CONFIG } from './cloud-config.js';
 const RANK_ORDER = { 'S+': 7, S: 6, A: 5, B: 4, C: 3, D: 2, F: 1 };
 const SAVE_TABLE = 'well_poop_saves';
 const STORY_PASS_SCORE = 1350;
+// Pinned exact version (supply-chain hygiene): never float on @2 latest.
 const SUPABASE_ESM_URLS = [
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',
-  'https://esm.sh/@supabase/supabase-js@2',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/+esm',
+  'https://esm.sh/@supabase/supabase-js@2.47.10',
 ];
 
 function isPlainObj(v) {
