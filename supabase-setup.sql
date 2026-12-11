@@ -130,3 +130,45 @@ create policy "Anyone can vote once per week"
   for insert
   to anon, authenticated
   with check (true);
+
+-- ============================================================
+-- 4. 匿名玩法統計表（well_poop_stats_events）
+-- 記錄 session_start / round_start / round_complete 計數事件，
+-- 用嚟睇每日玩家數、局數、各章完成率。device_key 同問卷共用
+-- （登入玩家用 user id 雜湊、未登入用裝置隨機 UUID），唔存身份。
+-- ============================================================
+
+create table if not exists public.well_poop_stats_events (
+  id bigint generated always as identity primary key,
+  day date not null,
+  device_key text not null check (char_length(device_key) between 8 and 80),
+  event_type text not null check (event_type in ('session_start', 'round_start', 'round_complete')),
+  mode text check (mode is null or mode in ('daily', 'random', 'campaign', 'custom', 'challenge')),
+  chapter smallint check (chapter is null or chapter between 1 and 10),
+  score integer check (score is null or score between -10000 and 100000),
+  rank text check (rank is null or rank in ('F', 'D', 'C', 'B', 'A', 'S', 'S+')),
+  splash_hits smallint check (splash_hits is null or splash_hits between 0 and 99),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_well_poop_stats_day on public.well_poop_stats_events (day);
+create index if not exists idx_well_poop_stats_type_day on public.well_poop_stats_events (event_type, day);
+
+alter table public.well_poop_stats_events enable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant select, insert on table public.well_poop_stats_events to anon, authenticated;
+
+drop policy if exists "Anyone can read stats events" on public.well_poop_stats_events;
+create policy "Anyone can read stats events"
+  on public.well_poop_stats_events
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Anyone can log stats events" on public.well_poop_stats_events;
+create policy "Anyone can log stats events"
+  on public.well_poop_stats_events
+  for insert
+  to anon, authenticated
+  with check (true);
