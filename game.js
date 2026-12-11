@@ -6147,21 +6147,12 @@ class WellPoopGame {
     }
   }
 
-  updateChallengeShareCaption(sc, hasShortOg) {
+  updateChallengeShareCaption(sc) {
     const who = (this.saveData.playerName || '').trim() || '我';
-    if (hasShortOg) {
-      // Preview image already shows exact Scene, Stool, Score, Rank & Title!
-      const ultraShortLine = `${who} 向你挑機（順暢大師 Well Poop）`;
-      this.lastResultSummary = `${ultraShortLine}\n${this.lastShareUrl}`;
-      if (this.dom.resSharePreview) {
-        this.dom.resSharePreview.textContent = `${ultraShortLine}\n${this.lastShareUrl}`;
-      }
-    } else {
-      const shortHeadline = `${who}｜${sc.total}分 (${sc.rank})｜${this.stool.name} x ${this.toilet.name}`;
-      this.lastResultSummary = `${shortHeadline}\n同場挑機：${this.lastShareUrl}`;
-      if (this.dom.resSharePreview) {
-        this.dom.resSharePreview.textContent = shortHeadline;
-      }
+    const line = `${who} 拎咗 ${sc.total}分 (${sc.rank}) 挑戰你`;
+    this.lastResultSummary = `${line}\n${this.lastShareUrl}`;
+    if (this.dom.resSharePreview) {
+      this.dom.resSharePreview.textContent = `${line}\n${this.lastShareUrl}`;
     }
   }
 
@@ -6479,15 +6470,13 @@ class WellPoopGame {
 
     if (payload.type === 'story') {
       const st = this.getStoryStats();
-      const prog = st.isAllCleared ? '全10章通關' : `${st.completedCount}/${st.totalChapters}章`;
-      return `${who}｜故事模式 ${prog}｜總分 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
+      return `${who} 故事模式拎咗 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
     }
     if (payload.type === 'collection') {
-      const pct = Math.round((count / Math.max(1, total)) * 100);
-      return `${who}｜順暢大師稱號圖鑑 ${count}/${total} (${pct}%)`;
+      return `${who} 收集咗 ${count}/${total} 個稱號`;
     }
     if (payload.type === 'title' && payload.titleObj) {
-      return `${who} 解鎖稱號【${payload.titleObj.name}】｜圖鑑 ${count}/${total}`;
+      return `${who} 解鎖咗「${payload.titleObj.name}」`;
     }
     return `順暢大師 Well Poop`;
   }
@@ -6527,22 +6516,9 @@ class WellPoopGame {
   }
 
   buildUniversalShareText(payload) {
-    const rec = this.buildUniversalShareRecord(payload);
-    const url = this.buildUniversalShareUrl(payload);
-    const hasShortOg = Boolean(
-      this.uShortShareCache && this.uShortShareCache.key === rec.key && this.uShortShareCache.hasImage
-    );
-    if (hasShortOg) {
-      const who = (this.saveData.playerName || '').trim() || '我';
-      if (payload.type === 'story') return `${who} 嘅《順暢大師》故事戰績\n${url}`;
-      if (payload.type === 'collection') return `${who} 嘅《順暢大師》稱號圖鑑\n${url}`;
-      return `${who} 解鎖咗新稱號（順暢大師）\n${url}`;
-    }
     const headline = this.buildUniversalShareHeadline(payload);
-    const cta = payload.type === 'story'
-      ? `嚟試吓香港人如廁日常：${url}`
-      : `嚟順暢大師收集稱號：${url}`;
-    return `${headline}\n${cta}`;
+    const url = this.buildUniversalShareUrl(payload);
+    return `${headline}\n${url}`;
   }
 
   buildUniversalCardCanvas(payload) {
