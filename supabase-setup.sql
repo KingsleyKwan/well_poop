@@ -142,7 +142,7 @@ create table if not exists public.well_poop_stats_events (
   id bigint generated always as identity primary key,
   day date not null,
   device_key text not null check (char_length(device_key) between 8 and 80),
-  event_type text not null check (event_type in ('session_start', 'round_start', 'round_complete')),
+  event_type text not null check (event_type in ('session_start', 'round_start', 'round_complete', 'share_click')),
   mode text check (mode is null or mode in ('daily', 'random', 'campaign', 'custom', 'challenge')),
   chapter smallint check (chapter is null or chapter between 1 and 10),
   score integer check (score is null or score between -10000 and 100000),
@@ -172,3 +172,111 @@ create policy "Anyone can log stats events"
   for insert
   to anon, authenticated
   with check (true);
+
+-- ─────────────────────────────────────────────────────────────
+-- 4b. Stats retention: keep only the last 90 days (Kwan, 2026-12-11)
+-- Player saves (well_poop_saves) are NEVER auto-deleted; this job
+-- only touches well_poop_stats_events.
+-- ─────────────────────────────────────────────────────────────
+create extension if not exists pg_cron;
+
+select cron.schedule(
+  'well-poop-stats-cleanup',
+  '0 19 * * *',  -- 19:00 UTC = 03:00 HKT daily
+  $$delete from public.well_poop_stats_events
+    where day < (current_date - interval '90 days')::date$$
+);
+
+-- ─────────────────────────────────────────────────────────────
+-- 4c. Daily stats summaries (Kwan, 2026-12-11): raw events are
+-- kept 14 days; each finished day is compressed into one summary
+-- row kept forever, so long-term trends survive on the free tier.
+-- Player saves are never touched by any of this.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.well_poop_stats_daily (
+  day date primary key,
+  devices int not null default 0,
+  starts int not null default 0,
+  completes int not null default 0,
+  avg_score int,
+  pass_count int not null default 0,
+  modes jsonb not null default '{}'::jsonb,
+  chapters jsonb not null default '{}'::jsonb,
+  ranks jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.well_poop_stats_daily enable row level security;
+
+grant select on table public.well_poop_stats_daily to anon, authenticated;
+
+drop policy if exists "Anyone can read daily stats" on public.well_poop_stats_daily;
+create policy "Anyone can read daily stats"
+  on public.well_poop_stats_daily
+  for select
+  to anon, authenticated
+  using (true);
+
+-- Aggregate every finished HKT day into the summary table (idempotent).
+select cron.schedule(
+  'well-poop-stats-daily-aggregate',
+  '0 19 * * *',  -- 19:00 UTC = 03:00 HKT
+  $$insert into public.well_poop_stats_daily
+      (day, devices, starts, completes, avg_score, pass_count, modes, chapters, ranks, updated_at)
+    select
+      e.day,
+      count(distinct e.device_key),
+      count(*) filter (where e.event_type = 'round_start'),
+      count(*) filter (where e.event_type = 'round_complete'),
+      round(avg(e.score) filter (where e.event_type = 'round_complete'))::int,
+      count(*) filter (where e.event_type = 'round_complete' and e.score >= 1350),
+      coalesce((select jsonb_object_agg(m.mode, m.c) from
+        (select mode, count(*) c from public.well_poop_stats_events
+         where day = e.day and event_type = 'round_start' and mode is not null
+         group by mode) m), '{}'::jsonb),
+      coalesce((select jsonb_object_agg(ch.chapter::text, ch.c) from
+        (select chapter, count(*) c from public.well_poop_stats_events
+         where day = e.day and event_type = 'round_start' and chapter is not null
+         group by chapter) ch), '{}'::jsonb),
+      coalesce((select jsonb_object_agg(r.rank, r.c) from
+        (select rank, count(*) c from public.well_poop_stats_events
+         where day = e.day and event_type = 'round_complete' and rank is not null
+         group by rank) r), '{}'::jsonb),
+      now()
+    from public.well_poop_stats_events e
+    where e.day < (now() at time zone 'Asia/Hong_Kong')::date
+    group by e.day
+    on conflict (day) do update set
+      devices = excluded.devices,
+      starts = excluded.starts,
+      completes = excluded.completes,
+      avg_score = excluded.avg_score,
+      pass_count = excluded.pass_count,
+      modes = excluded.modes,
+      chapters = excluded.chapters,
+      ranks = excluded.ranks,
+      updated_at = now()$$
+);
+
+-- Replace the 90-day cleanup with a 14-day raw retention cleanup.
+select cron.unschedule('well-poop-stats-cleanup');
+
+select cron.schedule(
+  'well-poop-stats-cleanup-14d',
+  '10 19 * * *',  -- 19:10 UTC = 03:10 HKT, after aggregation
+  $$delete from public.well_poop_stats_events
+    where day < ((now() at time zone 'Asia/Hong_Kong')::date - interval '14 days')::date$$
+);
+
+-- ─────────────────────────────────────────────────────────────
+-- 5. Share-link retention (Kwan, 2026-12-11): each share row stores
+-- a ~150KB OG preview image, so /c/ short links expire after
+-- 30 days. The offline /p/ links keep working forever. Player
+-- saves are never touched.
+-- ─────────────────────────────────────────────────────────────
+select cron.schedule(
+  'well-poop-shares-cleanup-30d',
+  '20 19 * * *',  -- 19:20 UTC = 03:20 HKT daily
+  $$delete from public.well_poop_shares
+    where created_at < now() - interval '30 days'$$
+);
