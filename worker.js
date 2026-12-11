@@ -36,9 +36,9 @@ function buildMetaFromRecord(kind, payload) {
     const scoreStr = Number.isFinite(ts) ? Math.round(ts).toLocaleString() : '0';
     const prog = ch >= 10 ? '全 10 章通關！' : `已完成 ${ch}/10 章`;
     return {
-      title: `📖 ${who} 故事模式 ${scoreStr} 分 (${rk})｜順暢大師 Well Poop`,
-      ogTitle: `📖 ${who}｜故事模式${prog} 總分 ${scoreStr} 分 (${rk})`,
-      ogDesc: `《普通香港人嘅如廁日常》10 場日常如廁挑戰！撳入嚟體驗香港人嘅如廁故事同我較量！`,
+      title: `${who} 故事模式 ${scoreStr} 分 (${rk})｜順暢大師 Well Poop`,
+      ogTitle: `${who}｜故事模式${prog} · ${scoreStr} 分 (${rk})`,
+      ogDesc: `《普通香港人嘅如廁日常》10 場如廁挑戰，撳入嚟同我較量！`,
     };
   }
 
@@ -47,8 +47,8 @@ function buildMetaFromRecord(kind, payload) {
     const tt = Math.max(1, parseInt(payload.total ?? payload.tt ?? String(TITLE_CATALOG.length), 10) || TITLE_CATALOG.length);
     const pct = Math.min(100, Math.round((tc / tt) * 100));
     return {
-      title: `🏅 ${who} 收集咗 ${tc}/${tt} 個稱號 (${pct}%)｜順暢大師`,
-      ogTitle: `🏅 ${who} 嘅稱號圖鑑：${tc} / ${tt}（${pct}%）`,
+      title: `${who} 收集咗 ${tc}/${tt} 個稱號 (${pct}%)｜順暢大師`,
+      ogTitle: `${who} 嘅稱號圖鑑：${tc} / ${tt}（${pct}%）`,
       ogDesc: `順暢大師 Well Poop 共有 ${tt} 個爆笑＋隱藏彩蛋稱號，撳入嚟睇吓你解鎖到幾多個！`,
     };
   }
@@ -60,8 +60,8 @@ function buildMetaFromRecord(kind, payload) {
     const tt = Math.max(1, parseInt(payload.total ?? payload.tt ?? String(TITLE_CATALOG.length), 10) || TITLE_CATALOG.length);
     if (titleObj) {
       return {
-        title: `🎖️ ${who} 解鎖【${titleObj.emoji} ${titleObj.name}】｜順暢大師`,
-        ogTitle: `🎖️ ${who} 解鎖稱號【${titleObj.emoji} ${titleObj.name}】！`,
+        title: `${who} 解鎖【${titleObj.name}】｜順暢大師`,
+        ogTitle: `${who} 解鎖稱號【${titleObj.name}】`,
         ogDesc: `${titleObj.hint}（目前圖鑑 ${tc}/${tt}）撳入嚟挑戰解鎖！`,
       };
     }
@@ -81,19 +81,19 @@ function buildMetaFromRecord(kind, payload) {
     const rp = parseInt(payload.ripCount ?? '0', 10) || 0;
     const badgeObj = payload.badgeId ? getTitleById(payload.badgeId) : null;
 
-    const timePart = Number.isFinite(tm) && tm > 0 ? `⏱️ ${tm.toFixed(2)}s` : '';
+    const timePart = Number.isFinite(tm) && tm > 0 ? `${tm.toFixed(2)}s` : '';
     const splashPart = toilet.isDryPit
-      ? '🕳️ 無水乾坑'
+      ? '無水乾坑'
       : sh === 0
-        ? '💧 零水花完美'
-        : `💦 水花 ${sh}次`;
-    const ripPart = rp > 0 ? ` · 🏅 壓水 ${rp}次` : '';
-    const badgePart = badgeObj ? `｜${badgeObj.emoji} ${badgeObj.name}` : '';
+        ? '零水花'
+        : `彈水 ${sh}次`;
+    const ripPart = rp > 0 ? ` · 壓水 ${rp}次` : '';
+    const badgePart = badgeObj ? ` · ${badgeObj.name}` : '';
 
     return {
-      title: `🏆 ${who} ${score}分 (${rank})｜${stool.emoji}${stool.name} × ${toilet.emoji}${toilet.name}`,
-      ogTitle: `🏆 ${who} 拎咗 ${score} 分 (${rank})${badgePart}`,
-      ogDesc: `📍 ${stool.emoji} ${stool.name} × ${toilet.emoji} ${toilet.name}（${depthLabel} · ${grams}g）｜${[timePart, splashPart].filter(Boolean).join(' · ')}${ripPart} — 撳入嚟同場挑機！`,
+      title: `${who} ${score}分 (${rank})｜${stool.name} x ${toilet.name}`,
+      ogTitle: `${who}｜${score} 分 (${rank})${badgePart}`,
+      ogDesc: `${stool.name} x ${toilet.name}（${depthLabel} · ${grams}g）｜${[timePart, splashPart].filter(Boolean).join(' · ')}${ripPart} — 撳入嚟同場挑機！`,
     };
   }
 
@@ -211,7 +211,8 @@ function rewriteHtmlResponse(response, { meta, pageUrl, ogImageUrl, injectBase =
 
   const transformed = rewriter.transform(response);
   const headers = new Headers(transformed.headers);
-  headers.set('Cache-Control', 'public, max-age=300');
+  // Always revalidate in browsers so shared links never display stale UI versions
+  headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, must-revalidate');
   return new Response(transformed.body, {
     status: transformed.status,
     statusText: transformed.statusText,

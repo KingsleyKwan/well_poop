@@ -1302,9 +1302,10 @@ class WellPoopGame {
     this.dom.challengeComboTitle.textContent = `${stool.name} × ${toilet.name}`;
 
     const stoolShortTag = stool.tag.includes('·') ? stool.tag.split('·')[1].trim() : stool.tag;
+    const depthLabel = toilet.isDryPit ? '無水乾坑' : depth.name;
     this.dom.challengeComboTags.innerHTML = `
       <span>${stoolShortTag}</span>
-      <span>${depth.name}</span>
+      <span>${depthLabel}</span>
       <span>目標 ${ch.targetGrams}g</span>
       <span>🎯 評分目標 ${ch.parTime}s</span>
       <span>⏳ 最長 ${ch.timeLimit}s</span>
@@ -1323,14 +1324,15 @@ class WellPoopGame {
     this.dom.dailyComboTitle.textContent = `${stool.name} × ${toilet.name}`;
 
     const stoolShortTag = stool.tag.includes('·') ? stool.tag.split('·')[1].trim() : stool.tag;
+    const depthLabel = toilet.isDryPit ? '無水乾坑' : depth.name;
     this.dom.dailyComboTags.innerHTML = `
       <span>${stoolShortTag}</span>
-      <span>${depth.name}</span>
+      <span>${depthLabel}</span>
       <span>目標 ${d.targetGrams}g</span>
       <span>🎯 評分目標 ${d.parTime}s</span>
       <span>⏳ 最長 ${d.timeLimit}s</span>
     `;
-    this.dom.dailyComboDesc.textContent = `${stool.desc} ${toilet.desc}`;
+    this.dom.dailyComboDesc.textContent = stool.desc;
 
     const bestScore = this.saveData.dailyScores?.[d.dateKey];
     const bestRank = this.saveData.dailyRanks?.[d.dateKey];
@@ -1966,7 +1968,7 @@ class WellPoopGame {
       targetGrams: ch.targetGrams,
       parTime: ch.parTime,
       timeLimit: ch.timeLimit,
-      tip: `⚔️ 目標：贏過 ${ch.challengerName} 嘅 ${ch.score} 分（${ch.rank}）！`,
+      tip: `目標：贏過 ${ch.challengerName} 嘅 ${ch.score} 分（${ch.rank}）！`,
     });
   }
 
@@ -1985,7 +1987,7 @@ class WellPoopGame {
       targetGrams: d.targetGrams,
       parTime: d.parTime,
       timeLimit: d.timeLimit,
-      tip: `${d.displayDate} 全球同題 (${depth.name})：${stool.desc}`,
+      tip: `${stool.desc}`,
     });
   }
 
@@ -2004,7 +2006,7 @@ class WellPoopGame {
       targetGrams: cfg.targetGrams,
       parTime: cfg.parTime,
       timeLimit: cfg.timeLimit,
-      tip: `隨機配搭 (${depth.name})：${stool.desc}`,
+      tip: `${stool.desc}`,
     });
   }
 
@@ -6149,14 +6151,14 @@ class WellPoopGame {
     const who = (this.saveData.playerName || '').trim() || '我';
     if (hasShortOg) {
       // Preview image already shows exact Scene, Stool, Score, Rank & Title!
-      const ultraShortLine = `⚔️ ${who} 向你挑機！`;
+      const ultraShortLine = `${who} 向你挑機（順暢大師 Well Poop）`;
       this.lastResultSummary = `${ultraShortLine}\n${this.lastShareUrl}`;
       if (this.dom.resSharePreview) {
-        this.dom.resSharePreview.textContent = `${ultraShortLine} · ${this.lastShareUrl}`;
+        this.dom.resSharePreview.textContent = `${ultraShortLine}\n${this.lastShareUrl}`;
       }
     } else {
-      const shortHeadline = `🚽 ${who}｜${sc.total}分 (${sc.rank})｜${this.stool.emoji}${this.stool.name} × ${this.toilet.emoji}${this.toilet.name}`;
-      this.lastResultSummary = `${shortHeadline}\n⚔️ ${this.lastShareUrl}`;
+      const shortHeadline = `${who}｜${sc.total}分 (${sc.rank})｜${this.stool.name} x ${this.toilet.name}`;
+      this.lastResultSummary = `${shortHeadline}\n同場挑機：${this.lastShareUrl}`;
       if (this.dom.resSharePreview) {
         this.dom.resSharePreview.textContent = shortHeadline;
       }
@@ -6478,16 +6480,16 @@ class WellPoopGame {
     if (payload.type === 'story') {
       const st = this.getStoryStats();
       const prog = st.isAllCleared ? '全10章通關' : `${st.completedCount}/${st.totalChapters}章`;
-      return `📖 ${who}｜故事模式${prog}｜總分 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
+      return `${who}｜故事模式 ${prog}｜總分 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
     }
     if (payload.type === 'collection') {
       const pct = Math.round((count / Math.max(1, total)) * 100);
-      return `🏅 ${who}｜順暢大師稱號圖鑑：${count}/${total} (${pct}%)`;
+      return `${who}｜順暢大師稱號圖鑑 ${count}/${total} (${pct}%)`;
     }
     if (payload.type === 'title' && payload.titleObj) {
-      return `🎖️ ${who} 解鎖稱號【${payload.titleObj.emoji} ${payload.titleObj.name}】｜圖鑑 ${count}/${total}`;
+      return `${who} 解鎖稱號【${payload.titleObj.name}】｜圖鑑 ${count}/${total}`;
     }
-    return `🚽 順暢大師 Well Poop`;
+    return `順暢大師 Well Poop`;
   }
 
   buildUniversalShareUrl(payload) {
@@ -6532,14 +6534,14 @@ class WellPoopGame {
     );
     if (hasShortOg) {
       const who = (this.saveData.playerName || '').trim() || '我';
-      if (payload.type === 'story') return `📖 ${who} 嘅《順暢大師》故事戰績！\n${url}`;
-      if (payload.type === 'collection') return `🏅 ${who} 嘅《順暢大師》稱號圖鑑！\n${url}`;
-      return `🎖️ ${who} 解鎖咗新稱號！\n${url}`;
+      if (payload.type === 'story') return `${who} 嘅《順暢大師》故事戰績\n${url}`;
+      if (payload.type === 'collection') return `${who} 嘅《順暢大師》稱號圖鑑\n${url}`;
+      return `${who} 解鎖咗新稱號（順暢大師）\n${url}`;
     }
     const headline = this.buildUniversalShareHeadline(payload);
     const cta = payload.type === 'story'
-      ? `⚔️ 嚟體驗香港人如廁日常 👉 ${url}`
-      : `🚽 嚟順暢大師收集稱號 👉 ${url}`;
+      ? `嚟試吓香港人如廁日常：${url}`
+      : `嚟順暢大師收集稱號：${url}`;
     return `${headline}\n${cta}`;
   }
 
