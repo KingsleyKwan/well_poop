@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261211j" />
+  <link rel="stylesheet" href="./style.css?v=20261211k" />
 </head>
 <body>
   <main id="app-shell">
@@ -222,6 +222,12 @@
             </div>
           </div>
         </div>
+
+        <!-- Weekly Toilet Poll -->
+        <button id="open-poll-btn" class="poll-banner-btn" type="button">
+          <span class="poll-banner-text">🗳️ 每星期廁所小問卷！</span>
+          <span id="poll-btn-badge" class="poll-badge">未答</span>
+        </button>
 
         <!-- Friend Challenge Panel (Shown automatically when opening a shared link!) -->
         <div id="challenge-panel" class="challenge-panel hidden">
@@ -612,6 +618,17 @@
     </section>
 
     <!-- Cloud Save & Account Login Modal (雲端帳號與儲檔同步) -->
+    <!-- Weekly Toilet Poll Modal -->
+    <section id="poll-modal" class="titles-modal poll-modal hidden" role="dialog" aria-modal="true" aria-label="每星期廁所小問卷">
+      <div class="titles-card poll-card">
+        <div class="titles-head">
+          <h2>🗳️ 每星期廁所小問卷</h2>
+          <button id="close-poll-btn" class="titles-close-btn" type="button" aria-label="關閉問卷">✕</button>
+        </div>
+        <div id="poll-body"></div>
+      </div>
+    </section>
+
     <section id="account-modal" class="titles-modal account-modal hidden" role="dialog" aria-modal="true" aria-label="雲端儲檔與帳號">
       <div class="titles-card account-card">
         <div class="titles-head">
@@ -728,6 +745,7 @@
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
 
-  <script type="module" src="./game.js?v=20261211j"></script>
+  <script type="module" src="./game.js?v=20261211k"></script>
+  <script type="module" src="./poll.js?v=20261211k"></script>
 </body>
 </html>
