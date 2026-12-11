@@ -1,19 +1,32 @@
 # 順暢大師 Well Poop 🚽✨
 
-![順暢大師 Well Poop Preview](./assets/preview.jpg)
+[![Cloudflare 正式版](https://img.shields.io/github/v/release/KingsleyKwan/well_poop?label=Cloudflare%20%E6%AD%A3%E5%BC%8F%E7%89%88%20(main)&color=0284c7&style=for-the-badge)](https://well-poop.sley.workers.dev/)
+[![GitHub Beta 測試版](https://img.shields.io/github/v/release/KingsleyKwan/well_poop?include_prereleases&label=GitHub%20Beta%20%E6%B8%AC%E8%A9%A6%E7%89%88%20(beta)&color=f59e0b&style=for-the-badge)](https://kingsleykwan.github.io/well_poop/)
 
-👉 **即刻玩（主站 · Cloudflare Workers）**：https://well-poop.sley.workers.dev/  
-👉 **備用網址（GitHub Pages）**：https://kingsleykwan.github.io/well_poop/
+![順暢大師 Well Poop Preview](./assets/preview.jpg)
 
 一隻專為手機雙手操作設計、輕鬆搞笑得嚟又講求技術嘅物理如廁遊戲！
 
-> 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、計分規則、語氣規範同開發路線圖。
+---
+
+## 🌐 部署環境與版本狀態（Deployment & Version Status）
+
+> 本專案採用 **GitHub Pages（`beta` 分支）先測試 → 確認冇問題再合併上 Cloudflare（`main` 分支）正式發佈** 流程。每次兩邊任何一邊更新，都會同步記錄喺 [`CHANGELOG.md`](./CHANGELOG.md) 嘅版本變化表同 [GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)。
+
+| 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.3.0`** | 2026-12-11 | 正式上線版本（含短連結＋動態 OG 預覽） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.3.0`** | 2026-12-11 | 新功能搶先試玩 · [睇 Beta 最新變化](https://github.com/KingsleyKwan/well_poop/blob/beta/CHANGELOG.md) |
+
+- 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
+- 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
 
 ---
 
 ## 遊戲特色
 
 ### 🎮 雙手（亦支援單手）物理操控
+- **開場 `READY → SET → START!` 過場**：先睇剪影除褲坐低，彈出 `START!` 先開始計時；未坐穩偷步會賴落褲／廁板重扣分（甚至變負分！）。
 - **左邊「開合」滑桿 (0% – 100%)**：拉到綠區打開出口（放手會自動固定幅度）；拉到最底（`<12%`）即時 **✂️ 夾斷**。
 - **右邊「力度」滑桿 (0% – 100%)**：保持喺綠色安全區令屎尾**貼水緩降**；推入上方紅色區（⚠️易濺）會高速跌落濺水，而且 **「腹壓」谷到 100% 會抽筋失控斷屎**。
 - **電腦鍵盤支援**：`W / S` 控制左邊開合，`↑ / ↓` 控制右邊力度，`Space` 快速夾斷。
@@ -23,7 +36,7 @@
 - **大便狀態**：🍌 黃金香蕉、🌰 乾硬羊屎粒、🍦 軟綿雪糕、🌶️ 麻辣噴射、🐍 超長巨蟒。
 - **馬桶與場景**：🚽 家居標準坐廁、🌊 美式深水大池、🇩🇪 德式乾爽平台、🕳️ 深淵蹲廁、✈️ 飛機亂流窄廁、🏃 馬拉松臨時廁所（無水乾坑）、🌊 海邊自然蹲廁（海浪）、🇯🇵 日式智能免治馬桶（洗屁股）、🪣 舊式紅膠桶廁所（倒水沖廁）。
 
-### 📖 三大模式 ＋ 49 個稱號 ＋ 13 個隱藏惡趣味彩蛋
+### 📖 三大模式 ＋ 52 個稱號 ＋ 13 個隱藏惡趣味彩蛋
 - **📅 每日隨機**：全球同題每日挑戰 ＋ 即場隨機抽一局。
 - **📖 故事模式（10 章）**：《普通香港人嘅如廁日常》，由朝早趕返工、茶記食辣到**渣打香港馬拉松**起跑前臨時廁所！每章需達 **B 級（1,350 分以上）** 先可解鎖下一章。
 - **🧪 自由配搭**：自由組合所有屎型、馬桶同水深。

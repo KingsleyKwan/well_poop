@@ -1,6 +1,18 @@
 # 更新日誌 Changelog — 順暢大師 Well Poop
 
-> 每次更新除咗會紀錄喺本文件之外，亦會同步發佈對應嘅 [GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)。
+> 每次 **GitHub Beta（`beta` 分支）** 或 **Cloudflare 正式版（`main` 分支）** 版本更新，均會同步記錄喺下方版本變化表，並發佈對應嘅 [GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)（Beta 用 Pre-release，正式版用正式 Release）。
+
+---
+
+## 📋 環境版本變化紀錄（GitHub Beta / Cloudflare 正式版）
+
+| 日期 | 環境 | 版本變化 | 分支 | 更新摘要 |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-11 | 🧪 GitHub Beta | `main` 同步 → 獨立 `beta` (`v1.3.0`) | `beta` | 啟用雙軌部署：GitHub Pages 改由 `beta` 分支自動發佈作測試環境；Cloudflare 維持由 `main` 發佈正式版 |
+| 2026-12-11 | 🚀 Cloudflare 正式版 | `v1.2.0` → **`v1.3.0`** | `main` | 加入 `READY → SET → START!` 除褲坐低過場、偷步賴褲／塗廁板負分重罰＆ 3 個新稱號 |
+| 2026-12-11 | 🚀 Cloudflare / GitHub | `v1.1.0` → **`v1.2.0`** | `main` | 雲端儲檔（Supabase）、6 位數短連結＋動態場景分數 OG 預覽圖、零捲動 App Bar 首頁、雙手圖解 |
+| 2026-12-10 | 🚀 Cloudflare / GitHub | `v1.0.0` → **`v1.1.0`** | `main` | 故事模式 B 級（1,350+）過關門檻、視覺質感升級、計分公平性與港式廣東話口語校對 |
+| 2026-12-09 | 🚀 Cloudflare / GitHub | 初版 → **`v1.0.0`** | `main` | 正式推出核心雙手物理玩法、10 章故事模式、49 個稱號、13 個隱藏彩蛋與朋友挑機 |
 
 ---
 

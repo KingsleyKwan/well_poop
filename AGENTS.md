@@ -11,9 +11,9 @@
 
 Players control two vertical touch sliders (or keyboard) to manage stool extrusion, diving-style rip water entry, abdominal strain, hygienic post-poop finishing rituals, and surprise Easter eggs—competing on speed, volume, splash-free dryness, and trick scores.
 
-### Live Deployments (Both auto-deploy from GitHub `main`)
-- **Primary (Cloudflare Workers Static Assets + Dynamic OG Preview)**: https://well-poop.sley.workers.dev/
-- **Secondary (GitHub Pages)**: https://kingsleykwan.github.io/well_poop/
+### Live Deployments (Two-Stage Beta → Production Pipeline)
+- **Production — Cloudflare Workers (`main` branch, auto-deploy)**: https://well-poop.sley.workers.dev/ (Primary public site + Dynamic OG Preview `/c/` `/p/` `/og/`)
+- **Beta / Staging — GitHub Pages (`beta` branch, auto-deploy)**: https://kingsleykwan.github.io/well_poop/ (Always deploy & test new changes here FIRST!)
 - **Privacy Policy & Data Deletion**: https://well-poop.sley.workers.dev/privacy.html
 - **Cloud Save Backend (Supabase)**: Project ID `xgvkvgbafmjnedndvbzj` (Singapore `ap-southeast-1`), table `public.well_poop_saves` with strict RLS.
 
@@ -108,10 +108,31 @@ No build or bundler step is required. Before committing any change:
    python3 -m http.server 8080 --bind 127.0.0.1
    ```
 4. Verify zero console errors, zero-scroll home/challenge fit, clean HUD/modal alignment, and intact `localStorage` persistence.
-5. **Release Notes (Required on every update)**:
-   - Append a concise Hong Kong Cantonese (`zh-HK`) summary to `CHANGELOG.md`.
-   - Push to `origin/main` (auto-deploys to both Cloudflare Workers and GitHub Pages).
-   - Publish a matching GitHub Release with `gh release create vX.Y.Z -R KingsleyKwan/well_poop --title "..." --notes "..."` so every update has a clear public Release Note on GitHub.
+5. **Two-Stage Release Workflow & Mandatory Version Logging (NEVER skip!)**:
+   - **Stage 1 — Ship to GitHub Beta FIRST (`beta` branch → GitHub Pages `kingsleykwan.github.io/well_poop/`)**:
+     - Do ALL new development & bug fixes on branch **`beta`** (NEVER push untested changes straight to `main` unless the user explicitly asks to deploy directly to Cloudflare Production!).
+     - Update **`CHANGELOG.md`**:
+       1. Add a new row at the top of `## 📋 環境版本變化紀錄（GitHub Beta / Cloudflare 正式版）` showing `日期 | 🧪 GitHub Beta | 舊版 → vX.Y.Z-beta.N | beta | 更新摘要`.
+       2. Add the Hong Kong Cantonese (`zh-HK`) release notes section for `vX.Y.Z-beta.N`.
+     - Update **`README.md`**: update the **GitHub 測試版（Beta）** row in the Version Status table to `vX.Y.Z-beta.N` and date.
+     - Push to `origin/beta` (auto-deploys ONLY to GitHub Pages Beta; Cloudflare Production stays untouched on `main`!).
+     - Publish a GitHub **Pre-release** tagged on `beta`:
+       ```bash
+       gh release create vX.Y.Z-beta.N -R KingsleyKwan/well_poop --target beta --prerelease --title "vX.Y.Z-beta.N (Beta) — ..." --notes "..."
+       ```
+       *(This automatically updates the live `GitHub Beta 測試版` badge on `main`'s `README.md` without touching `main`!)*
+     - Give the user the Beta test URL (`https://kingsleykwan.github.io/well_poop/`) and wait for confirmation before promoting to Cloudflare.
+   - **Stage 2 — Promote to Cloudflare Production (`beta` → `main` → `well-poop.sley.workers.dev/`)**:
+     - Only AFTER the user confirms Beta looks good, merge `beta` into `main`.
+     - Update **`CHANGELOG.md`**:
+       1. Add a new row at the top of `## 📋 環境版本變化紀錄（GitHub Beta / Cloudflare 正式版）` showing `日期 | 🚀 Cloudflare 正式版 | 舊正式版 → vX.Y.Z | main | 正式發佈摘要`.
+       2. Finalize the `vX.Y.Z` changelog heading.
+     - Update **`README.md`**: update BOTH rows in the Version Status table so Production (`main`) and Beta (`beta`) show `vX.Y.Z`.
+     - Push `main` (auto-deploys to Cloudflare Workers Production) and fast-forward `beta` so both branches share the release log commit.
+     - Publish the official **GitHub Release** tagged on `main`:
+       ```bash
+       gh release create vX.Y.Z -R KingsleyKwan/well_poop --target main --title "vX.Y.Z — ..." --notes "..."
+       ```
 
 ---
 
@@ -120,11 +141,12 @@ No build or bundler step is required. Before committing any change:
 ### Recently Completed
 - [x] Core physics, 5 stool types, 9 toilets, 3 water depths, diving rip entry & S-trap flush physics
 - [x] 10-chapter Story Mode (`《普通香港人嘅如廁日常》`) with B-rank (`1,350+`) pass gate
-- [x] 49 unlockable titles + 13 hidden Easter eggs (enoki, corn, dragonfruit, no-paper, no-water, clog, cockroach slap, turbulence, earthquake, blackout, phone slip, door kick, knocking)
-- [x] 6-char short share links (`/c/<code>`), compact `/p/` fallback, and dynamic 1200×630 scene+stool+score OG preview images (`/og/<code>.jpg`) compatible with WhatsApp, Signal, iMessage, and Telegram
+- [x] 52 unlockable titles (incl. 3 False-Start titles) + 13 hidden Easter eggs
+- [x] Opening `READY → SET → START!` pull-pants/sit-down animation + premature false-start stains & negative-score penalties
+- [x] 6-char short share links (`/c/<code>`), compact `/p/` fallback (v1 + v2 negative scores), and dynamic 1200×630 scene+stool+score OG preview images (`/og/<code>.jpg`) compatible with WhatsApp, Signal, iMessage, and Telegram
 - [x] Supabase Cloud Save architecture (`cloud.js`, `cloud-config.js`, `supabase-setup.sql`, `privacy.html`) with live Email login & lossless cross-domain sync (`github.io` ↔ `workers.dev`)
 - [x] Zero-scroll compact mobile App Bar header + visual Two-Hand SVG onboarding diagrams & animated finger drag cues + emoji-free minimal share text
-- [x] `CHANGELOG.md` + GitHub Releases workflow
+- [x] Two-stage GitHub Pages Beta (`beta`) → Cloudflare Workers Production (`main`) pipeline with live version dashboard (`README.md`) & deployment version transition log (`CHANGELOG.md`) + GitHub Releases
 
 ### Planned / Next Up
 - [ ] **Enable Google OAuth Login** in Supabase Auth Providers (Google Cloud Console OAuth Client → button auto-appears in-game via `detectLiveProviders()`).
