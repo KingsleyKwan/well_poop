@@ -3008,3 +3008,213 @@ body {
 .cloud-toast.error {
   background: rgba(185, 28, 28, 0.95);
 }
+
+/* ===== 每星期廁所小問卷 (Weekly Toilet Poll) ===== */
+.poll-banner-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #FDE68A;
+  background: linear-gradient(90deg, #FFFBEB 0%, #FEF3C7 100%);
+  color: #92400E;
+  font-size: 14.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.poll-banner-btn:active {
+  transform: scale(0.99);
+}
+
+.poll-banner-btn.poll-btn-pending {
+  border-color: var(--accent-amber);
+  animation: pollPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes pollPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+  50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); }
+}
+
+.poll-badge {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-danger);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.poll-badge.poll-badge-done {
+  background: var(--accent-green);
+}
+
+.poll-week-label {
+  margin: 2px 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.poll-question {
+  margin: 0 0 12px;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.35;
+  color: var(--text-main);
+}
+
+.poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.poll-option-btn {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-soft);
+  background: #FAF8F5;
+  color: var(--text-main);
+  font-size: 15px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.poll-option-btn:active {
+  background: #FEF3C7;
+  border-color: var(--accent-amber);
+}
+
+.poll-bar-row {
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #EFEAE2;
+  background: #FAF8F5;
+}
+
+.poll-bar-row.poll-bar-mine {
+  border-color: var(--accent-amber);
+  background: #FFFBEB;
+}
+
+.poll-bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.poll-bar-label {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.poll-mine-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-amber);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 900;
+  vertical-align: 1px;
+}
+
+.poll-bar-pct {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--accent-water-dark);
+}
+
+.poll-bar-track {
+  margin-top: 6px;
+  height: 10px;
+  border-radius: 999px;
+  background: #E7E5E4;
+  overflow: hidden;
+}
+
+.poll-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-water) 0%, var(--accent-water-dark) 100%);
+  transition: width 0.45s ease;
+}
+
+.poll-bar-mine .poll-bar-fill {
+  background: linear-gradient(90deg, var(--accent-amber) 0%, var(--accent-coral) 100%);
+}
+
+.poll-bar-count {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.poll-total {
+  margin: 10px 0 4px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.poll-summary {
+  margin: 4px 0 10px;
+  font-size: 14.5px;
+  font-weight: 900;
+  line-height: 1.45;
+  color: var(--text-main);
+  text-align: center;
+}
+
+.poll-share-btn {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.poll-prev-box {
+  margin-top: 14px;
+  padding: 12px 11px 4px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--border-soft);
+  background: var(--surface-soft);
+}
+
+.poll-prev-title {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--text-main);
+}
+
+.poll-prev-question {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.poll-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.poll-note.poll-warn {
+  color: #B45309;
+  font-weight: 800;
+}

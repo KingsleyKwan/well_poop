@@ -96,3 +96,37 @@ create policy "Anyone can create shared links"
   to anon, authenticated
   with check (true);
 
+
+-- ============================================================
+-- 3. 每星期廁所小問卷投票表（well_poop_poll_votes）
+-- 每星期一條問題（星期五 00:00 HKT 轉新題），每個 profile 只可以投一票。
+-- voter_key：登入玩家用 user id 嘅 SHA-256 雜湊（唔存原始 id），
+-- 未登入玩家用裝置隨機 UUID。題庫同星期計算喺前端 poll.js。
+-- ============================================================
+
+create table if not exists public.well_poop_poll_votes (
+  week_id text not null check (week_id ~ '^\d{4}-\d{2}-\d{2}$'),
+  voter_key text not null check (char_length(voter_key) between 8 and 80),
+  choice smallint not null check (choice between 0 and 7),
+  created_at timestamptz not null default now(),
+  primary key (week_id, voter_key)
+);
+
+alter table public.well_poop_poll_votes enable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant select, insert on table public.well_poop_poll_votes to anon, authenticated;
+
+drop policy if exists "Anyone can read poll votes" on public.well_poop_poll_votes;
+create policy "Anyone can read poll votes"
+  on public.well_poop_poll_votes
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Anyone can vote once per week" on public.well_poop_poll_votes;
+create policy "Anyone can vote once per week"
+  on public.well_poop_poll_votes
+  for insert
+  to anon, authenticated
+  with check (true);
