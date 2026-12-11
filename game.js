@@ -2089,6 +2089,13 @@ class WellPoopGame {
     this.timeLimit = timeLimit;
 
     this.elapsed = 0;
+    this._statsCompleteCounted = false;
+    try {
+      window.__wpStats?.track('round_start', {
+        mode: this.mode,
+        chapter: this.mode === 'campaign' ? this.currentLevelIdx + 1 : null,
+      });
+    } catch (_) {}
     this.outputGrams = 0;
     this.remainingGrams = targetGrams;
     this.dryness = 100;
@@ -5184,6 +5191,18 @@ class WellPoopGame {
     this.state = 'result';
     const sc = this.computeScore();
     this.lastScoreResult = sc;
+    if (!this._statsCompleteCounted) {
+      this._statsCompleteCounted = true;
+      try {
+        window.__wpStats?.track('round_complete', {
+          mode: this.mode,
+          chapter: this.mode === 'campaign' ? this.currentLevelIdx + 1 : null,
+          score: sc.total,
+          rank: sc.rank,
+          splashHits: this.splashHits,
+        });
+      } catch (_) {}
+    }
     // Sync ripEntryCount with final mass-validated substantial Rip Entries for VS card & share links
     this.ripEntryCount = sc.validRipCount;
     this.heavyRipCount = sc.heavyRipCount;
