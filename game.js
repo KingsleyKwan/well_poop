@@ -2326,8 +2326,10 @@ class WellPoopGame {
       ? Math.min(this.height * 0.34, Math.ceil(hudRect.bottom))
       : Math.max(158, hudBottom + 36);
     const availH = Math.max(360, this.height - hudBottom - 16);
-    // Lock height relative to bowlWidth so the cutaway toilet stays plump & authentic
-    const height = Math.min(availH, bowlWidth * 2.02);
+    // Lock height relative to bowlWidth so the cutaway toilet keeps real proportions:
+    // at 2.02 the bowl was stretched ~1.7x vertically, making the seat-to-floor gap
+    // (and therefore the seated figure's shin) far longer than a real toilet's.
+    const height = Math.min(availH, bowlWidth * 1.62);
     const top = hudBottom + (availH - height) * 0.56;
 
     const turbX = this.turbulenceOffset * bowlWidth * 0.04;
@@ -9468,7 +9470,7 @@ class WellPoopGame {
       // Animated hinged toilet lid (upright -84 deg while open -> rotates flat 0 deg when closed!)
       const hingeX = x(0.26);
       const hingeY = pf.rimY - 6;
-      const lidLen = Math.max(60, x(0.87) - hingeX);
+      const lidLen = Math.max(60, x(0.80) - hingeX);
       const lidAngle = -1.46 * (1 - this.lidProgress); // -84 deg -> 0 deg
 
       ctx.save();
@@ -9936,12 +9938,13 @@ class WellPoopGame {
 
       const hipX = pf.nozzleX + (1 - sitDownP) * 10 * s;
       const rimFrontX = t.id === 'airplane' ? pf.toX(0.87) : pf.toX(0.91);
-      // Natural thigh length: knee clears front rim comfortably without over-stretching
-      const baseKneeX = Math.max(rimFrontX + 3 * s, Math.min(rimFrontX + 10 * s, pf.nozzleX + 114 * s));
-      const kneeX = Math.max(rimFrontX + 3 * s, Math.min(rimFrontX + 10 * s, hipX + 114 * s));
-      const kneeY = baseSeatY - 30 * s + prepLiftY * 0.52;
-      // Ankle tucked closer under the knee so the leg reads shorter against the toilet
-      const ankleX = baseKneeX + 8 * s;
+      // Knee sits well past the front rim like a real seated thigh (butt over the
+      // nozzle, knee beyond the bowl front), giving the thigh its true length
+      const baseKneeX = rimFrontX + 30 * s;
+      const kneeX = rimFrontX + 30 * s + (hipX - pf.nozzleX);
+      const kneeY = baseSeatY - 34 * s + prepLiftY * 0.52;
+      // Ankle slightly behind the knee so the shin slants back like a real seated leg
+      const ankleX = baseKneeX - 8 * s;
 
       // Dropped trousers gathered softly around the LOWER half of the calf & ankles (slides down from waist during READY!)
       const finalPantsTopY = baseSeatY + 52 * s;
@@ -9952,11 +9955,11 @@ class WellPoopGame {
       const pantsMidX = (kneeX + 6 * s + ankleX) * 0.5;
       const pantsMidY = (Math.max(baseSeatY + 20 * s, pantsTopY) + ankleY) * 0.5;
 
-      // 1. Big lower body scaled to the toilet + only a short torso stub above the seat.
-      // The figure is anchored by butt/thigh/shin mass; the torso and head crop under
-      // the HUD instead of shrinking the legs to fit the whole person in frame.
+      // 1. Lower body only: butt/thigh/shin scaled to the toilet, torso rises out of
+      // frame under the HUD. Shoulders and head sit above the clip edge and are not
+      // shown at all, so nothing competes with the lower-body proportions.
       const headR = 24 * s;
-      const shoulderY = Math.max(seatY - 118 * s, hudEdge + 34 * s);
+      const shoulderY = hudEdge - 26 * s;
       const headCx = hipX + 20 * s + leanForward * 0.85;
       const headCy = shoulderY - 27 * s;
       const neckBackX = headCx - 11 * s;
@@ -9968,8 +9971,8 @@ class WellPoopGame {
       // Upper hunched back/shoulder leaning gently forward from the neck
       ctx.moveTo(neckBackX, neckBackY);
       ctx.bezierCurveTo(
-        hipX - 50 * s + leanForward * 0.35, seatY - 92 * s,
-        hipX - 60 * s, seatY - 46 * s,
+        hipX - 48 * s + leanForward * 0.35, seatY - 66 * s,
+        hipX - 60 * s, seatY - 30 * s,
         hipX - 34 * s, seatY + 2
       );
       // Big butt & underside of thigh resting solidly on the toilet seat
@@ -9994,10 +9997,10 @@ class WellPoopGame {
         hipX + 48 * s, seatY - 54 * s,
         hipX + 26 * s, seatY - 64 * s
       );
-      // Short hunched chest/belly leaning forward over lap, rising to the neck
+      // Belly leaning forward over lap, rising out of frame to the cropped neck
       ctx.bezierCurveTo(
-        hipX + 36 * s + leanForward * 0.45, seatY - 86 * s,
-        hipX + 40 * s + leanForward * 0.7, shoulderY + 12 * s,
+        hipX + 36 * s + leanForward * 0.45, seatY - 62 * s,
+        hipX + 40 * s + leanForward * 0.7, shoulderY + 16 * s,
         neckFrontX, neckFrontY
       );
       ctx.quadraticCurveTo(headCx, neckFrontY - 7 * s, neckBackX, neckBackY);
