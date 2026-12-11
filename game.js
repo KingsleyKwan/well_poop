@@ -9755,10 +9755,10 @@ class WellPoopGame {
       ctx.globalAlpha = alpha;
       ctx.translate(0, riseEase);
       // Complete upright figure: head + natural-length torso + legs, headroom below the HUD
-      const standHeadR = 16 * s;
+      const standHeadR = 21 * s;
       const standHeadCx = standX + 2 * s;
-      const standHeadCy = Math.max(hudEdge + 8 + standHeadR, floorY - 166 * s);
-      const standShoulderY = standHeadCy + 24 * s;
+      const standHeadCy = Math.max(hudEdge + 4 + standHeadR, floorY - 192 * s);
+      const standShoulderY = standHeadCy + 28 * s;
       const standHipY = floorY - 76 * s;
       ctx.beginPath();
       ctx.moveTo(standX - 20 * s, standShoulderY);
@@ -9820,12 +9820,13 @@ class WellPoopGame {
       const kneeX = Math.max(ox + 66 * s, ankleX - 4 * s) - (1 - sitDownP) * 14 * s;
       const kneeY = hipY - 38 * s * (0.28 + 0.72 * sitDownP);
 
-      // Complete head + shorter crouched torso, kept below the HUD with clear headroom
-      const squatHeadR = 16.5 * s;
-      let squatShoulderY = hipY - 102 * s;
-      const squatHeadCx = ox + 24 * s + leanForward * 0.7;
-      let squatHeadCy = squatShoulderY - 22 * s;
-      const squatHeadTopMin = hudEdge + 8;
+      // Bigger head + longer crouched torso, scaled to the squat toilet; the head may
+      // crop slightly under the HUD rather than shrinking the whole figure.
+      const squatHeadR = 26 * s;
+      let squatShoulderY = hipY - 138 * s;
+      const squatHeadCx = ox + 26 * s + leanForward * 0.7;
+      let squatHeadCy = squatShoulderY - 30 * s;
+      const squatHeadTopMin = hudEdge - 10;
       if (squatHeadCy - squatHeadR < squatHeadTopMin) {
         const shift = squatHeadTopMin - (squatHeadCy - squatHeadR);
         squatShoulderY += shift;
@@ -9840,7 +9841,7 @@ class WellPoopGame {
       ctx.beginPath();
       ctx.moveTo(squatNeckBackX, squatNeckBackY);
       // Curved crouched back dropping low over squat hole
-      ctx.bezierCurveTo(ox - 46 * s, hipY - 74 * s, ox - 50 * s, hipY - 20 * s, ox - 18 * s, hipY + 5 * s);
+      ctx.bezierCurveTo(ox - 48 * s, hipY - 104 * s, ox - 52 * s, hipY - 24 * s, ox - 18 * s, hipY + 5 * s);
       // Bottom of squatting butt nestled right above nozzle
       ctx.quadraticCurveTo(ox + 4 * s, hipY + 10 * s, ox + 22 * s, hipY + 3 * s);
       // Underside of thigh angling cleanly up-forward to knee
@@ -9850,7 +9851,7 @@ class WellPoopGame {
       // Top of thigh back to hip crease
       ctx.quadraticCurveTo(ox + 42 * s, hipY - 30 * s, ox + 26 * s, hipY - 40 * s);
       // Forward-leaning chest/belly rising to the neck (no longer stretching to the frame top)
-      ctx.bezierCurveTo(ox + 34 * s + leanForward * 0.4, hipY - 72 * s, ox + 38 * s + leanForward * 0.7, squatShoulderY + 8 * s, squatNeckFrontX, squatNeckFrontY);
+      ctx.bezierCurveTo(ox + 36 * s + leanForward * 0.4, hipY - 96 * s, ox + 40 * s + leanForward * 0.7, squatShoulderY + 10 * s, squatNeckFrontX, squatNeckFrontY);
       ctx.quadraticCurveTo(squatHeadCx, squatNeckFrontY - 7 * s, squatNeckBackX, squatNeckBackY);
       ctx.closePath();
       ctx.fill();
@@ -9896,8 +9897,8 @@ class WellPoopGame {
       // 3. Sculpted tapered arm (reaches down to pull waistband during READY, then rests forearm across knee!)
       const shX = ox + 12 * s + leanForward * 0.5;
       const shY = squatShoulderY + 4 * s;
-      const pullElX = ox + 28 * s;
-      const pullElY = hipY - 56 * s;
+      const pullElX = ox + 30 * s;
+      const pullElY = hipY - 72 * s;
       const pullHdX = squatBeltX + 4 * s;
       const pullHdY = squatBeltY;
       const restElX = kneeX - 12 * s;
@@ -9938,12 +9939,12 @@ class WellPoopGame {
       // Natural thigh length: knee clears front rim comfortably without over-stretching
       const baseKneeX = Math.max(rimFrontX + 3 * s, Math.min(rimFrontX + 10 * s, pf.nozzleX + 114 * s));
       const kneeX = Math.max(rimFrontX + 3 * s, Math.min(rimFrontX + 10 * s, hipX + 114 * s));
-      const kneeY = baseSeatY - 17 * s + prepLiftY * 0.52;
-      // Gentle forward stance keeps calf & pants clearly away from toilet porcelain AND left of right slider
-      const ankleX = baseKneeX + 14 * s;
+      const kneeY = baseSeatY - 24 * s + prepLiftY * 0.52;
+      // Ankle tucked closer under the knee so the leg reads shorter against the toilet
+      const ankleX = baseKneeX + 8 * s;
 
       // Dropped trousers gathered softly around the LOWER half of the calf & ankles (slides down from waist during READY!)
-      const finalPantsTopY = baseSeatY + 68 * s;
+      const finalPantsTopY = baseSeatY + 52 * s;
       const pantsTopY = (seatY - 38 * s) * (1 - pantsDropP) + finalPantsTopY * pantsDropP;
       const ankleY = floorY - 17 * s;
       const calfBackX = kneeX + 2 * s;
@@ -9952,13 +9953,14 @@ class WellPoopGame {
       const pantsMidY = (Math.max(baseSeatY + 20 * s, pantsTopY) + ankleY) * 0.5;
 
       // 1. Unified hunched torso + butt + full thigh + rounded knee + anatomical bare upper calf
-      // Complete head + natural-length torso: shoulders sit well below the HUD instead of
-      // the torso stretching to the top of the frame.
-      const headR = 17 * s;
-      let shoulderY = seatY - 114 * s;
-      const headCx = hipX + 18 * s + leanForward * 0.85;
-      let headCy = shoulderY - 24 * s;
-      const headTopMin = hudEdge + 8;
+      // Person scaled to the toilet (not squeezed to fit the frame): a longer torso and a
+      // bigger head so the legs no longer dominate; the head may crop slightly under the
+      // HUD on short screens, which reads better than a shrunken figure.
+      const headR = 23 * s;
+      let shoulderY = seatY - 158 * s;
+      const headCx = hipX + 20 * s + leanForward * 0.85;
+      let headCy = shoulderY - 30 * s;
+      const headTopMin = hudEdge - 12;
       if (headCy - headR < headTopMin) {
         const shift = headTopMin - (headCy - headR);
         shoulderY += shift;
@@ -9973,8 +9975,8 @@ class WellPoopGame {
       // Upper hunched back/shoulder leaning gently forward from the neck
       ctx.moveTo(neckBackX, neckBackY);
       ctx.bezierCurveTo(
-        hipX - 42 * s + leanForward * 0.35, seatY - 92 * s,
-        hipX - 52 * s, seatY - 46 * s,
+        hipX - 46 * s + leanForward * 0.35, seatY - 128 * s,
+        hipX - 54 * s, seatY - 58 * s,
         hipX - 28 * s, seatY + 1
       );
       // Butt & underside of thigh resting solidly on the toilet seat
@@ -10001,8 +10003,8 @@ class WellPoopGame {
       );
       // Hunched front chest/belly leaning forward over lap, rising to the neck
       ctx.bezierCurveTo(
-        hipX + 32 * s + leanForward * 0.45, seatY - 78 * s,
-        hipX + 36 * s + leanForward * 0.7, shoulderY + 10 * s,
+        hipX + 34 * s + leanForward * 0.45, seatY - 108 * s,
+        hipX + 38 * s + leanForward * 0.7, shoulderY + 12 * s,
         neckFrontX, neckFrontY
       );
       ctx.quadraticCurveTo(headCx, neckFrontY - 7 * s, neckBackX, neckBackY);
@@ -10103,12 +10105,12 @@ class WellPoopGame {
       const shoulderX = hipX + 14 * s + leanForward * 0.65;
       const armShoulderY = shoulderY + 4 * s;
       const restElbowX = hipX + 62 * s + leanForward * 0.35;
-      const restElbowY = seatY - 40 * s;
+      const restElbowY = seatY - 34 * s;
       const restWristX = restElbowX + 33 * s;
-      const restWristY = restElbowY - 32 * s;
+      const restWristY = restElbowY - 38 * s;
 
-      const pullElbowX = hipX + 40 * s;
-      const pullElbowY = seatY - 58 * s;
+      const pullElbowX = hipX + 42 * s;
+      const pullElbowY = seatY - 74 * s;
       const pullWristX = beltCenterX + beltHalfW * 0.35;
       const pullWristY = pantsTopY + 2 * s;
 
