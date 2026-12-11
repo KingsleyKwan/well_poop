@@ -83,7 +83,7 @@
         </div>
       </div>
 
-      <div id="hud-tip" class="hud-tip">💡 先拉高左邊「開合」，再輕推右邊「力度」綠區貼水緩降！</div>
+      <div id="hud-tip" class="hud-tip">🙌 左手控開合 · 右手綠區慢慢落！</div>
     </header>
 
     <!-- Airplane Severe Turbulence PA Alert Banner (Hidden Easter Egg!) -->
@@ -121,7 +121,7 @@
         <span class="ritual-arrow">›</span>
         <span id="step-flush" class="ritual-step">4.🌀 沖廁</span>
       </div>
-      <div id="ritual-desc" class="ritual-desc">排完啦！先欣賞作品，再逐張用廁紙抹乾淨～</div>
+      <div id="ritual-desc" class="ritual-desc">排完啦！逐張抹乾淨～</div>
       <button id="ritual-action-btn" class="primary-cta ritual-action-btn" type="button">🧻 抹一張廁紙（0 / 2）</button>
       <button id="ritual-fast-btn" class="ritual-fast-btn hidden" type="button">⏩ 快速完成並直接沖廁</button>
       <div id="no-paper-choices" class="no-paper-choices hidden">
@@ -141,14 +141,14 @@
     <!-- First-Touch Dual Controls Overlay Hint (kept hidden; replaced by Interactive Live Coach!) -->
     <div id="controls-hint" class="controls-hint hidden" aria-hidden="true"></div>
 
-    <!-- Live Interactive 3-Step First-Time Tutorial Coach (non-blocking, guides real gameplay!) -->
+    <!-- Live Interactive 3-Step First-Time Tutorial Coach (non-blocking, visual & concise!) -->
     <div id="tutorial-coach" class="tutorial-coach hidden" role="status">
       <div class="coach-top">
-        <span id="coach-step-pill" class="coach-step-pill">🎓 新手教學 · 1 / 3</span>
+        <span id="coach-step-pill" class="coach-step-pill">🙌 雙手教學 1/3 · 計時暫停</span>
         <button id="coach-skip-btn" class="coach-skip-btn" type="button">跳過</button>
       </div>
-      <div id="coach-title" class="coach-title">👈 第一步：點或向上拉左邊「開合」滑桿！</div>
-      <div id="coach-desc" class="coach-desc">拉到綠色建議區（30–50%）打開出口，放手會自動固定幅度！</div>
+      <div id="coach-title" class="coach-title">👈 左手拉高去綠區！</div>
+      <div id="coach-desc" class="coach-desc">打開出口（放手會定住）</div>
     </div>
 
     <!-- Main Menu Overlay -->
@@ -159,13 +159,13 @@
             <img src="./assets/icon-192.png" alt="順暢大師 Well Poop App Icon" width="76" height="76" />
           </div>
           <h1 class="hero-title">順暢大師 <span>Well Poop</span></h1>
-          <p class="hero-subtitle">雙手拉桿物理如廁挑戰 · 拼速度、拼份量、挑戰零水花！</p>
+          <p class="hero-subtitle">🙌 雙手拉桿 · 零水花挑戰！</p>
           <div class="hero-btn-row">
             <button id="open-titles-btn" class="titles-trigger-btn" type="button">
               🏅 稱號圖鑑 <span id="titles-progress-pill" class="titles-progress-pill">0 / 49</span>
             </button>
             <button id="open-guide-btn" class="titles-trigger-btn guide-trigger-btn" type="button">
-              ❓ 玩法教學
+              🖼️ 圖解玩法
             </button>
             <button id="open-account-btn" class="titles-trigger-btn account-trigger-btn" type="button">
               <span id="account-btn-dot" class="account-dot"></span>
@@ -174,16 +174,48 @@
           </div>
         </div>
 
-        <!-- Quick Visual Control Guide -->
-        <div class="guide-strip">
-          <div class="guide-item">
-            <span class="guide-key left-key">① 左邊「開合」</span>
-            <span class="guide-desc">拉到綠區打開出口（放手固定；拉底夾斷）</span>
-          </div>
-          <div class="guide-divider"></div>
-          <div class="guide-item">
-            <span class="guide-key right-key">② 右邊「力度」</span>
-            <span class="guide-desc">保持綠區貼水緩降（紅區太大力易濺水）</span>
+        <!-- Visual Two-Hand Control Diagram (Glanceable in 1 second!) -->
+        <div class="guide-strip two-hand-card" aria-label="雙手玩法圖解">
+          <div class="two-hand-banner">🙌 雙手大拇指一齊玩！</div>
+          <div class="two-hand-row">
+            <div class="guide-item">
+              <span class="guide-key left-key">👈 左手 · 開合</span>
+              <span class="guide-desc">拉高打開<br />拉底 ✂️ 夾斷</span>
+            </div>
+
+            <div class="two-hand-svg-wrap" aria-hidden="true">
+              <svg viewBox="0 0 116 74" width="104" height="66" role="img">
+                <!-- Left Hand / Thumb -->
+                <path d="M2 52 C4 36, 15 30, 26 32 C31 33, 33 38, 30 43 C27 48, 19 50, 15 56 L10 70 L2 70 Z" fill="#FDE68A" stroke="#D97706" stroke-width="2" stroke-linejoin="round"/>
+                <!-- Right Hand / Thumb -->
+                <path d="M114 52 C112 36, 101 30, 90 32 C85 33, 83 38, 86 43 C89 48, 97 50, 101 56 L106 70 L114 70 Z" fill="#BBF7D0" stroke="#059669" stroke-width="2" stroke-linejoin="round"/>
+                <!-- Phone Frame -->
+                <rect x="22" y="4" width="72" height="66" rx="11" fill="#FFFDF9" stroke="#57534E" stroke-width="2.4"/>
+                <!-- Left Rail (Aperture) -->
+                <rect x="29" y="13" width="8" height="48" rx="4" fill="#E7E5E4"/>
+                <rect x="29" y="29" width="8" height="17" rx="3" fill="#86EFAC"/>
+                <circle cx="33" cy="37" r="5.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.8"/>
+                <!-- Right Rail (Force: green safe + red top) -->
+                <rect x="79" y="13" width="8" height="48" rx="4" fill="#E7E5E4"/>
+                <rect x="79" y="13" width="8" height="14" rx="4" fill="#FCA5A5"/>
+                <rect x="79" y="30" width="8" height="17" rx="3" fill="#86EFAC"/>
+                <circle cx="83" cy="39" r="5.5" fill="#10B981" stroke="#FFFFFF" stroke-width="1.8"/>
+                <!-- Up/Down Slide Arrows -->
+                <path d="M33 8 L30.5 11.5 L35.5 11.5 Z M33 66 L30.5 62.5 L35.5 62.5 Z" fill="#D97706"/>
+                <path d="M83 8 L80.5 11.5 L85.5 11.5 Z M83 66 L80.5 62.5 L85.5 62.5 Z" fill="#059669"/>
+                <!-- Center Mini Toilet + Water -->
+                <path d="M46 37 Q47 55 58 55 Q69 55 70 37 Z" fill="#FFFFFF" stroke="#A8A29E" stroke-width="1.8"/>
+                <path d="M49 46 Q58 49 67 46 Q66 53 58 53 Q50 53 49 46 Z" fill="#7DD3FC"/>
+                <rect x="44" y="34" width="28" height="4" rx="2" fill="#FFFFFF" stroke="#A8A29E" stroke-width="1.5"/>
+                <!-- Cute Mini Stool -->
+                <path d="M58 22 Q61 31 58 41" stroke="#854D0E" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+              </svg>
+            </div>
+
+            <div class="guide-item">
+              <span class="guide-key right-key">右手 · 力度 👉</span>
+              <span class="guide-desc">綠區慢慢落<br />紅區 ⚠️ 易濺</span>
+            </div>
           </div>
         </div>
 
@@ -212,8 +244,8 @@
               </div>
             </div>
 
-            <button id="start-challenge-btn" class="primary-cta challenge-cta" type="button">⚔️ 接受挑戰！用同一配搭決戰</button>
-            <button id="dismiss-challenge-btn" class="text-link-btn challenge-dismiss-btn" type="button">或者改玩今日隨機 / 其他模式</button>
+            <button id="start-challenge-btn" class="primary-cta challenge-cta" type="button">⚔️ 接受挑戰！同場決戰</button>
+            <button id="dismiss-challenge-btn" class="text-link-btn challenge-dismiss-btn" type="button">改玩今日隨機 / 其他模式</button>
           </div>
         </div>
 
@@ -238,8 +270,8 @@
                 <div id="daily-combo-tags" class="daily-combo-tags"></div>
               </div>
             </div>
-            <p id="daily-combo-desc" class="daily-combo-desc">每日凌晨更新全球同題隨機配搭，睇吓邊個壓水花最高分！</p>
-            <button id="start-daily-btn" class="primary-cta" type="button">🚀 開始今日隨機挑戰！</button>
+            <p id="daily-combo-desc" class="daily-combo-desc">每日全球同題，挑戰零水花高分！</p>
+            <button id="start-daily-btn" class="primary-cta" type="button">🚀 開始今日挑戰！</button>
             <button id="start-random-btn" class="secondary-btn daily-random-btn" type="button">🎲 即場隨機抽一局</button>
           </div>
         </div>
@@ -250,17 +282,17 @@
         <!-- Custom Lab Panel -->
         <div id="custom-panel" class="custom-panel hidden">
           <div class="custom-section">
-            <div class="custom-label">1. 揀選「屎」嘅狀態</div>
+            <div class="custom-label">1. 揀「屎」狀態</div>
             <div id="stool-options" class="choice-grid"></div>
           </div>
 
           <div class="custom-section">
-            <div class="custom-label">2. 揀選馬桶與水池設計</div>
+            <div class="custom-label">2. 揀馬桶</div>
             <div id="toilet-options" class="choice-grid"></div>
           </div>
 
           <div class="custom-section">
-            <div class="custom-label">3. 水深設定</div>
+            <div class="custom-label">3. 水深</div>
             <div id="depth-options" class="depth-row"></div>
           </div>
 
@@ -268,7 +300,7 @@
         </div>
 
         <footer class="menu-footer">
-          📱 支援手機雙指同時滑動 · 💻 電腦亦可用鍵盤 <code>W/S</code> + <code>↑/↓</code>（空白鍵夾斷）
+          🙌 手機雙手滑動 · 💻 電腦鍵盤 <code>W/S</code> + <code>↑/↓</code>（<code>Space</code> 夾斷）
         </footer>
       </div>
     </section>
@@ -470,53 +502,100 @@
       </div>
     </section>
 
-    <!-- How-To-Play Illustrated Guide Modal (玩法教學) -->
-    <section id="guide-modal" class="titles-modal guide-modal hidden" role="dialog" aria-modal="true" aria-label="玩法教學">
+    <!-- How-To-Play Illustrated Guide Modal (圖解玩法) -->
+    <section id="guide-modal" class="titles-modal guide-modal hidden" role="dialog" aria-modal="true" aria-label="圖解玩法">
       <div class="titles-card guide-card">
         <div class="titles-head">
-          <h2>🎓 玩法教學 · 30 秒變順暢大師</h2>
+          <h2>🖼️ 圖解玩法 · 10 秒睇明</h2>
           <button id="close-guide-btn" class="titles-close-btn" type="button" aria-label="關閉教學">✕</button>
         </div>
-        <p class="titles-sub">支援「雙手同時拉桿」同「單手先點左邊、再推右邊」，點拉都出到貨！</p>
+
+        <!-- Big Visual Two-Hand Diagram -->
+        <div class="guide-hero-diagram">
+          <div class="guide-diagram-pill">🙌 用雙手大拇指一齊控制左右兩條桿！</div>
+          <svg class="guide-diagram-svg" viewBox="0 0 340 162" role="img" aria-label="雙手控制左邊開合、右邊力度示意圖">
+            <!-- Soft backdrop -->
+            <rect x="0" y="0" width="340" height="162" rx="16" fill="#FAF5EC"/>
+
+            <!-- Left Callout Label -->
+            <rect x="8" y="14" width="84" height="44" rx="11" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.6"/>
+            <text x="50" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#92400E">👈 左手</text>
+            <text x="50" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B45309">控「開合」</text>
+
+            <!-- Right Callout Label -->
+            <rect x="248" y="14" width="84" height="44" rx="11" fill="#D1FAE5" stroke="#10B981" stroke-width="1.6"/>
+            <text x="290" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#065F46">右手 👉</text>
+            <text x="290" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857">控「力度」</text>
+
+            <!-- Left Thumb & Hand -->
+            <path d="M18 148 C18 112, 46 92, 84 95 C96 96, 102 106, 95 117 C88 127, 68 131, 56 148 Z" fill="#FDE68A" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round"/>
+            <ellipse cx="86" cy="107" rx="7" ry="5" fill="#FEF3C7"/>
+
+            <!-- Right Thumb & Hand -->
+            <path d="M322 148 C322 112, 294 92, 256 95 C244 96, 238 106, 245 117 C252 127, 272 131, 284 148 Z" fill="#BBF7D0" stroke="#059669" stroke-width="2.2" stroke-linejoin="round"/>
+            <ellipse cx="254" cy="107" rx="7" ry="5" fill="#ECFDF5"/>
+
+            <!-- Center Phone Screen -->
+            <rect x="102" y="10" width="136" height="142" rx="18" fill="#FFFFFF" stroke="#44403C" stroke-width="3"/>
+            <rect x="150" y="15" width="40" height="4" rx="2" fill="#D6D3D1"/>
+
+            <!-- Left Slider Track inside phone -->
+            <rect x="115" y="30" width="16" height="102" rx="8" fill="#E7E5E4"/>
+            <rect x="115" y="68" width="16" height="34" rx="5" fill="#86EFAC"/>
+            <circle cx="123" cy="84" r="9.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2.2"/>
+            <text x="123" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#78716C">張大</text>
+            <text x="123" y="143" text-anchor="middle" font-size="8.5" font-weight="800" fill="#B45309">✂️夾斷</text>
+
+            <!-- Right Slider Track inside phone -->
+            <rect x="209" y="30" width="16" height="102" rx="8" fill="#E7E5E4"/>
+            <rect x="209" y="30" width="16" height="30" rx="8" fill="#FCA5A5"/>
+            <rect x="209" y="72" width="16" height="32" rx="5" fill="#86EFAC"/>
+            <circle cx="217" cy="88" r="9.5" fill="#10B981" stroke="#FFFFFF" stroke-width="2.2"/>
+            <text x="217" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#DC2626">⚠️易濺</text>
+            <text x="217" y="143" text-anchor="middle" font-size="8.5" font-weight="800" fill="#047857">放鬆</text>
+
+            <!-- Center Toilet + Calm Water + Stool -->
+            <path d="M144 82 Q146 124 170 124 Q194 124 196 82 Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
+            <path d="M149 102 Q170 107 191 102 Q190 120 170 120 Q150 120 149 102 Z" fill="#7DD3FC"/>
+            <rect x="140" y="76" width="60" height="7" rx="3.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8"/>
+            <path d="M170 48 Q175 69 170 96" stroke="#854D0E" stroke-width="10" stroke-linecap="round" fill="none"/>
+            <path d="M168 51 Q172 68 168 90" stroke="#B45309" stroke-width="3" stroke-linecap="round" fill="none"/>
+            <text x="170" y="139" text-anchor="middle" font-size="9.5" font-weight="900" fill="#047857">✨ 零水花 +500</text>
+          </svg>
+        </div>
 
         <div class="guide-steps-list">
           <div class="guide-step-card">
             <div class="guide-step-num left-badge">1</div>
             <div class="guide-step-body">
-              <div class="guide-step-title">⭕ 左邊「開合」滑桿（打開出口）</div>
-              <div class="guide-step-desc">撳或向上拉到綠色建議區（約 30–50%），<strong>放手會自動保持幅度</strong>！拉到最底（&lt;12%）即刻 <strong>✂️ 夾斷</strong>。</div>
+              <div class="guide-step-title">👈 左手「開合」</div>
+              <div class="guide-step-desc">拉上<strong>綠區打開</strong>（放手自動定住）· 拉底 <strong>✂️ 夾斷</strong></div>
             </div>
           </div>
 
           <div class="guide-step-card">
             <div class="guide-step-num right-badge">2</div>
             <div class="guide-step-body">
-              <div class="guide-step-title">💪 右邊「力度」滑桿（綠區貼水緩降）</div>
-              <div class="guide-step-desc">保持喺<strong>綠色安全區（約 25–50%）</strong>令屎尾慢慢貼水入水；拉入上方<strong>紅色區（⚠️易濺）</strong>會飛墜濺水，而且<strong>「腹壓」谷到 100% 會抽筋失控斷屎</strong>，記得適時放鬆！</div>
+              <div class="guide-step-title">👉 右手「力度」</div>
+              <div class="guide-step-desc">留喺<strong>綠區慢慢落</strong>＝零水花！拉入<strong>紅區⚠️易濺</strong>（腹壓爆 100% 會抽筋）</div>
             </div>
           </div>
 
           <div class="guide-step-card">
-            <div class="guide-step-num dive-badge">3</div>
+            <div class="guide-step-num ritual-badge">3</div>
             <div class="guide-step-body">
-              <div class="guide-step-title">🏅 跳水壓水花 ＋ 零水花大獎</div>
-              <div class="guide-step-desc">先用細口塑出「尖頭」垂直入水可觸發<strong>跳水壓水花加分</strong>；全程零水花彈中屁股更送 <strong>+500 分</strong>！</div>
-            </div>
-          </div>
-
-          <div class="guide-step-card">
-            <div class="guide-step-num ritual-badge">4</div>
-            <div class="guide-step-body">
-              <div class="guide-step-title">🧻 完事衛生四步曲（排完即鎖時間）</div>
-              <div class="guide-step-desc">100% 排完會即時鎖定秒數，輕鬆按順序 <strong>抹紙 → 企起身 → 閂廁板 → 沖廁</strong>！仲有 13 個隱藏惡趣味彩蛋等你撞中！</div>
+              <div class="guide-step-title">🧻 排完四步曲</div>
+              <div class="guide-step-desc">100% 鎖定秒數 → <strong>抹紙 → 起身 → 閂蓋 → 沖廁</strong>！</div>
             </div>
           </div>
         </div>
 
+        <div class="guide-onehand-note">💡 左手放手會固定，單手輪流撳都玩到！</div>
+
         <button id="guide-practice-btn" class="primary-cta guide-practice-btn" type="button">
-          🎓 立即開局（開啟畫面步步指引）
+          🎓 立即開局試玩（附畫面指引）
         </button>
-        <button id="guide-ok-btn" class="text-link-btn" type="button">明白，返回剛才畫面</button>
+        <button id="guide-ok-btn" class="text-link-btn" type="button">明白，返回</button>
       </div>
     </section>
 

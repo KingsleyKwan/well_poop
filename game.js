@@ -1729,26 +1729,24 @@ class WellPoopGame {
     const el = this.dom.tutorialCoach;
     el.classList.remove('step-open', 'step-push', 'step-pinch');
 
-    const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
     if (this.tutorialStep === 'open') {
-      const minPct = Math.max(25, Math.round((this.stool.minAperture + 0.10) * 100));
       el.classList.add('step-open');
-      this.dom.coachStepPill.textContent = '🎓 新手教學 · 1 / 3（計時暫停）';
+      this.dom.coachStepPill.textContent = '🙌 雙手教學 1/3 · 計時暫停';
       this.dom.coachSkipBtn.textContent = '跳過';
-      this.dom.coachTitle.textContent = '👈 先點／拉高左邊「開合」到綠色區！';
-      this.dom.coachDesc.textContent = `推到綠色區（約 ${minPct}%）打開出口，放手會自動固定；睇教學期間唔會扣時間！`;
+      this.dom.coachTitle.textContent = '👈 左手向上拉去綠區！';
+      this.dom.coachDesc.textContent = '打開出口（放手會定住）';
     } else if (this.tutorialStep === 'push') {
       el.classList.add('step-push');
-      this.dom.coachStepPill.textContent = '🎓 新手教學 · 2 / 3（計時暫停）';
+      this.dom.coachStepPill.textContent = '🙌 雙手教學 2/3 · 計時暫停';
       this.dom.coachSkipBtn.textContent = '跳過';
-      this.dom.coachTitle.textContent = `👉 輕推右邊「力度」到綠色區（25–${safeMaxPct}%）`;
-      this.dom.coachDesc.textContent = '切忌拉入紅區！輕力慢慢擠出先唔會飛墜濺水，出貨後正式計時！';
+      this.dom.coachTitle.textContent = '👉 右手輕推去綠區！';
+      this.dom.coachDesc.textContent = '留喺綠區慢慢落，避開頂部紅色！';
     } else if (this.tutorialStep === 'pinch') {
       el.classList.add('step-pinch');
-      this.dom.coachStepPill.textContent = '🌊 貼水緩降教學 · 3 / 3';
+      this.dom.coachStepPill.textContent = '✨ 雙手配合 3/3';
       this.dom.coachSkipBtn.textContent = '明白！';
-      this.dom.coachTitle.textContent = '✨ 秘訣：貼水緩降＝零水花！';
-      this.dom.coachDesc.textContent = `保持右邊 25–${safeMaxPct}% 俾屎尾慢慢浸入水，太快記得收力；拉左邊落底（<12%）即 ✂️ 夾斷！`;
+      this.dom.coachTitle.textContent = '🙌 左控大細 · 右控快慢！';
+      this.dom.coachDesc.textContent = '慢慢落＝零水花 · 左手拉底 ✂️ 夾斷';
     }
   }
 
@@ -7227,32 +7225,37 @@ class WellPoopGame {
     // Recompute HUD tip freshly every frame from live state so stale instructions NEVER persist!
     if (this.dom.hudTip) {
       if (this.ritualPhase !== 'poop') {
-        this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
+        this.dom.hudTip.classList.remove('hidden', 'tip-warn', 'tip-good');
         return;
       }
+      // Avoid showing two competing text boxes while the visual tutorial coach is active!
+      if (this.tutorialActive) {
+        this.dom.hudTip.classList.add('hidden');
+        return;
+      }
+      this.dom.hudTip.classList.remove('hidden');
       const minOpen = Math.max(0.14, this.stool.minAperture);
-      const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
-      const stuckIdle = !this.tutorialActive && this.elapsed >= 3.5 && this.outputGrams < 2;
+      const stuckIdle = !this.tutorialActive && this.elapsed >= 3.0 && this.outputGrams < 2;
 
       if (stuckIdle) {
         if (this.aperture < minOpen) {
-          this.dom.hudTip.textContent = `👈 提示：先點／拉高左邊「開合」到綠色區（${Math.round(minOpen * 100)}%+），出口開咗先出到貨！`;
+          this.dom.hudTip.textContent = '👈 左手拉高「開合」去綠區！';
         } else if (this.force < 0.12) {
-          this.dom.hudTip.textContent = `👉 提示：左邊開好啦！輕推右邊「力度」到綠色區（25–${safeMaxPct}%）即刻出貨！`;
+          this.dom.hudTip.textContent = '👉 右手輕推「力度」去綠區！';
         } else if (this.baseTip) {
           this.dom.hudTip.textContent = this.baseTip;
         }
         this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
       } else if (this.livePaceState === 'splashed') {
-        this.dom.hudTip.textContent = `💦 彈中水花！下次力度保持 25–${safeMaxPct}% 貼水緩降，唔好太急！`;
+        this.dom.hudTip.textContent = '💦 彈中水花！右手輕力留綠區';
         this.dom.hudTip.classList.add('tip-warn');
         this.dom.hudTip.classList.remove('tip-good');
       } else if (this.livePaceState === 'too_fast') {
-        this.dom.hudTip.textContent = `⚠️ 太快就會濺水！快收細右邊力度（≤${safeMaxPct}%）「貼水緩降」！`;
+        this.dom.hudTip.textContent = '⚠️ 太快易濺！右手收細力';
         this.dom.hudTip.classList.add('tip-warn');
         this.dom.hudTip.classList.remove('tip-good');
       } else if (this.livePaceState === 'good_gentle') {
-        this.dom.hudTip.textContent = '✨ 貼水緩降中！保持呢個輕力慢慢入水＝零水花！';
+        this.dom.hudTip.textContent = '✨ 慢慢貼水＝零水花！保持！';
         this.dom.hudTip.classList.add('tip-good');
         this.dom.hudTip.classList.remove('tip-warn');
       } else if (this.baseTip) {
@@ -9688,11 +9691,11 @@ class WellPoopGame {
     const { railTop, railBottom, railHeight, leftX, rightX } = this.getSliderGeometry();
     const trackW = 14;
     const minOpen = Math.max(0.16, this.stool.minAperture + 0.02);
-    const stuckIdle = !this.tutorialActive && this.elapsed >= 3.5 && this.outputGrams < 2;
+    const stuckIdle = !this.tutorialActive && this.elapsed >= 3.0 && this.outputGrams < 2;
     const guideLeft = (this.tutorialActive && this.tutorialStep === 'open') || (stuckIdle && this.aperture < minOpen);
     const guideRight = (this.tutorialActive && this.tutorialStep === 'push') || (stuckIdle && this.aperture >= minOpen && this.force < 0.12);
 
-    // ---- LEFT SLIDER: 肛門開閂幅度 (Aperture) ----
+    // ---- LEFT SLIDER: 左手開合 (Aperture) ----
     this.drawOneSlider(ctx, {
       side: 'left',
       x: leftX,
@@ -9704,7 +9707,7 @@ class WellPoopGame {
       active: this.leftPointerId !== null || this.keys.w || this.keys.s,
       labelTop: '張大',
       labelBottom: '✂️夾斷',
-      title: '開合',
+      title: '👈左手',
       pctText: `${Math.round(this.aperture * 100)}%`,
       fillColor: '#F59E0B',
       fillTopColor: '#F97316',
@@ -9712,11 +9715,12 @@ class WellPoopGame {
       // Highlight sweet-spot aperture band for current stool
       sweetMin: Math.max(0.14, this.stool.minAperture + 0.04),
       sweetMax: Math.min(0.62, this.stool.minAperture + 0.34),
+      dangerMin: null,
       guideHighlight: guideLeft,
-      guideText: '👈 ① 點／拉高呢度！',
+      guideText: '👈 左手拉高',
     });
 
-    // ---- RIGHT SLIDER: 用力擠出力度 (Push Force) ----
+    // ---- RIGHT SLIDER: 右手力度 (Push Force) ----
     const safeForceMax = this.getSafeForceMax();
     const isTooFast = this.livePaceState === 'too_fast';
     this.drawOneSlider(ctx, {
@@ -9730,15 +9734,16 @@ class WellPoopGame {
       active: this.rightPointerId !== null || this.rightTapHoldTimer > 0 || this.keys.up || this.keys.down,
       labelTop: '⚠️易濺',
       labelBottom: '放鬆',
-      title: '力度',
+      title: '右手👉',
       pctText: `${Math.round(this.force * 100)}%`,
       fillColor: (this.strain > 70 || isTooFast) ? '#EF4444' : '#10B981',
       fillTopColor: '#EF4444',
       knobEmoji: '💪',
       sweetMin: 0.22,
       sweetMax: safeForceMax,
+      dangerMin: Math.min(0.76, safeForceMax + 0.12),
       guideHighlight: guideRight,
-      guideText: '② 輕拉綠區 👉',
+      guideText: '右手輕推 👉',
     });
   }
 
@@ -9747,16 +9752,17 @@ class WellPoopGame {
     const {
       side, x, top, bottom, height, width, value, active,
       labelTop, labelBottom, title, pctText, fillColor, fillTopColor,
-      sweetMin, sweetMax, guideHighlight, guideText,
+      sweetMin, sweetMax, dangerMin, guideHighlight, guideText,
     } = cfg;
-    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.009);
+    const now = performance.now();
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
 
     // Touch zone subtle backdrop pill (glows brightly when highlighted by Interactive Tutorial Coach!)
     ctx.fillStyle = guideHighlight
-      ? `rgba(255, 255, 255, ${(0.84 + pulse * 0.14).toFixed(2)})`
+      ? `rgba(255, 255, 255, ${(0.86 + pulse * 0.12).toFixed(2)})`
       : active
-        ? 'rgba(255, 255, 255, 0.78)'
-        : 'rgba(255, 255, 255, 0.52)';
+        ? 'rgba(255, 255, 255, 0.80)'
+        : 'rgba(255, 255, 255, 0.54)';
     if (guideHighlight) {
       ctx.shadowColor = fillColor;
       ctx.shadowBlur = 14 + pulse * 10;
@@ -9778,12 +9784,20 @@ class WellPoopGame {
     this.roundRect(ctx, x - width * 0.5, top, width, height, width * 0.5);
     ctx.fill();
 
-    // Sweet spot zone indicator inside rail
+    // Red danger zone at top of right force rail (matches visual diagram!)
+    if (typeof dangerMin === 'number' && dangerMin < 1) {
+      const dHeight = (1 - dangerMin) * height;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.24)';
+      this.roundRect(ctx, x - width * 0.5, top, width, dHeight, width * 0.5);
+      ctx.fill();
+    }
+
+    // Sweet spot green zone indicator inside rail
     const sTop = bottom - sweetMax * height;
     const sHeight = (sweetMax - sweetMin) * height;
     ctx.fillStyle = guideHighlight
-      ? `rgba(16, 185, 129, ${(0.34 + pulse * 0.26).toFixed(2)})`
-      : 'rgba(16, 185, 129, 0.20)';
+      ? `rgba(16, 185, 129, ${(0.38 + pulse * 0.28).toFixed(2)})`
+      : 'rgba(16, 185, 129, 0.26)';
     this.roundRect(ctx, x - width * 0.5, sTop, width, sHeight, 4);
     ctx.fill();
 
@@ -9819,21 +9833,22 @@ class WellPoopGame {
     ctx.fillText(pctText, x, knobY);
 
     // Top & bottom labels (safely outside 0% and 100% knob radius!)
-    ctx.font = '700 11px "Noto Sans TC", sans-serif';
-    ctx.fillStyle = '#475569';
+    ctx.font = '800 11px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = side === 'left' ? '#B45309' : '#047857';
     ctx.fillText(title, x, top - 36);
-    ctx.font = '600 10px "Noto Sans TC", sans-serif';
-    ctx.fillStyle = '#94A3B8';
+    ctx.font = '700 10px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = dangerMin ? '#DC2626' : '#94A3B8';
     ctx.fillText(labelTop, x, top - 23);
+    ctx.fillStyle = '#94A3B8';
     ctx.fillText(labelBottom, x, bottom + 26);
     ctx.fillText('▲▼', x, bottom + 39);
 
-    // Animated bouncing pointer callout pointing directly at the sweet-spot zone!
+    // Animated upward-gliding finger + short callout pill pointing straight at the green zone!
     if (guideHighlight && guideText) {
       const targetY = bottom - ((sweetMin + sweetMax) * 0.5) * height;
-      const bounce = Math.sin(performance.now() * 0.011) * 6;
-      const pillW = 122;
-      const pillH = 30;
+      const bounce = Math.sin(now * 0.011) * 5;
+      const pillW = 96;
+      const pillH = 28;
       const pillX = side === 'left'
         ? x + 36 + bounce
         : x - 36 - pillW - bounce;
@@ -9845,16 +9860,25 @@ class WellPoopGame {
       ctx.fillStyle = side === 'left' ? '#FEF3C7' : '#D1FAE5';
       ctx.strokeStyle = fillColor;
       ctx.lineWidth = 2;
-      this.roundRect(ctx, pillX, targetY - pillH / 2, pillW, pillH, 15);
+      this.roundRect(ctx, pillX, targetY - pillH / 2, pillW, pillH, 14);
       ctx.fill();
       ctx.stroke();
       ctx.shadowColor = 'transparent';
 
-      ctx.font = '800 12px "Noto Sans TC", sans-serif';
+      ctx.font = '900 12px "Noto Sans TC", sans-serif';
       ctx.fillStyle = side === 'left' ? '#92400E' : '#065F46';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(guideText, pillX + pillW / 2, targetY + 0.5);
+
+      // Animated sliding finger icon gliding upward from 0% toward green zone
+      const slidePhase = (now * 0.00085) % 1;
+      const eased = 1 - Math.pow(1 - slidePhase, 3);
+      const fingerY = bottom - eased * (bottom - targetY);
+      const fingerAlpha = slidePhase < 0.8 ? 0.95 : (1 - slidePhase) / 0.2;
+      ctx.globalAlpha = Math.max(0, Math.min(1, fingerAlpha));
+      ctx.font = '22px sans-serif';
+      ctx.fillText('👆', x, fingerY + 12);
       ctx.restore();
     }
 

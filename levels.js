@@ -507,7 +507,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 180,
     parTime: 12,
     timeLimit: 45,
-    tip: '左手先窄口塑出「尖頭」垂直入水，即可觸發跳水「壓水花」加分！零水花有大獎，彈濕身體會重扣分！'
+    tip: '左手綠區開、右手輕推＝零水花！'
   },
   {
     id: 2,
@@ -523,7 +523,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 220,
     parTime: 15,
     timeLimit: 50,
-    tip: '控制落點輕放上陶瓷平台，再慢慢借重力滑落前方水池，一滴水花都冇！'
+    tip: '輕放上陶瓷平台，唔會彈水花！'
   },
   {
     id: 3,
@@ -539,7 +539,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 210,
     parTime: 14,
     timeLimit: 50,
-    tip: '水面極近！保持左手窄口（20-35%），輕輕慢慢流線入水。'
+    tip: '水位極高！左手窄口、右手極輕力！'
   },
   {
     id: 4,
@@ -555,7 +555,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 190,
     parTime: 16,
     timeLimit: 55,
-    tip: '左手要開夠闊（50%+）先推得郁，但一推郁即刻減力，避免高速飛彈！'
+    tip: '左手開闊（50%+），一郁即刻收細力！'
   },
   {
     id: 5,
@@ -571,7 +571,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 280,
     parTime: 18,
     timeLimit: 60,
-    tip: '巨蟒好重！唔好早斷，盡量一條過慢慢垂落去掂水再夾斷！'
+    tip: '巨蟒好重！貼水慢慢放落先夾斷！'
   },
   {
     id: 6,
@@ -587,7 +587,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 240,
     parTime: 15,
     timeLimit: 55,
-    tip: '麻辣會自己狂湧！左手要似水龍頭咁精準收放，趁亂流停頓先放行！'
+    tip: '麻辣會狂湧！左手似水龍頭收放！'
   },
   {
     id: 7,
@@ -603,7 +603,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 200,
     parTime: 13,
     timeLimit: 48,
-    tip: '無水乾坑蹲廁唔怕彈水花！快啲控制好節奏極速清倉，趕住衝去起跑線呀！'
+    tip: '無水乾坑唔怕濺！極速清倉去起跑！'
   },
   {
     id: 8,
@@ -619,7 +619,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 220,
     parTime: 15,
     timeLimit: 55,
-    tip: '留意海浪湧過嚟嗰陣水位會升高！趁浪退平靜先精準尖頭入海！'
+    tip: '睇準浪退先放行，唔好俾海浪彈中！'
   },
   {
     id: 9,
@@ -635,7 +635,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 230,
     parTime: 15,
     timeLimit: 52,
-    tip: '麻辣好難搞？唔怕！日式免治馬桶完事會有溫水洗屁股幫你紓緩！'
+    tip: '左手穩住出口，完事有溫水洗屁股！'
   },
   {
     id: 10,
@@ -651,7 +651,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 260,
     parTime: 17,
     timeLimit: 58,
-    tip: '舊廁所冇水箱！拉完巨蟒企起身記得拎隔離個紅膠桶倒水沖落喉！'
+    tip: '慢慢落巨蟒，完事拎紅膠桶倒水沖！'
   }
 ];
 
