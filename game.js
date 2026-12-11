@@ -1770,8 +1770,8 @@ class WellPoopGame {
       el.classList.add('step-pinch');
       this.dom.coachStepPill.textContent = '✨ 雙手配合 3/3';
       this.dom.coachSkipBtn.textContent = '明白！';
-      this.dom.coachTitle.textContent = '🙌 左控大細 · 右控快慢！';
-      this.dom.coachDesc.textContent = '慢慢落＝零水花 · 左手拉底 ✂️ 夾斷';
+      this.dom.coachTitle.textContent = '🙌 兩隻手一齊拉！';
+      this.dom.coachDesc.textContent = '左定大細 · 右控快慢 · 慢慢落＝零水花 · 左手拉底 ✂️ 夾斷';
     }
   }
 
@@ -7584,6 +7584,7 @@ class WellPoopGame {
     // 8. Left & Right Dual Touch Sliders (only during pooping phase!)
     if (this.ritualPhase === 'poop') {
       this.drawDualSliders(ctx);
+      this.drawTutorialHands(ctx);
       this.drawReadyStartOverlay(ctx, pf);
     }
   }
@@ -10219,6 +10220,136 @@ class WellPoopGame {
       ctx.fillText('💢', rx, ry);
       ctx.fillText('💦', rx - 46, ry + 10);
     }
+  }
+
+  // Dashed-outline ghost hands over both slider knobs during the tutorial, animated
+  // pulling up together toward each green zone so new players see the two-thumb
+  // motion instead of only reading about it. Step 1 emphasises the left hand,
+  // step 2 the right, step 3 animates both in sync ("pull together").
+  drawTutorialHands(ctx) {
+    if (!this.tutorialActive || this.ritualPhase !== 'poop') return;
+    const { railTop, railBottom, railHeight, leftX, rightX } = this.getSliderGeometry();
+    const t = performance.now() / 1000;
+    const cycle = (t * 0.55) % 1;
+    const lift = Math.sin(cycle * Math.PI);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 5.2);
+
+    const leftSweetMin = Math.max(0.14, this.stool.minAperture + 0.04);
+    const leftSweetMax = Math.min(0.62, this.stool.minAperture + 0.34);
+    const leftTarget = (leftSweetMin + leftSweetMax) / 2;
+    const rightTarget = (0.22 + this.getSafeForceMax()) / 2;
+
+    const hands = [
+      {
+        x: leftX,
+        value: this.aperture,
+        target: leftTarget,
+        color: '#D97706',
+        emphasised: this.tutorialStep === 'open' || this.tutorialStep === 'pinch',
+        mirror: -1,
+      },
+      {
+        x: rightX,
+        value: this.force,
+        target: rightTarget,
+        color: '#059669',
+        emphasised: this.tutorialStep === 'push' || this.tutorialStep === 'pinch',
+        mirror: 1,
+      },
+    ];
+
+    ctx.save();
+    for (const hand of hands) {
+      const knobY = railBottom - hand.value * railHeight;
+      const targetY = railBottom - hand.target * railHeight;
+      const alpha = hand.emphasised ? 0.95 : 0.32;
+      const handLift = hand.emphasised ? lift : 0;
+      const handY = knobY + 36 - handLift * 24;
+
+      ctx.globalAlpha = alpha;
+
+      // Dashed guide arrow from the knob up to the green-zone target
+      if (knobY - targetY > 14) {
+        ctx.strokeStyle = hand.color;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([5, 4]);
+        ctx.lineDashOffset = -t * 26;
+        ctx.beginPath();
+        ctx.moveTo(hand.x, knobY - 16);
+        ctx.lineTo(hand.x, targetY + 10);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = hand.color;
+        ctx.beginPath();
+        ctx.moveTo(hand.x, targetY - 2);
+        ctx.lineTo(hand.x - 6, targetY + 9);
+        ctx.lineTo(hand.x + 6, targetY + 9);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Dashed target ring on the green zone
+      ctx.strokeStyle = hand.color;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(hand.x, targetY, 13 + pulse * 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Ghost hand: pointing finger on the knob, palm below, all dashed outline
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+      ctx.strokeStyle = hand.color;
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([6, 4]);
+      ctx.lineDashOffset = -t * 18;
+      ctx.beginPath();
+      // Finger capsule reaching up to the knob
+      ctx.moveTo(hand.x - 6.5, handY + 4);
+      ctx.lineTo(hand.x - 6.5, handY - 22);
+      ctx.quadraticCurveTo(hand.x - 6.5, handY - 30, hand.x, handY - 30);
+      ctx.quadraticCurveTo(hand.x + 6.5, handY - 30, hand.x + 6.5, handY - 22);
+      ctx.lineTo(hand.x + 6.5, handY + 2);
+      // Palm sweeping out to the thumb side (mirrored per hand)
+      ctx.quadraticCurveTo(
+        hand.x + hand.mirror * 20, handY + 6,
+        hand.x + hand.mirror * 19, handY + 18
+      );
+      ctx.quadraticCurveTo(hand.x + hand.mirror * 18, handY + 30, hand.x + hand.mirror * 8, handY + 32);
+      ctx.lineTo(hand.x - hand.mirror * 9, handY + 32);
+      ctx.quadraticCurveTo(hand.x - hand.mirror * 15, handY + 30, hand.x - hand.mirror * 14, handY + 18);
+      ctx.quadraticCurveTo(hand.x - hand.mirror * 13, handY + 8, hand.x - 6.5, handY + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Touch ripple where the finger meets the knob
+      if (hand.emphasised) {
+        ctx.strokeStyle = hand.color;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = alpha * (0.35 + pulse * 0.4);
+        ctx.beginPath();
+        ctx.arc(hand.x, knobY, 17 + pulse * 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = alpha;
+      }
+    }
+
+    // Step 3: both hands pull in sync — label the together motion mid-screen
+    if (this.tutorialStep === 'pinch') {
+      ctx.globalAlpha = 0.92;
+      ctx.font = '900 15px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const labelY = railTop - 34 - lift * 6;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.strokeText('🙌 兩隻手一齊拉！', this.width / 2, labelY);
+      ctx.fillStyle = '#075985';
+      ctx.fillText('🙌 兩隻手一齊拉！', this.width / 2, labelY);
+    }
+    ctx.restore();
   }
 
   drawDualSliders(ctx) {
