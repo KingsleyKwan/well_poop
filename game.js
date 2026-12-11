@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212b';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212c';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -2714,7 +2714,7 @@ class WellPoopGame {
       // by rope constraints can keep a jittering vy forever — exclude settled nodes
       // and add a grace timeout so a finished round always transitions.
       const stillFalling = this.fallingPieces.some((p) =>
-        p.nodes.some((n) => !n.inWater && !n.settledDry && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
+        p.nodes.some((n) => !n.inWater && !n.settledDry && !(n.pileLanded && Math.abs(n.vy) <= 32) && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
       );
       if (this.allOutSince == null) this.allOutSince = this.elapsed;
       const graceExpired = this.elapsed - this.allOutSince >= 1.5;
@@ -4240,8 +4240,34 @@ class WellPoopGame {
     return this.waterNodes[i0].h * (1 - frac) + this.waterNodes[i1].h * frac;
   }
 
+  // Top surface of the settled stool pile at a given x (Infinity if no pile).
+  // Used so falling pieces land ON the pile (cushioned) instead of punching
+  // through it and registering a full-speed water entry underneath.
+  pileTopAt(x, r) {
+    let top = Infinity;
+    const pile = this._pileNodes || [];
+    for (let i = 0; i < pile.length; i++) {
+      const pn = pile[i];
+      if (Math.abs(pn.x - x) < (pn.r + r) * 0.9) {
+        const t = pn.y - pn.r + 2;
+        if (t < top) top = t;
+      }
+    }
+    return top;
+  }
+
   updateFallingPieces(dt, pf) {
     const gravity = 760 * this.stool.gravityScale;
+
+    // Snapshot settled pile nodes (already in water) for pile-landing checks
+    this._pileNodes = [];
+    if (!this.toilet.isDryPit) {
+      for (const piece of this.fallingPieces) {
+        for (const n of piece.nodes) {
+          if (n.inWater) this._pileNodes.push(n);
+        }
+      }
+    }
 
     for (const piece of this.fallingPieces) {
       const nodes = piece.nodes;
@@ -4283,10 +4309,25 @@ class WellPoopGame {
           // Inner wall bounds
           this.collideNodeWithWalls(n, pf);
 
-          // Enter water?
-          if (n.y + n.r * 0.25 >= localWaterY && overPool) {
+          // Land on the stool pile first if it rises above the waterline:
+          // the pile cushions the fall instead of the node punching through
+          // and registering a full-speed splash underneath it.
+          const pileTop = this.pileTopAt(n.x, n.r);
+          if (pileTop < localWaterY - 4 && n.y + n.r >= pileTop && n.vy >= 0) {
+            n.y = pileTop - n.r;
+            if (!n.pileLanded) {
+              n.pileLanded = true;
+              n.pileEntryVy = n.vy * 0.22; // pile absorbs most of the impact
+            }
+            n.vy = Math.min(n.vy * 0.2, 30);
+            n.vx *= 0.7;
+          } else if (n.y + n.r * 0.25 >= localWaterY && overPool) {
+            // Enter water?
             n.inWater = true;
-            this.handleNodeWaterEntry(n, n.vy, pf, piece);
+            const effVy = n.pileLanded
+              ? Math.min(Math.max(n.vy, n.pileEntryVy || 0), 170)
+              : n.vy;
+            this.handleNodeWaterEntry(n, effVy, pf, piece);
           }
         } else {
           // Real Archimedes Buoyancy + Hydrodynamic Drag!
