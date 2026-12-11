@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212a';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212b';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -3938,14 +3938,18 @@ class WellPoopGame {
       return;
     }
 
-    // Compute net driving pressure
+    // Resistance depends on stool viscosity & how open the aperture is
+    const openRatio = Math.max(0, (this.aperture - stool.minAperture * 0.45) / (1 - stool.minAperture * 0.45));
+
+    // Compute net driving pressure. Auto-pressure (spicy) is gated by the
+    // left hand: a narrow gate holds the pressure back, a wide gate lets it
+    // jet — so the left slider is a real speed control, not just on/off.
+    const gateFactor = stool.autoPressure > 0 ? 0.30 + 0.70 * openRatio : 1;
     const autoWave = stool.autoPressure > 0
-      ? stool.autoPressure * (0.72 + 0.28 * Math.sin(this.elapsed * 3.8))
+      ? stool.autoPressure * (0.72 + 0.28 * Math.sin(this.elapsed * 3.8)) * gateFactor
       : 0;
     const effectivePush = Math.min(1.25, this.force + autoWave);
 
-    // Resistance depends on stool viscosity & how open the aperture is
-    const openRatio = Math.max(0, (this.aperture - stool.minAperture * 0.45) / (1 - stool.minAperture * 0.45));
     const resist = stool.viscosity * (1.0 - openRatio * 0.72);
     const netDrive = Math.max(0, effectivePush - resist * 0.55);
 
