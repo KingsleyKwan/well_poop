@@ -9575,7 +9575,16 @@ class WellPoopGame {
     }
 
     // 4. Clean diagrammatic Aperture Gauge right at the exit nozzle (pooping phase only!)
-    if (this.ritualPhase === 'poop') {
+    // Hidden until the figure has actually sat/squatted down: during the READY opening
+    // (pants pull-down + sit-down) the nozzle anchor is still empty air, so the gauge
+    // would float beside the standing figure. Fades in over the last stretch of sitting.
+    const gaugePrepRaw = (this.prepPhase === 'ready' && this.ritualPhase === 'poop')
+      ? Math.max(0, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)))
+      : 1;
+    const gaugeAlpha = Math.max(0, Math.min(1, (gaugePrepRaw - 0.88) / 0.12));
+    if (this.ritualPhase === 'poop' && gaugeAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = gaugeAlpha;
       const openHalf = 3.5 + this.aperture * 13.5;
       const ny = pf.nozzleY + 2;
       ctx.beginPath();
@@ -9594,6 +9603,7 @@ class WellPoopGame {
       ctx.strokeStyle = this.aperture > 0.08 ? '#D97706' : '#94A3B8';
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();
