@@ -6400,40 +6400,52 @@ class WellPoopGame {
     }
   }
 
-  scheduleChallengeShortLinkPublish(sc, canvas) {
+  // Short links are published lazily, only when the player actually taps
+  // share/copy (Kwan, 2026-12-11): auto-publishing on every results screen
+  // stored a ~150KB OG image per finished round and would fill the free
+  // database within days. Until then the offline /p/ link is used.
+  async ensureChallengeShortLink() {
+    const sc = this.lastScoreResult;
+    if (!sc) return this.lastShareUrl;
     const payload = this.buildChallengePayload(sc);
     const key = this.getChallengeShareKey(payload);
-    if (this.shortShareCache && this.shortShareCache.key === key) return;
+    if (this.shortShareCache && this.shortShareCache.key === key && this.shortShareCache.url) {
+      this.lastShareUrl = this.shortShareCache.url;
+      this.updateChallengeShareCaption(sc);
+      return this.lastShareUrl;
+    }
+    if (this._shortLinkPromise && this._shortLinkPromise.key === key) {
+      return this._shortLinkPromise.promise;
+    }
+    const promise = (async () => {
+      try {
+        const canvas = this.renderScorecardImagePreview();
+        const ogImageB64 = canvas ? this.exportCanvasOgJpegBase64(canvas) : null;
+        const res = await publishShortShare({ kind: 'challenge', payload, ogImageB64 });
+        if (res && res.code) {
+          const shortUrl = `${this.getShortLinkOrigin()}/c/${res.code}`;
+          this.shortShareCache = { key, code: res.code, url: shortUrl, hasImage: res.hasImage };
+          // Ensure user hasn't started another round or changed name while uploading
+          if (this.lastScoreResult && this.getChallengeShareKey(this.buildChallengePayload(this.lastScoreResult)) === key) {
+            this.lastShareUrl = shortUrl;
+            if (this.dom.resCopyLinkBtn) this.dom.resCopyLinkBtn.dataset.shareUrl = shortUrl;
+            this.updateChallengeShareCaption(this.lastScoreResult);
+          }
+          return shortUrl;
+        }
+      } catch (_) {}
+      return this.lastShareUrl; // offline /p/ fallback still works
+    })();
+    this._shortLinkPromise = { key, promise };
+    return promise;
+  }
 
-    if (this.shortShareTimer) clearTimeout(this.shortShareTimer);
-    this.shortShareTimer = setTimeout(async () => {
-      this.shortShareTimer = null;
-      const latestSc = this.lastScoreResult;
-      if (!latestSc) return;
-      const latestPayload = this.buildChallengePayload(latestSc);
-      const latestKey = this.getChallengeShareKey(latestPayload);
-      if (latestKey !== key) return;
-
-      const ogImageB64 = canvas ? this.exportCanvasOgJpegBase64(canvas) : null;
-      const res = await publishShortShare({
-        kind: 'challenge',
-        payload: latestPayload,
-        ogImageB64,
-      });
-      if (!res || !res.code) return;
-
-      // Ensure user hasn't started another round or changed name while uploading
-      if (!this.lastScoreResult || this.getChallengeShareKey(this.buildChallengePayload(this.lastScoreResult)) !== key) {
-        return;
+  trackShareClick() {
+    try {
+      if (window.__wpStats && typeof window.__wpStats.track === 'function') {
+        window.__wpStats.track('share_click', { mode: this.mode || null });
       }
-      const shortUrl = `${this.getShortLinkOrigin()}/c/${res.code}`;
-      this.shortShareCache = { key, code: res.code, url: shortUrl, hasImage: res.hasImage };
-      this.lastShareUrl = shortUrl;
-      if (this.dom.resCopyLinkBtn) {
-        this.dom.resCopyLinkBtn.dataset.shareUrl = shortUrl;
-      }
-      this.updateChallengeShareCaption(this.lastScoreResult, res.hasImage);
-    }, 320);
+    } catch (_) {}
   }
 
   refreshSharePayload() {
@@ -6456,16 +6468,16 @@ class WellPoopGame {
     // Live-render the rich 1200x630 Scene+Stool Scorecard preview image
     const canvas = this.renderScorecardImagePreview();
 
-    // Background publish 6-char short URL + dynamic OG JPEG so Share/Copy is instant!
-    if (!this.shortShareCache || this.shortShareCache.key !== key) {
-      this.scheduleChallengeShortLinkPublish(sc, canvas);
-    }
+    // Short link is published lazily on share/copy tap (see
+    // ensureChallengeShortLink) to avoid storing an OG image per round.
   }
 
   async shareScorecardImage() {
     this.refreshSharePayload();
     const sc = this.lastScoreResult;
     if (!sc) return;
+    this.trackShareClick();
+    await this.ensureChallengeShortLink();
 
     try {
       const canvas = this.buildScorecardCanvas(sc);
@@ -6561,6 +6573,9 @@ class WellPoopGame {
     this.refreshSharePayload();
     const sc = this.lastScoreResult;
     if (!this.lastShareUrl || !this.lastResultSummary || !sc) return;
+    this.trackShareClick();
+    this.showShareStatus('⏳ 生成緊短連結…');
+    await this.ensureChallengeShortLink();
 
     // Put the URL INSIDE `text` (without passing a separate `url` field) so iOS Safari/Chrome
     // never drops the short Name + Score + Scene line!
@@ -6591,6 +6606,9 @@ class WellPoopGame {
   async copyChallengeLinkOnly() {
     this.refreshSharePayload();
     if (!this.lastResultSummary) return;
+    this.trackShareClick();
+    this.showShareStatus('⏳ 生成緊短連結…');
+    await this.ensureChallengeShortLink();
     const copied = await this.copyTextToClipboard(this.lastResultSummary);
     if (copied) {
       this.dom.resCopyLinkBtn.textContent = '✅ 已複製！';
@@ -7222,34 +7240,40 @@ class WellPoopGame {
     return canvas;
   }
 
-  scheduleUniversalShortLinkPublish(payload, canvas) {
+  // Lazy publish, same rationale as ensureChallengeShortLink.
+  async ensureUniversalShortLink() {
+    const payload = this.universalSharePayload;
+    if (!payload) return null;
     const rec = this.buildUniversalShareRecord(payload);
-    if (this.uShortShareCache && this.uShortShareCache.key === rec.key) return;
-
-    if (this.uShortShareTimer) clearTimeout(this.uShortShareTimer);
-    this.uShortShareTimer = setTimeout(async () => {
-      this.uShortShareTimer = null;
-      if (!this.universalSharePayload) return;
-      const latestRec = this.buildUniversalShareRecord(this.universalSharePayload);
-      if (latestRec.key !== rec.key) return;
-
-      const ogImageB64 = canvas ? this.exportCanvasOgJpegBase64(canvas) : null;
-      const res = await publishShortShare({
-        kind: latestRec.kind,
-        payload: latestRec.data,
-        ogImageB64,
-      });
-      if (!res || !res.code) return;
-      if (!this.universalSharePayload || this.buildUniversalShareRecord(this.universalSharePayload).key !== rec.key) {
-        return;
-      }
-      const shortUrl = `${this.getShortLinkOrigin()}/c/${res.code}`;
-      this.uShortShareCache = { key: rec.key, code: res.code, url: shortUrl, hasImage: res.hasImage };
-      this.universalShareText = this.buildUniversalShareText(this.universalSharePayload);
-      if (this.dom.uSharePreview) {
-        this.dom.uSharePreview.textContent = `${this.buildUniversalShareHeadline(this.universalSharePayload)} · ${shortUrl}`;
-      }
-    }, 320);
+    if (this.uShortShareCache && this.uShortShareCache.key === rec.key && this.uShortShareCache.url) {
+      this.universalShareText = this.buildUniversalShareText(payload);
+      return this.uShortShareCache.url;
+    }
+    if (this._uShortLinkPromise && this._uShortLinkPromise.key === rec.key) {
+      return this._uShortLinkPromise.promise;
+    }
+    const promise = (async () => {
+      try {
+        let canvas = null;
+        try { canvas = this.buildUniversalCardCanvas(payload); } catch (_) {}
+        const ogImageB64 = canvas ? this.exportCanvasOgJpegBase64(canvas) : null;
+        const res = await publishShortShare({ kind: rec.kind, payload: rec.data, ogImageB64 });
+        if (res && res.code) {
+          const shortUrl = `${this.getShortLinkOrigin()}/c/${res.code}`;
+          this.uShortShareCache = { key: rec.key, code: res.code, url: shortUrl, hasImage: res.hasImage };
+          if (this.universalSharePayload && this.buildUniversalShareRecord(this.universalSharePayload).key === rec.key) {
+            this.universalShareText = this.buildUniversalShareText(this.universalSharePayload);
+            if (this.dom.uSharePreview) {
+              this.dom.uSharePreview.textContent = `${this.buildUniversalShareHeadline(this.universalSharePayload)} · ${shortUrl}`;
+            }
+          }
+          return shortUrl;
+        }
+      } catch (_) {}
+      return null;
+    })();
+    this._uShortLinkPromise = { key: rec.key, promise };
+    return promise;
   }
 
   refreshUniversalShare() {
@@ -7267,10 +7291,7 @@ class WellPoopGame {
         this.dom.uShareCardImg.src = canvas.toDataURL('image/png');
       } catch (_) {}
     }
-    const rec = this.buildUniversalShareRecord(payload);
-    if (!this.uShortShareCache || this.uShortShareCache.key !== rec.key) {
-      this.scheduleUniversalShortLinkPublish(payload, canvas);
-    }
+    // Short link published lazily on share/copy tap (ensureUniversalShortLink).
   }
 
   showUniversalShareStatus(msg) {
@@ -7283,6 +7304,8 @@ class WellPoopGame {
     const payload = this.universalSharePayload;
     if (!payload) return;
     this.refreshUniversalShare();
+    this.trackShareClick();
+    await this.ensureUniversalShortLink();
 
     try {
       const canvas = this.buildUniversalCardCanvas(payload);
@@ -7350,6 +7373,9 @@ class WellPoopGame {
     const payload = this.universalSharePayload;
     if (!payload) return;
     this.refreshUniversalShare();
+    this.trackShareClick();
+    this.showUniversalShareStatus('⏳ 生成緊短連結…');
+    await this.ensureUniversalShortLink();
 
     if (navigator.share) {
       try {
@@ -7380,6 +7406,9 @@ class WellPoopGame {
     const payload = this.universalSharePayload;
     if (!payload) return;
     this.refreshUniversalShare();
+    this.trackShareClick();
+    this.showUniversalShareStatus('⏳ 生成緊短連結…');
+    await this.ensureUniversalShortLink();
     const copied = await this.copyTextToClipboard(this.universalShareText);
     if (copied) {
       if (this.dom.uShareCopyBtn) {
