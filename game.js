@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261211r';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261211s';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -9082,21 +9082,31 @@ class WellPoopGame {
       ctx.bezierCurveTo(x(0.45), ty(0.76), x(0.37), ty(0.72), x(0.32), ty(0.67));
       ctx.closePath();
     } else {
-      const weirLeftX = pf.weirX + pf.width * 0.01;
-      ctx.moveTo(weirLeftX, baseY + 1);
-      ctx.lineTo(leftX, baseY);
+      // Water body follows the bowl's actual wall polylines so it can never
+      // spill outside the bowl frame (squat bowls have no weir to anchor to).
+      const basinNormY = t.basinBottomY;
+      const wallXAt = (wall, ny, inset) => pf.toX(this.sampleWallX(wall, ny)) + inset;
+      const leftSurfX = wallXAt(t.leftWall, pf.waterNormY, 1);
+      const rightSurfX = wallXAt(t.rightWall, pf.waterNormY, -1);
+      ctx.moveTo(leftSurfX, baseY);
       for (let i = 0; i < count; i++) {
         const u = i / (count - 1);
-        const wx = leftX + u * poolW;
+        const wx = leftSurfX + u * (rightSurfX - leftSurfX);
         const idleWave = Math.sin(this.elapsed * 2.6 + u * 7.5) * 1.5;
         const wy = baseY + this.waterNodes[i].h + idleWave;
         ctx.lineTo(wx, wy);
       }
-      const botRightX = t.id === 'squat' ? x(0.56) : x(0.59);
-      const botLeftX = t.id === 'squat' ? x(0.37) : x(0.43);
-      ctx.bezierCurveTo(rightX - 6, bottomY - 6, botRightX + 10, bottomY, botRightX, bottomY);
-      ctx.lineTo(botLeftX, bottomY);
-      ctx.bezierCurveTo(botLeftX - pf.width * 0.09, bottomY - 2, weirLeftX + pf.width * 0.05, baseY + 14, weirLeftX, baseY + 1);
+      // Right wall down to the basin floor
+      for (let s = 1; s <= 4; s++) {
+        const ny = pf.waterNormY + (basinNormY - pf.waterNormY) * (s / 4);
+        ctx.lineTo(wallXAt(t.rightWall, ny, -1), pf.toY(ny));
+      }
+      // Basin floor, then left wall back up
+      ctx.lineTo(wallXAt(t.leftWall, basinNormY, 1), bottomY);
+      for (let s = 3; s >= 1; s--) {
+        const ny = pf.waterNormY + (basinNormY - pf.waterNormY) * (s / 4);
+        ctx.lineTo(wallXAt(t.leftWall, ny, 1), pf.toY(ny));
+      }
       ctx.closePath();
     }
 
@@ -9111,9 +9121,12 @@ class WellPoopGame {
       ctx.fill();
 
       ctx.beginPath();
+      const genericWalls = !t.isOpenSea && !t.isPortaPotty && t.id !== 'airplane' && t.id !== 'german';
+      const surfLeftX = genericWalls ? pf.toX(this.sampleWallX(t.leftWall, pf.waterNormY)) + 1 : leftX;
+      const surfRightX = genericWalls ? pf.toX(this.sampleWallX(t.rightWall, pf.waterNormY)) - 1 : rightX;
       for (let i = 0; i < count; i++) {
         const u = i / (count - 1);
-        const wx = leftX + u * poolW;
+        const wx = surfLeftX + u * (surfRightX - surfLeftX);
         const idleWave = Math.sin(this.elapsed * 2.6 + u * 7.5) * 1.5;
         const wy = baseY + this.waterNodes[i].h + idleWave;
         if (i === 0) ctx.moveTo(wx, wy);

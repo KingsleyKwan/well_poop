@@ -349,6 +349,9 @@ create table if not exists public.well_poop_daily_leaderboard (
 create index if not exists well_poop_daily_lb_day_score_idx
   on public.well_poop_daily_leaderboard (day, score desc);
 
+grant select, insert, update on public.well_poop_daily_leaderboard to anon;
+grant select, insert, update on public.well_poop_daily_leaderboard to authenticated;
+
 alter table public.well_poop_daily_leaderboard enable row level security;
 drop policy if exists "anon read leaderboard" on public.well_poop_daily_leaderboard;
 create policy "anon read leaderboard" on public.well_poop_daily_leaderboard

@@ -233,6 +233,7 @@ async function renderLeaderboard() {
 function openLeaderboard() {
   const modal = document.getElementById('leaderboard-modal');
   if (!modal) return;
+  activeTab = 'today';
   modal.classList.remove('hidden');
   renderLeaderboard();
 }
