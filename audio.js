@@ -774,4 +774,90 @@ export class SoundEngine {
     osc.stop(now + 0.62);
     lfo.stop(now + 0.62);
   }
+
+  // Crisp countdown tick for READY / SET intro sequence
+  playReadyTick(high = false) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    const freq = high ? 660 : 520;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.08);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  // Energetic dual-tone chime when START! flashes and timer starts
+  playStartGo() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [784, 1046.5].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const t = now + idx * 0.065;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.18, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
+
+  // Comical wet splat + sad buzzer when pooping prematurely onto trousers or toilet seat!
+  playFalseStartSplat() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Wet splat noise burst
+    const dur = 0.24;
+    const bufSize = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.32));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(190, now + dur);
+    filter.Q.value = 1.6;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.28, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.ctx.destination);
+    noise.start(now);
+
+    // 2. Sad descending game-show "wah-waaah" buzzer
+    const osc = this.ctx.createOscillator();
+    const oGain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(250, now + 0.04);
+    osc.frequency.exponentialRampToValueAtTime(125, now + 0.42);
+    const lpf = this.ctx.createBiquadFilter();
+    lpf.type = 'lowpass';
+    lpf.frequency.setValueAtTime(780, now + 0.04);
+    oGain.gain.setValueAtTime(0.001, now + 0.04);
+    oGain.gain.linearRampToValueAtTime(0.16, now + 0.07);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+    osc.connect(lpf);
+    lpf.connect(oGain);
+    oGain.connect(this.ctx.destination);
+    osc.start(now + 0.04);
+    osc.stop(now + 0.46);
+  }
 }

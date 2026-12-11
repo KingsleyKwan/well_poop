@@ -754,6 +754,9 @@ export const TITLE_CATALOG = [
   { id: 'steady_pooper', emoji: '🧘', name: '穩陣如廁家', tier: 'style', hint: '平穩完成一局如廁挑戰。' },
 
   // ---- Funny & Disaster Tier ----
+  { id: 'pants_accident', emoji: '👖', name: '賴屎大王', tier: 'funny', hint: 'READY 仲除緊褲就搶跑偷步，一嘢痾咗落條褲度！' },
+  { id: 'seat_painter', emoji: '🎨', name: '廁板彩繪師', tier: 'funny', hint: '仲未坐穩就急住開波，完美塗鴉落廁板／坑邊！' },
+  { id: 'negative_legend', emoji: '📉', name: '負分傳說', tier: 'funny', hint: '因偷步搶跑重扣到總分變負數（< 0 分），突破下限！' },
   { id: 'brain_poop', emoji: '🧠', name: '腦裝屎', tier: 'funny', hint: '綜合評分跌到近乎歸零，或坐足幾秒幾乎冇排就沖廁…' },
   { id: 'air_crash_poop', emoji: '✈️', name: '空中浩劫（屎）', tier: 'funny', hint: '喺「飛機亂流窄廁」彈中水花或谷爆氣失控！' },
   { id: 'poop_water_lover', emoji: '🌊', name: '愛玩（屎）水嘅人', tier: 'funny', hint: '單局彈中身體 ≥4 次，或者水花重罰倒扣 ≥350 分！' },

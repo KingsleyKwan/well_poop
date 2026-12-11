@@ -74,6 +74,21 @@ class WellPoopGame {
     this.flushProgress = 0;
     this.flushElapsed = 0;
 
+    // Opening Ready -> Start sequence (pull trousers down + sit/squat down before timer begins!)
+    this.prepPhase = 'active'; // 'ready' | 'active'
+    this.prepTimer = 0;
+    this.prepDuration = 1.40;
+    this.prepSetChimed = false;
+    this.goBannerTimer = 0;
+    this.pendingTutorialStart = false;
+    this.falseStartType = null; // null | 'pants' | 'seat'
+    this.falseStartHitPants = false;
+    this.falseStartHitSeat = false;
+    this.falseStartPenalty = 0;
+    this.falseStartGrams = 0;
+    this.falseStartStains = [];
+    this.lastFalseStartDripAt = 0;
+
     // Post-poop finishing ritual: 'poop' -> 'wipe' -> 'stand' -> 'lid' -> 'ready_flush' -> 'flushing'
     this.ritualPhase = 'poop';
     this.wipesDone = 0;
@@ -497,6 +512,10 @@ class WellPoopGame {
       resEggTitle: document.getElementById('res-egg-title'),
       resEggVal: document.getElementById('res-egg-val'),
       resEggPts: document.getElementById('res-egg-pts'),
+      resFalseStartRow: document.getElementById('res-falsestart-row'),
+      resFalseStartTitle: document.getElementById('res-falsestart-title'),
+      resFalseStartVal: document.getElementById('res-falsestart-val'),
+      resFalseStartPts: document.getElementById('res-falsestart-pts'),
       resNextTip: document.getElementById('res-next-tip'),
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
@@ -676,6 +695,10 @@ class WellPoopGame {
 
     this.dom.btnFlush.addEventListener('click', () => {
       if (this.state === 'playing' && this.ritualPhase === 'poop') {
+        if (this.prepPhase === 'ready') {
+          this.addFloatingText(this.width * 0.5, this.height * 0.42, '⏳ 等 START 先開始！', '#D97706');
+          return;
+        }
         this.sound.init();
         this.enterRitualPhase('manual');
       }
@@ -2261,16 +2284,28 @@ class WellPoopGame {
     this.dom.controlsHint.classList.add('hidden');
     this.rightTapHoldTimer = 0;
 
-    // Launch live Interactive 3-Step Tutorial Coach automatically for first-time players (or practice mode)!
-    if (!this.saveData.tutorialDone || this.forceTutorialNextRound) {
-      this.forceTutorialNextRound = false;
-      this.startTutorialCoach();
-    } else {
-      this.tutorialActive = false;
-      this.tutorialStep = 'done';
-      if (this.dom.tutorialCoach) this.dom.tutorialCoach.classList.add('hidden');
-    }
+    // Opening Ready -> Start sequence (pull trousers down + sit/squat down before timer begins!)
+    this.prepPhase = 'ready';
+    this.prepTimer = 0;
+    this.prepDuration = 1.45;
+    this.prepSetChimed = false;
+    this.goBannerTimer = 0;
+    this.falseStartType = null;
+    this.falseStartHitPants = false;
+    this.falseStartHitSeat = false;
+    this.falseStartPenalty = 0;
+    this.falseStartGrams = 0;
+    this.falseStartStains = [];
+    this.lastFalseStartDripAt = 0;
 
+    // Delay live Interactive 3-Step Tutorial Coach until START! fires so player watches READY cleanly!
+    this.pendingTutorialStart = Boolean(!this.saveData.tutorialDone || this.forceTutorialNextRound);
+    this.forceTutorialNextRound = false;
+    this.tutorialActive = false;
+    this.tutorialStep = 'done';
+    if (this.dom.tutorialCoach) this.dom.tutorialCoach.classList.add('hidden');
+
+    this.sound.playReadyTick(false);
     this.state = 'playing';
     this.resize();
     this.updateHud();
@@ -2337,6 +2372,95 @@ class WellPoopGame {
       weirX: left + (this.toilet.weirX ?? 0.25) * bowlWidth + turbX,
       drainX: left + (this.toilet.drainX ?? 0.22) * bowlWidth + turbX,
     };
+  }
+
+  handleFalseStart(dt, pf) {
+    const isPantsZone = this.prepTimer < this.prepDuration * 0.52;
+    const zone = isPantsZone ? 'pants' : 'seat';
+    const stoolColor = this.dragonfruitActive ? '#9D174D' : (this.stool?.color || '#78350F');
+    const isSquat = this.toilet?.posture === 'squat';
+
+    const addStain = (target) => {
+      if (this.falseStartStains.length >= 16) return;
+      this.falseStartStains.push({
+        target,
+        ox: (Math.random() - 0.5) * (target === 'pants' ? 20 : 34),
+        oy: (Math.random() - 0.5) * (target === 'pants' ? 16 : 6),
+        rx: 5.5 + Math.random() * 6.5,
+        ry: 3.5 + Math.random() * 4.5,
+        rot: (Math.random() - 0.5) * 0.9,
+        dripLen: 4 + Math.random() * 11,
+        color: stoolColor,
+      });
+    };
+
+    const spawnSplatter = (sx, sy, count) => {
+      for (let i = 0; i < count; i++) {
+        this.droplets.push({
+          x: sx + (Math.random() - 0.5) * 16,
+          y: sy + (Math.random() - 0.5) * 10,
+          vx: (Math.random() - 0.5) * 160,
+          vy: -40 - Math.random() * 120,
+          r: 2.4 + Math.random() * 3.0,
+          color: stoolColor,
+          isStoolSplat: true,
+          hitButt: true,
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
+        });
+      }
+    };
+
+    const firstTime = this.falseStartPenalty === 0;
+    const newlyHitSeat = !firstTime && zone === 'seat' && !this.falseStartHitSeat;
+
+    if (firstTime) {
+      this.falseStartType = zone;
+      if (zone === 'pants') {
+        this.falseStartHitPants = true;
+        this.falseStartPenalty = 750;
+      } else {
+        this.falseStartHitSeat = true;
+        this.falseStartPenalty = 550;
+      }
+      this.sound.playFalseStartSplat();
+      this.shakeTime = 0.48;
+      this.shakeIntensity = 9;
+      this.buttShockTimer = 0.65;
+      this.expression = '😱';
+
+      const msg = zone === 'pants'
+        ? '😱 未除完褲就痾！賴咗落條褲！-750分！'
+        : isSquat
+          ? '😱 未蹲穩就痾！賴晒落坑邊！-550分！'
+          : '😱 未坐穩就痾！塗晒落廁板！-550分！';
+      this.addFloatingText(pf.nozzleX, Math.max(pf.visualHudBottom + 36, pf.rimY - 58), msg, '#DC2626');
+
+      for (let i = 0; i < 5; i++) addStain(zone);
+      spawnSplatter(pf.nozzleX, pf.rimY - 12, 10);
+      this.lastFalseStartDripAt = this.prepTimer;
+    } else {
+      if (zone === 'pants') this.falseStartHitPants = true;
+      else this.falseStartHitSeat = true;
+      if (newlyHitSeat) {
+        this.sound.playFalseStartSplat();
+        this.addFloatingText(
+          pf.nozzleX,
+          Math.max(pf.visualHudBottom + 42, pf.rimY - 40),
+          isSquat ? '😱 連坑邊都中埋招！' : '😱 連廁板都塗埋一份！',
+          '#DC2626'
+        );
+      }
+      const extraRate = 540 * (0.35 + this.force);
+      this.falseStartPenalty = Math.min(1800, this.falseStartPenalty + extraRate * dt);
+      this.falseStartGrams += dt * 45 * (0.35 + this.force);
+      this.expression = '😱';
+      if (this.prepTimer - this.lastFalseStartDripAt >= 0.14) {
+        this.lastFalseStartDripAt = this.prepTimer;
+        addStain(zone);
+        spawnSplatter(pf.nozzleX, pf.rimY - 10, 4);
+      }
+    }
   }
 
   // ---- Main Simulation Step ----
@@ -2417,6 +2541,47 @@ class WellPoopGame {
     this.prevAperture = this.aperture;
     this.aperture += (this.targetAperture - this.aperture) * Math.min(1, dt * 18);
     this.force += (this.targetForce - this.force) * Math.min(1, dt * 16);
+
+    // ---- OPENING READY -> START COUNTDOWN (Pull trousers down + sit/squat down!) ----
+    if (this.prepPhase === 'ready') {
+      this.prepTimer += dt;
+      if (!this.prepSetChimed && this.prepTimer >= this.prepDuration * 0.52) {
+        this.prepSetChimed = true;
+        this.sound.playReadyTick(true);
+      }
+
+      if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+      if (this.buttShockTimer > 0) this.buttShockTimer = Math.max(0, this.buttShockTimer - dt);
+
+      // Premature Poop / False Start check! (Only triggers if player actively opens & pushes before START!)
+      const minOpen = Math.max(0.14, this.stool.minAperture);
+      const isPrematurePushing =
+        this.aperture >= minOpen &&
+        (this.force >= 0.14 || (this.stool.autoExtrude > 0 && this.aperture >= Math.max(0.18, minOpen)));
+      if (isPrematurePushing) {
+        this.handleFalseStart(dt, pf);
+      }
+
+      this.updateWater(dt);
+      this.updateParticles(dt, pf);
+
+      if (this.prepTimer >= this.prepDuration) {
+        this.prepPhase = 'active';
+        this.goBannerTimer = 0.80;
+        this.sound.playStartGo();
+        if (this.pendingTutorialStart) {
+          this.pendingTutorialStart = false;
+          this.startTutorialCoach();
+        }
+      }
+
+      this.updateHud();
+      return;
+    }
+
+    if (this.goBannerTimer > 0) {
+      this.goBannerTimer = Math.max(0, this.goBannerTimer - dt);
+    }
 
     if (!this.isTutorialTimerPaused()) {
       this.elapsed += dt;
@@ -4544,6 +4709,14 @@ class WellPoopGame {
       d.x += d.vx * dt;
       d.y += d.vy * dt;
 
+      if (d.isStoolSplat) {
+        d.life = (d.life ?? 0.6) - dt;
+        if (d.life <= 0 || d.y > playfield.floorY + 20) {
+          this.droplets.splice(i, 1);
+        }
+        continue;
+      }
+
       // Physically contain splash droplets inside the toilet's inner ceramic walls!
       // Water bounces/splatters off inner porcelain and NEVER passes through the bowl onto the calves.
       const normY = (d.y - playfield.top) / playfield.height;
@@ -4783,8 +4956,10 @@ class WellPoopGame {
       }
     }
 
-    // Big Zero-Splash Master Bonus (+500!) to strongly reward completely dry technique
-    const perfectDryBonus = (this.splashHits === 0 && volRatio >= 0.85) ? 500 : 0;
+    const falseStartPenalty = Math.round(this.falseStartPenalty || 0);
+
+    // Big Zero-Splash Master Bonus (+500!) — requires zero splash AND no premature false-start!
+    const perfectDryBonus = (this.splashHits === 0 && falseStartPenalty === 0 && volRatio >= 0.85) ? 500 : 0;
 
     // Ultra-rare hidden Easter egg bonuses (13 total!)
     const enokiBonus = this.enokiDiscovered ? 88 : 0;
@@ -4807,8 +4982,9 @@ class WellPoopGame {
       turbulenceBonus + phoneBonus + roachBonus + blackoutBonus + doorOpenBonus +
       knockBonus + quakeBonus + cloggedBonus + noWaterBonus;
 
-    const rawTotal = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts;
-    const total = Math.max(0, rawTotal);
+    const rawTotal = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts - falseStartPenalty;
+    // Normal runs floor at 0, whereas premature false-start disasters CAN push total score negative!
+    const total = falseStartPenalty > 0 ? rawTotal : Math.max(0, rawTotal);
 
     const rankTiers = [
       { rank: 'D', min: 400 },
@@ -4849,6 +5025,7 @@ class WellPoopGame {
       heavyRipCount,
       tinyChoppedRips,
       avgDiveScore,
+      falseStartPenalty,
     });
     const badgeId = titleObj.id;
     const badgeTier = titleObj.tier;
@@ -4889,6 +5066,8 @@ class WellPoopGame {
       cloggedBonus,
       noWaterBonus,
       eggBonusPts,
+      falseStartPenalty,
+      falseStartType: this.falseStartType,
       rawTotal,
       total,
       rank,
@@ -4915,6 +5094,7 @@ class WellPoopGame {
     heavyRipCount,
     tinyChoppedRips,
     avgDiveScore,
+    falseStartPenalty = 0,
   }) {
     const byId = (id) => getTitleById(id) || { id: 'steady_pooper', emoji: '🧘', name: '穩陣如廁家', tier: 'style' };
     const toiletId = this.toilet ? this.toilet.id : 'classic';
@@ -4944,7 +5124,10 @@ class WellPoopGame {
       return byId('no_paper_yolo');
     }
 
-    // 2. Hilarious Fails & Disasters
+    // 2. Hilarious Fails & Disasters (including Ready->Start False-Start accidents!)
+    if (falseStartPenalty > 0 && total < 0) return byId('negative_legend');
+    if (falseStartPenalty > 0 && this.falseStartHitPants) return byId('pants_accident');
+    if (falseStartPenalty > 0 && this.falseStartHitSeat) return byId('seat_painter');
     if (rawTotal <= 0 || total <= 80 || (volRatio < 0.20 && this.elapsed >= 5)) return byId('brain_poop');
     if (toiletId === 'airplane' && (this.splashHits >= 2 || splashPts < 0 || this.overstrainCount >= 1)) {
       return byId('air_crash_poop');
@@ -5003,15 +5186,27 @@ class WellPoopGame {
     this.ripEntryCount = sc.validRipCount;
     this.heavyRipCount = sc.heavyRipCount;
 
-    // Unlock earned title in Title Collection (稱號圖鑑)
+    // Unlock earned title(s) in Title Collection (稱號圖鑑)
     this.saveData.unlockedTitles = Array.isArray(this.saveData.unlockedTitles) ? this.saveData.unlockedTitles : [];
     if (!this.saveData.ritualSeen) {
       this.saveData.ritualSeen = true;
       this.persistSave();
     }
+    const bonusTitleIds = [];
+    if (sc.falseStartPenalty > 0) {
+      if (this.falseStartHitPants) bonusTitleIds.push('pants_accident');
+      if (this.falseStartHitSeat) bonusTitleIds.push('seat_painter');
+      if (sc.total < 0) bonusTitleIds.push('negative_legend');
+    }
     const isNewTitle = Boolean(sc.badgeId && !this.saveData.unlockedTitles.includes(sc.badgeId));
-    if (isNewTitle) {
-      this.saveData.unlockedTitles.push(sc.badgeId);
+    let anyTitleUnlocked = false;
+    for (const tid of [sc.badgeId, ...bonusTitleIds]) {
+      if (tid && !this.saveData.unlockedTitles.includes(tid)) {
+        this.saveData.unlockedTitles.push(tid);
+        anyTitleUnlocked = true;
+      }
+    }
+    if (anyTitleUnlocked) {
       this.persistSave();
       this.updateTitlesProgressUi();
     }
@@ -5053,6 +5248,9 @@ class WellPoopGame {
     this.dom.resRank.textContent = sc.rank;
     this.dom.resRank.className = `result-rank rank-${sc.rank.replace('+', 'plus')}`;
     this.dom.resTitle.textContent =
+      (sc.falseStartPenalty > 0 && sc.total < 0) ? '偷步慘案・扣到負分收場！' :
+      (sc.falseStartPenalty > 0 && this.falseStartHitPants) ? '未除完褲就痾・賴落條褲！' :
+      (sc.falseStartPenalty > 0) ? '未坐穩就開波・塗晒廁板！' :
       (this.mode === 'campaign' && !storyRunPassed) ? `未過關！（需 B 級 ${passScore} 分）` :
       sc.volRatio < 0.05 ? '齋坐冇出貨・零分收場！' :
       sc.splashPts < 0 ? '水花四濺・倒扣慘敗！' :
@@ -5064,7 +5262,7 @@ class WellPoopGame {
       this.dom.resBadgeNew.classList.toggle('hidden', !isNewTitle);
     }
     this.dom.resTotalScore.textContent = `${sc.total}`;
-    this.dom.resTotalScore.classList.toggle('negative', sc.rawTotal < 0);
+    this.dom.resTotalScore.classList.toggle('negative', sc.total < 0 || sc.rawTotal < 0);
     if (this.dom.resNextRank) {
       this.dom.resNextRank.classList.remove('top-rank', 'locked-warn');
       if (this.mode === 'campaign' && !storyChapterPassed) {
@@ -5072,7 +5270,11 @@ class WellPoopGame {
         this.dom.resNextRank.textContent = `🔒 需達 B 級（${passScore} 分）先可解鎖下一章（仲差 ${gap} 分）`;
         this.dom.resNextRank.classList.add('locked-warn');
       } else if (sc.nextRank) {
-        const floorNote = sc.rawTotal < 0 ? '（總分最低保底 0 分）· ' : '';
+        const floorNote = sc.total < 0
+          ? '📉 偷步重罰跌破零分！· '
+          : sc.rawTotal < 0
+            ? '（總分最低保底 0 分）· '
+            : '';
         this.dom.resNextRank.textContent = `${floorNote}📈 距離 ${sc.nextRank} 級（${sc.nextRankMin} 分）仲差 ${sc.nextRankGap} 分`;
       } else {
         this.dom.resNextRank.textContent = '👑 已登頂最高 S+ 級！神級控水大師！';
@@ -5210,12 +5412,33 @@ class WellPoopGame {
       }
     }
 
+    if (this.dom.resFalseStartRow) {
+      if (sc.falseStartPenalty > 0) {
+        const isSquat = this.toilet?.posture === 'squat';
+        const whereText = (this.falseStartHitPants && this.falseStartHitSeat)
+          ? (isSquat ? '褲＋坑邊全部中招！' : '褲＋廁板全部中招！')
+          : this.falseStartHitPants
+            ? '未除完褲・賴咗落條褲！'
+            : (isSquat ? '未蹲穩・賴咗落坑邊！' : '未坐穩・塗咗落廁板！');
+        this.dom.resFalseStartTitle.textContent = this.falseStartHitPants
+          ? '👖 偷步搶跑重罰！'
+          : '🎨 偷步搶跑重罰！';
+        this.dom.resFalseStartVal.textContent = `${whereText}（未見「START!」偷步，無保底可扣至負分）`;
+        this.dom.resFalseStartPts.textContent = `-${sc.falseStartPenalty}`;
+        this.dom.resFalseStartRow.classList.remove('hidden');
+      } else {
+        this.dom.resFalseStartRow.classList.add('hidden');
+      }
+    }
+
     // Actionable next-run coaching tip tailored to the exact reason points were lost (or mastered!)
     if (this.dom.resNextTip) {
       const safeMaxPct = Math.round(this.getSafeForceMax() * 100);
       let nextTip = '';
       let isGreat = false;
-      if (this.splashHits >= 1 && !this.toilet.isDryPit) {
+      if (sc.falseStartPenalty > 0) {
+        nextTip = '💡 下次做法：開場先等剪影除完褲坐穩，見到畫面中央彈出「START!」開始計時先好推滑桿，就唔會賴落褲／廁板！';
+      } else if (this.splashHits >= 1 && !this.toilet.isDryPit) {
         nextTip = `💡 下次做法：左邊「開合」留喺綠色區，右邊「力度」保持 25–${safeMaxPct}% 貼水慢慢落（唔好拉入紅區），零水花即多拎 +500 分！`;
       } else if (this.overstrainCount >= 1) {
         nextTip = '💡 下次做法：留意頂部「腹壓 %」，就快 100% 時記得放鬆右邊力度唞一唞，唔會抽筋斷屎！';
@@ -6008,7 +6231,7 @@ class WellPoopGame {
 
     // Giant Score (extra large for instant readability on WhatsApp/iMessage previews!)
     ctx.font = '900 84px "PingFang HK", "Noto Sans TC", -apple-system, sans-serif';
-    ctx.fillStyle = '#1C1917';
+    ctx.fillStyle = sc.total < 0 ? '#DC2626' : '#1C1917';
     const scoreStr = String(Math.round(sc.total));
     ctx.fillText(scoreStr, heroX, 220);
     const scoreW = ctx.measureText(scoreStr).width;
@@ -7151,13 +7374,20 @@ class WellPoopGame {
   updateHud() {
     const pct = Math.min(100, Math.round((this.outputGrams / this.targetGrams) * 100));
     const remTime = Math.max(0, this.timeLimit - this.elapsed);
+    const waitingReady = this.ritualPhase === 'poop' && this.prepPhase === 'ready';
     const pausedForTutorial = this.isTutorialTimerPaused();
-    const overPar = !pausedForTutorial && this.elapsed > this.parTime;
+    const timerPaused = waitingReady || pausedForTutorial;
+    const overPar = !timerPaused && this.elapsed > this.parTime;
     this.dom.hudTimer.textContent = `${this.elapsed.toFixed(2)}s`;
-    this.dom.hudTimer.classList.toggle('urgent', !pausedForTutorial && remTime <= 10);
-    this.dom.hudTimer.classList.toggle('on-pace', !pausedForTutorial && this.elapsed <= this.parTime);
+    this.dom.hudTimer.classList.toggle('urgent', !timerPaused && remTime <= 10);
+    this.dom.hudTimer.classList.toggle('on-pace', !timerPaused && this.elapsed <= this.parTime);
     if (this.dom.hudParTime) {
-      if (pausedForTutorial) {
+      if (waitingReady) {
+        this.dom.hudParTime.textContent = this.falseStartPenalty > 0 ? '🚨偷步' : '⏳READY';
+        this.dom.hudParTime.classList.toggle('paused', this.falseStartPenalty === 0);
+        this.dom.hudParTime.classList.toggle('limit-warn', this.falseStartPenalty > 0);
+        this.dom.hudParTime.classList.remove('over-par');
+      } else if (pausedForTutorial) {
         this.dom.hudParTime.textContent = '⏸️教學';
         this.dom.hudParTime.classList.add('paused');
         this.dom.hudParTime.classList.remove('over-par', 'limit-warn');
@@ -7180,7 +7410,10 @@ class WellPoopGame {
 
     const estDeduction = Math.min(900, Math.round(this.totalSplashDamage * 9.5));
     const estDryBase = Math.round(600 * Math.pow(Math.min(1, this.outputGrams / Math.max(1, this.targetGrams)), 1.15));
-    if (this.splashHits > 0 && estDeduction > estDryBase) {
+    if (this.falseStartPenalty > 0 && this.prepPhase === 'ready') {
+      this.dom.hudDryness.textContent = `偷步 -${Math.round(this.falseStartPenalty)}分`;
+      this.dom.hudDryness.classList.add('penalty-text');
+    } else if (this.splashHits > 0 && estDeduction > estDryBase) {
       const pen = estDeduction - estDryBase;
       this.dom.hudDryness.textContent = `濕透 -${pen}分`;
       this.dom.hudDryness.classList.add('penalty-text');
@@ -7189,7 +7422,7 @@ class WellPoopGame {
       this.dom.hudDryness.classList.remove('penalty-text');
     }
     this.dom.hudDrynessFill.style.width = `${Math.round(this.dryness)}%`;
-    this.dom.hudDrynessFill.classList.toggle('danger', this.dryness < 60);
+    this.dom.hudDrynessFill.classList.toggle('danger', this.dryness < 60 || this.falseStartPenalty > 0);
 
     this.dom.hudStrainFill.style.width = `${Math.round(this.strain)}%`;
     if (this.dom.hudStrainPct) {
@@ -7212,6 +7445,24 @@ class WellPoopGame {
         return;
       }
       this.dom.hudTip.classList.remove('hidden');
+
+      if (waitingReady) {
+        if (this.falseStartPenalty > 0) {
+          const isSquat = this.toilet?.posture === 'squat';
+          this.dom.hudTip.textContent = this.falseStartHitPants
+            ? `🚨 未除完褲偷步！賴落條褲 -${Math.round(this.falseStartPenalty)}分！`
+            : isSquat
+              ? `🚨 未蹲穩偷步！賴落坑邊 -${Math.round(this.falseStartPenalty)}分！`
+              : `🚨 未坐穩偷步！塗落廁板 -${Math.round(this.falseStartPenalty)}分！`;
+          this.dom.hudTip.classList.add('tip-warn');
+          this.dom.hudTip.classList.remove('tip-good');
+        } else {
+          this.dom.hudTip.textContent = '👖 除褲坐低中…等畫面出現 START! 先好痾！';
+          this.dom.hudTip.classList.remove('tip-warn', 'tip-good');
+        }
+        return;
+      }
+
       const minOpen = Math.max(0.14, this.stool.minAperture);
       const stuckIdle = !this.tutorialActive && this.elapsed >= 3.0 && this.outputGrams < 2;
 
@@ -7331,7 +7582,116 @@ class WellPoopGame {
     // 8. Left & Right Dual Touch Sliders (only during pooping phase!)
     if (this.ritualPhase === 'poop') {
       this.drawDualSliders(ctx);
+      this.drawReadyStartOverlay(ctx, pf);
     }
+  }
+
+  drawReadyStartOverlay(ctx, pf) {
+    const isReady = this.prepPhase === 'ready';
+    const isGo = this.prepPhase === 'active' && this.goBannerTimer > 0;
+    if (!isReady && !isGo) return;
+
+    const cx = this.width * 0.5;
+    const cy = Math.max((pf.visualHudBottom || 168) + 64, this.height * 0.44);
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (isReady) {
+      const p = Math.max(0, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)));
+      const isSetPhase = p >= 0.52;
+      const isFalse = this.falseStartPenalty > 0;
+      const isSquat = this.toilet?.posture === 'squat';
+
+      // Subtle spring pulse when switching READY -> SET
+      const subP = isSetPhase ? (p - 0.52) / 0.48 : p / 0.52;
+      const pop = 1 + Math.max(0, 1 - subP * 4.5) * 0.14;
+      const jitterX = isFalse ? Math.sin(performance.now() * 0.055) * 4 : 0;
+
+      ctx.translate(cx + jitterX, cy);
+      ctx.scale(pop, pop);
+
+      const boxW = Math.min(248, this.width - 118);
+      const boxH = 88;
+      ctx.fillStyle = isFalse ? 'rgba(153, 27, 27, 0.94)' : 'rgba(28, 25, 23, 0.86)';
+      ctx.strokeStyle = isFalse ? '#FCA5A5' : (isSetPhase ? '#FB923C' : '#FCD34D');
+      ctx.lineWidth = 2.6;
+      ctx.shadowColor = isFalse ? 'rgba(220, 38, 38, 0.45)' : 'rgba(0, 0, 0, 0.30)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      this.roundRect(ctx, -boxW * 0.5, -boxH * 0.5, boxW, boxH, 20);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.stroke();
+
+      // Big headline
+      ctx.font = '900 32px "Noto Sans TC", system-ui, sans-serif';
+      ctx.fillStyle = isFalse ? '#FEF2F2' : (isSetPhase ? '#FDBA74' : '#FDE047');
+      const mainLabel = isFalse ? '🚨 偷步！' : (isSetPhase ? 'SET...' : 'READY');
+      ctx.fillText(mainLabel, 0, -13);
+
+      // Clear Cantonese status sublabel
+      ctx.font = '800 12.5px "Noto Sans TC", system-ui, sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      const subLabel = isFalse
+        ? (this.falseStartHitPants
+          ? `賴落條褲！-${Math.round(this.falseStartPenalty)}分`
+          : (isSquat ? `賴落坑邊！-${Math.round(this.falseStartPenalty)}分` : `塗落廁板！-${Math.round(this.falseStartPenalty)}分`))
+        : isSetPhase
+          ? (isSquat ? '🦵 蹲低對準中…咪郁住！' : '🚽 坐低中…等 START 先開波！')
+          : '👖 除褲準備中…未開始計時';
+      ctx.fillText(subLabel, 0, 17);
+
+      // Sleek countdown progress bar at bottom of badge
+      const barW = boxW - 32;
+      const barH = 5;
+      const barY = 33;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      this.roundRect(ctx, -barW * 0.5, barY, barW, barH, 3);
+      ctx.fill();
+      ctx.fillStyle = isFalse ? '#EF4444' : (isSetPhase ? '#FB923C' : '#FACC15');
+      this.roundRect(ctx, -barW * 0.5, barY, Math.max(6, barW * p), barH, 3);
+      ctx.fill();
+    } else if (isGo) {
+      const t = 1 - this.goBannerTimer / 0.80; // 0 -> 1
+      const alpha = t < 0.62 ? 1 : Math.max(0, 1 - (t - 0.62) / 0.38);
+      const scale = t < 0.18
+        ? 0.68 + (t / 0.18) * 0.44
+        : 1.12 - Math.min(1, (t - 0.18) / 0.22) * 0.12 + Math.max(0, t - 0.62) * 0.18;
+
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy - t * 14);
+      ctx.scale(scale, scale);
+
+      const boxW = Math.min(224, this.width - 130);
+      const boxH = 74;
+      const grad = ctx.createLinearGradient(0, -boxH * 0.5, 0, boxH * 0.5);
+      grad.addColorStop(0, '#10B981');
+      grad.addColorStop(1, '#047857');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#D1FAE5';
+      ctx.lineWidth = 2.8;
+      ctx.shadowColor = 'rgba(16, 185, 129, 0.45)';
+      ctx.shadowBlur = 20;
+      ctx.shadowOffsetY = 6;
+      this.roundRect(ctx, -boxW * 0.5, -boxH * 0.5, boxW, boxH, 20);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.stroke();
+
+      ctx.font = '900 34px "Noto Sans TC", system-ui, sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText('START!', 0, -9);
+
+      ctx.font = '800 12.5px "Noto Sans TC", system-ui, sans-serif';
+      ctx.fillStyle = '#ECFDF5';
+      ctx.fillText('⏱️ 開始計時！雙手出動！', 0, 20);
+    }
+
+    ctx.restore();
   }
 
   drawWaterPaceCue(ctx, pf) {
@@ -8955,11 +9315,13 @@ class WellPoopGame {
     for (const d of this.droplets) {
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.fillStyle = d.isJet ? 'rgba(14, 165, 233, 0.95)' : 'rgba(56, 189, 248, 0.88)';
+      ctx.fillStyle = d.isStoolSplat
+        ? (d.color || '#78350F')
+        : (d.isJet ? 'rgba(14, 165, 233, 0.95)' : 'rgba(56, 189, 248, 0.88)');
       ctx.fill();
       ctx.beginPath();
       ctx.arc(d.x - d.r * 0.25, d.y - d.r * 0.25, d.r * 0.35, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillStyle = d.isStoolSplat ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.85)';
       ctx.fill();
     }
     ctx.restore();
@@ -9126,7 +9488,18 @@ class WellPoopGame {
       ctx.restore();
     }
 
-    // 3. Draw proportionally accurate side-profile human silhouette (with standing-up animation!)
+    // 2b. Persistent False-Start Stains smeared onto the toilet seat / squat pit rim!
+    if (this.falseStartStains && this.falseStartStains.length > 0) {
+      const seatAnchorX = t.posture === 'sit' ? x(0.79) : x(0.68);
+      const seatAnchorY = pf.rimY - 4;
+      this.drawFalseStartStains(ctx, 'seat', seatAnchorX, seatAnchorY, 1);
+      // Secondary splat on back seat edge for unmistakable visibility
+      if (t.posture === 'sit') {
+        this.drawFalseStartStains(ctx, 'seat', x(0.30), pf.rimY - 4, 0.72);
+      }
+    }
+
+    // 3. Draw proportionally accurate side-profile human silhouette (with READY pull-pants/sit-down & standing-up animations!)
     this.drawPersonSilhouette(ctx, pf);
 
     // 3b. Brief wiping tissue motion sweep flash during wipe!
@@ -9172,6 +9545,55 @@ class WellPoopGame {
       ctx.stroke();
     }
 
+    ctx.restore();
+  }
+
+  drawFalseStartStains(ctx, target, anchorX, anchorY, scale = 1) {
+    if (!this.falseStartStains || this.falseStartStains.length === 0) return;
+    const list = this.falseStartStains.filter((st) => st.target === target);
+    if (list.length === 0) return;
+
+    ctx.save();
+    for (const st of list) {
+      const sx = anchorX + st.ox * scale;
+      const sy = anchorY + st.oy * scale;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(st.rot);
+      ctx.fillStyle = st.color || '#78350F';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, st.rx * scale, st.ry * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Glossy wet highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(-st.rx * 0.28 * scale, -st.ry * 0.28 * scale, st.rx * 0.34 * scale, st.ry * 0.24 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Little downward drip streak
+      ctx.strokeStyle = st.color || '#78350F';
+      ctx.lineWidth = Math.max(2, 2.8 * scale);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy + st.ry * 0.6 * scale);
+      ctx.lineTo(sx, sy + (st.ry * 0.6 + st.dripLen) * scale);
+      ctx.stroke();
+    }
+
+    // Subtle cartoon wavy stink lines above the splat
+    const waveT = performance.now() * 0.005;
+    ctx.strokeStyle = 'rgba(132, 204, 22, 0.72)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (let i = -1; i <= 1; i += 2) {
+      const wx = anchorX + i * 10 * scale;
+      const wy = anchorY - 8 * scale;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.quadraticCurveTo(wx + Math.sin(waveT + i) * 4, wy - 7, wx, wy - 14);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -9250,7 +9672,8 @@ class WellPoopGame {
   /**
    * Zoomed-in chunky side-profile human silhouette matching the user's reference proportions:
    * Focuses closely on the lower torso, hips, chunky bare thighs, resting elbow, and bunched-up
-   * dropped trousers gathered around the calves — smoothly stands up & pulls pants up during ritual!
+   * dropped trousers gathered around the calves — animates pulling trousers down & sitting/squatting
+   * during READY countdown, and smoothly stands up & pulls pants up during post-poop ritual!
    */
   drawPersonSilhouette(ctx, pf) {
     const t = this.toilet;
@@ -9259,6 +9682,16 @@ class WellPoopGame {
     const leanForward = this.force * 14;
     const stand = this.standProgress || 0;
     const isDarkScene = Boolean(t.hasDarkInterior || this.blackoutTimer > 0);
+
+    // Opening READY -> START animation curves (pull trousers down 0..0.54, sit/squat down 0.34..1.0)
+    const prepRaw = (this.prepPhase === 'ready' && this.ritualPhase === 'poop')
+      ? Math.max(0, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)))
+      : 1;
+    const easeInOut = (v) => (v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2);
+    const easeOut = (v) => 1 - Math.pow(1 - v, 3);
+    const pantsDropP = easeInOut(Math.max(0, Math.min(1, prepRaw / 0.54)));
+    const sitDownP = easeOut(Math.max(0, Math.min(1, (prepRaw - 0.34) / 0.66)));
+    const armSettleP = easeInOut(Math.max(0, Math.min(1, (prepRaw - 0.54) / 0.42)));
 
     // High-contrast luminous slate silhouette on dark Marathon/Blackout interiors so the person never disappears!
     const baseR = isDarkScene ? 92 : 40;
@@ -9349,17 +9782,18 @@ class WellPoopGame {
     }
 
     if (t.posture === 'squat') {
-      // ---- GROUNDED DEEP ASIAN SQUAT SILHOUETTE (butt low over pit, foot planted solidly on footrest!) ----
+      // ---- GROUNDED DEEP ASIAN SQUAT SILHOUETTE (animates pulling pants down & squatting low during READY!) ----
       const ox = pf.nozzleX;
       const floorY = pf.rimY;
-      // Butt sits genuinely low in a realistic deep squat right above the opening (no floating!)
-      const hipY = pf.nozzleY + 2;
       const s = Math.max(0.88, Math.min(1.28, pf.width / 260));
+      const squatLiftY = -(1 - sitDownP) * 62 * s;
+      // Butt lowers smoothly from standing height into realistic deep squat right above the opening
+      const hipY = pf.nozzleY + 2 + squatLiftY;
 
       // Plant ankle & shoe squarely on the footrest deck beside the squat hole
       const ankleX = pf.toX(0.75);
-      const kneeX = Math.max(ox + 66 * s, ankleX - 4 * s);
-      const kneeY = hipY - 38 * s;
+      const kneeX = Math.max(ox + 66 * s, ankleX - 4 * s) - (1 - sitDownP) * 14 * s;
+      const kneeY = hipY - 38 * s * (0.28 + 0.72 * sitDownP);
       const cropTopY = hudEdge;
 
       // 1. Unified deep-squat torso + low butt + angled thigh + rounded knee
@@ -9396,24 +9830,42 @@ class WellPoopGame {
       ctx.fill();
       if (isDarkScene) ctx.stroke();
 
-      // Subtle trouser fold highlights near ankle
+      // Sliding trouser waistband indicator while pulling trousers down during READY!
+      const squatBeltY = (hipY - 34 * s) * (1 - pantsDropP) + (floorY - 19 * s) * pantsDropP;
+      const squatBeltX = (ox + 10 * s) * (1 - pantsDropP) + ankleX * pantsDropP;
       ctx.save();
-      ctx.strokeStyle = isDarkScene ? 'rgba(226, 232, 240, 0.30)' : 'rgba(255, 255, 255, 0.16)';
-      ctx.lineWidth = 1.6 * s;
+      ctx.strokeStyle = prepRaw < 0.98
+        ? 'rgba(253, 224, 71, 0.78)'
+        : (isDarkScene ? 'rgba(226, 232, 240, 0.30)' : 'rgba(255, 255, 255, 0.16)');
+      ctx.lineWidth = (prepRaw < 0.98 ? 3.2 : 1.6) * s;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(ankleX - 14 * s, floorY - 18 * s);
-      ctx.quadraticCurveTo(ankleX, floorY - 13 * s, ankleX + 11 * s, floorY - 19 * s);
+      const beltHalfW = (24 * (1 - pantsDropP) + 13 * pantsDropP) * s;
+      ctx.moveTo(squatBeltX - beltHalfW, squatBeltY);
+      ctx.quadraticCurveTo(squatBeltX, squatBeltY + 5 * s, squatBeltX + beltHalfW, squatBeltY - 1 * s);
       ctx.stroke();
       ctx.restore();
 
-      // 3. Sculpted tapered arm resting forearm cleanly across knee
+      // Persistent trousers false-start stain moving with the trousers!
+      if (this.falseStartHitPants) {
+        this.drawFalseStartStains(ctx, 'pants', squatBeltX, squatBeltY + 10 * s, s * 0.92);
+      }
+
+      // 3. Sculpted tapered arm (reaches down to pull waistband during READY, then rests forearm across knee!)
       const shX = ox + 12 * s + leanForward * 0.5;
       const shY = Math.max(cropTopY + 6, hipY - 112 * s);
-      const elX = kneeX - 12 * s;
-      const elY = kneeY - 16 * s;
-      const hdX = kneeX + 20 * s;
-      const hdY = kneeY - 26 * s;
+      const pullElX = ox + 28 * s;
+      const pullElY = hipY - 56 * s;
+      const pullHdX = squatBeltX + 4 * s;
+      const pullHdY = squatBeltY;
+      const restElX = kneeX - 12 * s;
+      const restElY = kneeY - 16 * s;
+      const restHdX = kneeX + 20 * s;
+      const restHdY = kneeY - 26 * s;
+      const elX = pullElX * (1 - armSettleP) + restElX * armSettleP;
+      const elY = pullElY * (1 - armSettleP) + restElY * armSettleP;
+      const hdX = pullHdX * (1 - armSettleP) + restHdX * armSettleP;
+      const hdY = pullHdY * (1 - armSettleP) + restHdY * armSettleP;
 
       ctx.beginPath();
       ctx.moveTo(shX - 10 * s, shY);
@@ -9429,30 +9881,34 @@ class WellPoopGame {
 
       this.drawSilhouetteReactions(ctx, ox + 28 * s, hudEdge + 34, pf);
     } else {
-      // ---- ZOOMED-IN SEATED SILHOUETTE (clean anatomical cartoon proportions, facing right!) ----
-      // Naturally hunched seated torso -> butt -> full thigh -> rounded knee -> anatomical bare calf
-      // -> trousers bunched around lower calf/ankles -> clean sneaker, plus arm resting on thigh holding phone!
-      const seatY = pf.rimY - 1;
+      // ---- ZOOMED-IN SEATED SILHOUETTE (animates pulling pants down & sitting onto seat during READY!) ----
+      const baseSeatY = pf.rimY - 1;
       const floorY = pf.floorY;
-      const toiletH = Math.max(210, floorY - seatY);
+      const toiletH = Math.max(210, floorY - baseSeatY);
       const s = toiletH / 260;
 
-      const hipX = pf.nozzleX;
+      // Hips start elevated above the toilet seat during READY and lower smoothly onto the seat!
+      const prepLiftY = -(1 - sitDownP) * 56 * s;
+      const seatY = baseSeatY + prepLiftY;
+
+      const hipX = pf.nozzleX + (1 - sitDownP) * 10 * s;
       const rimFrontX = t.id === 'airplane' ? pf.toX(0.87) : pf.toX(0.91);
       // Natural thigh length: knee clears front rim comfortably without over-stretching
+      const baseKneeX = Math.max(rimFrontX + 3 * s, Math.min(rimFrontX + 10 * s, pf.nozzleX + 114 * s));
       const kneeX = Math.max(rimFrontX + 3 * s, Math.min(rimFrontX + 10 * s, hipX + 114 * s));
-      const kneeY = seatY - 17 * s;
+      const kneeY = baseSeatY - 17 * s + prepLiftY * 0.52;
       // Gentle forward stance keeps calf & pants clearly away from toilet porcelain AND left of right slider
-      const ankleX = kneeX + 14 * s;
+      const ankleX = baseKneeX + 14 * s;
       const cropTopY = hudEdge;
 
-      // Dropped trousers gathered softly around the LOWER half of the calf & ankles (like reference!)
-      const pantsTopY = seatY + 68 * s;
+      // Dropped trousers gathered softly around the LOWER half of the calf & ankles (slides down from waist during READY!)
+      const finalPantsTopY = baseSeatY + 68 * s;
+      const pantsTopY = (seatY - 38 * s) * (1 - pantsDropP) + finalPantsTopY * pantsDropP;
       const ankleY = floorY - 17 * s;
       const calfBackX = kneeX + 2 * s;
-      const calfMidY = seatY + 38 * s;
+      const calfMidY = baseSeatY + 38 * s;
       const pantsMidX = (kneeX + 6 * s + ankleX) * 0.5;
-      const pantsMidY = (pantsTopY + ankleY) * 0.5;
+      const pantsMidY = (Math.max(baseSeatY + 20 * s, pantsTopY) + ankleY) * 0.5;
 
       // 1. Unified hunched torso + butt + full thigh + rounded knee + anatomical bare upper calf
       const backTopX = hipX - 18 * s + leanForward * 0.7;
@@ -9468,14 +9924,14 @@ class WellPoopGame {
       );
       // Butt & underside of thigh resting solidly on the toilet seat
       ctx.quadraticCurveTo(hipX + 4 * s, seatY + 6, hipX + 34 * s, seatY + 1);
-      ctx.lineTo(kneeX - 11 * s, seatY + 1);
+      ctx.lineTo(kneeX - 11 * s, seatY + 1 - prepLiftY * 0.35);
       // Natural popliteal crease -> subtle human calf muscle curve down into the bunched pants!
       ctx.bezierCurveTo(
-        kneeX - 6 * s, seatY + 12 * s,
+        kneeX - 6 * s, kneeY + 29 * s,
         calfBackX - 12 * s, calfMidY,
-        kneeX - 6 * s, pantsTopY + 10 * s
+        kneeX - 6 * s, finalPantsTopY + 10 * s
       );
-      ctx.lineTo(kneeX + 19 * s, pantsTopY + 10 * s);
+      ctx.lineTo(kneeX + 19 * s, finalPantsTopY + 10 * s);
       // Clean straight-ish front shin rising smoothly into rounded kneecap
       ctx.bezierCurveTo(
         kneeX + 19 * s, calfMidY,
@@ -9499,13 +9955,14 @@ class WellPoopGame {
       if (isDarkScene) ctx.stroke();
 
       // 2. Softly bunched dropped trousers around lower calf/ankles + sleek sneaker on floor
+      const cuffTopY = Math.max(baseSeatY + 8 * s, pantsTopY);
       ctx.beginPath();
       // Gently cuffed dropped waistband around mid-lower calf
-      ctx.moveTo(kneeX - 10 * s, pantsTopY);
-      ctx.quadraticCurveTo(kneeX + 7 * s, pantsTopY - 4 * s, kneeX + 23 * s, pantsTopY + 1 * s);
+      ctx.moveTo(kneeX - 10 * s, cuffTopY);
+      ctx.quadraticCurveTo(kneeX + 7 * s, cuffTopY - 4 * s, kneeX + 23 * s, cuffTopY + 1 * s);
       // Relaxed gathered front trouser folds angling gently forward to ankle
       ctx.bezierCurveTo(
-        kneeX + 26 * s, pantsTopY + 26 * s,
+        kneeX + 26 * s, cuffTopY + 26 * s,
         pantsMidX + 21 * s, pantsMidY - 8 * s,
         pantsMidX + 19 * s, pantsMidY + 10 * s
       );
@@ -9530,12 +9987,40 @@ class WellPoopGame {
       );
       ctx.bezierCurveTo(
         pantsMidX - 18 * s, pantsMidY - 12 * s,
-        kneeX - 14 * s, pantsTopY + 22 * s,
-        kneeX - 10 * s, pantsTopY
+        kneeX - 14 * s, cuffTopY + 22 * s,
+        kneeX - 10 * s, cuffTopY
       );
       ctx.closePath();
       ctx.fill();
       if (isDarkScene) ctx.stroke();
+
+      // Animated sliding trouser waistband cuff during READY pull-pants-down sequence!
+      const beltCenterX = (hipX + 14 * s) * (1 - pantsDropP) + (kneeX + 7 * s) * pantsDropP;
+      const beltHalfW = (32 * (1 - pantsDropP) + 17 * pantsDropP) * s;
+      if (prepRaw < 0.98) {
+        ctx.save();
+        // Highlighted moving waistband band so player clearly sees trousers sliding down!
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+        ctx.lineWidth = 3.6 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(beltCenterX - beltHalfW, pantsTopY);
+        ctx.quadraticCurveTo(beltCenterX, pantsTopY + 6 * s, beltCenterX + beltHalfW, pantsTopY + 1 * s);
+        ctx.stroke();
+
+        // Subtle downward pull motion dashes while pants are still dropping
+        if (pantsDropP < 0.95) {
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+          ctx.lineWidth = 2 * s;
+          ctx.beginPath();
+          ctx.moveTo(beltCenterX - beltHalfW * 0.5, pantsTopY - 12 * s);
+          ctx.lineTo(beltCenterX - beltHalfW * 0.5, pantsTopY - 4 * s);
+          ctx.moveTo(beltCenterX + beltHalfW * 0.5, pantsTopY - 11 * s);
+          ctx.lineTo(beltCenterX + beltHalfW * 0.5, pantsTopY - 3 * s);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // Subtle trouser cuff & gathered fabric crease lines
       ctx.save();
@@ -9543,8 +10028,8 @@ class WellPoopGame {
       ctx.lineWidth = 1.6 * s;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(kneeX - 8 * s, pantsTopY + 4 * s);
-      ctx.quadraticCurveTo(kneeX + 7 * s, pantsTopY + 9 * s, kneeX + 21 * s, pantsTopY + 5 * s);
+      ctx.moveTo(kneeX - 8 * s, cuffTopY + 4 * s);
+      ctx.quadraticCurveTo(kneeX + 7 * s, cuffTopY + 9 * s, kneeX + 21 * s, cuffTopY + 5 * s);
       ctx.moveTo(pantsMidX - 12 * s, pantsMidY + 12 * s);
       ctx.quadraticCurveTo(pantsMidX + 3 * s, pantsMidY + 17 * s, pantsMidX + 16 * s, pantsMidY + 11 * s);
       ctx.moveTo(ankleX - 13 * s, ankleY - 10 * s);
@@ -9552,13 +10037,28 @@ class WellPoopGame {
       ctx.stroke();
       ctx.restore();
 
-      // 3. Natural hunched shoulder + tapered upper arm + elbow resting on thigh + forearm & hand!
+      // Persistent trousers false-start stain riding down with the trousers!
+      if (this.falseStartHitPants) {
+        this.drawFalseStartStains(ctx, 'pants', beltCenterX + 2 * s, pantsTopY + 16 * s, s * 0.95);
+      }
+
+      // 3. Natural hunched shoulder + tapered upper arm (pulls trousers down during READY, then rests on thigh holding phone!)
       const shoulderX = hipX + 14 * s + leanForward * 0.65;
       const shoulderY = Math.max(cropTopY + 8, seatY - 132 * s);
-      const elbowX = hipX + 62 * s + leanForward * 0.35;
-      const elbowY = seatY - 40 * s;
-      const wristX = elbowX + 33 * s;
-      const wristY = elbowY - 32 * s;
+      const restElbowX = hipX + 62 * s + leanForward * 0.35;
+      const restElbowY = seatY - 40 * s;
+      const restWristX = restElbowX + 33 * s;
+      const restWristY = restElbowY - 32 * s;
+
+      const pullElbowX = hipX + 40 * s;
+      const pullElbowY = seatY - 58 * s;
+      const pullWristX = beltCenterX + beltHalfW * 0.35;
+      const pullWristY = pantsTopY + 2 * s;
+
+      const elbowX = pullElbowX * (1 - armSettleP) + restElbowX * armSettleP;
+      const elbowY = pullElbowY * (1 - armSettleP) + restElbowY * armSettleP;
+      const wristX = pullWristX * (1 - armSettleP) + restWristX * armSettleP;
+      const wristY = pullWristY * (1 - armSettleP) + restWristY * armSettleP;
 
       ctx.beginPath();
       // Back of shoulder/upper arm curving naturally down to elbow resting on thigh
@@ -9594,11 +10094,12 @@ class WellPoopGame {
       ctx.closePath();
       ctx.fill();
 
-      // 4. Sleek smartphone nestled snugly in the hand — tilted TOWARD the person's face!
-      if (this.phoneState === 'idle' || this.phoneState === 'caught') {
+      // 4. Sleek smartphone nestled snugly in the hand — appears cleanly once trousers are down & seated!
+      if ((this.phoneState === 'idle' || this.phoneState === 'caught') && armSettleP > 0.35) {
         const phoneCx = wristX + 9.5 * s;
         const phoneCy = wristY - 11.5 * s;
         ctx.save();
+        ctx.globalAlpha *= Math.min(1, (armSettleP - 0.35) / 0.65);
         ctx.translate(phoneCx, phoneCy);
         // Positive clockwise angle: screen faces UP-LEFT directly toward the player's eyes!
         ctx.rotate(0.52);

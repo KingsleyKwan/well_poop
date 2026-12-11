@@ -1192,6 +1192,12 @@ body {
   border-color: #FECACA;
 }
 
+.falsestart-row {
+  background: #FEF2F2;
+  border-color: #F87171;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.10);
+}
+
 .row-title {
   font-size: 13px;
   font-weight: 800;

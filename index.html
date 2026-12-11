@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261211c" />
+  <link rel="stylesheet" href="./style.css?v=20261211d" />
 </head>
 <body>
   <main id="app-shell">
@@ -166,7 +166,7 @@
           </div>
           <div class="hero-btn-row">
             <button id="open-titles-btn" class="titles-trigger-btn" type="button" title="稱號圖鑑">
-              🏅<span id="titles-progress-pill" class="titles-progress-pill">0/49</span>
+              🏅<span id="titles-progress-pill" class="titles-progress-pill">0/52</span>
             </button>
             <button id="open-guide-btn" class="titles-trigger-btn guide-trigger-btn" type="button" title="圖解玩法">
               🖼️玩法
@@ -403,6 +403,14 @@
             </div>
             <div id="res-egg-pts" class="row-pts">+88</div>
           </div>
+
+          <div id="res-falsestart-row" class="score-row penalty-row falsestart-row hidden">
+            <div>
+              <div id="res-falsestart-title" class="row-title">🚨 偷步搶跑・賴落條褲！</div>
+              <div id="res-falsestart-val" class="row-sub">未見「START!」就急住痾，重扣分（可扣至負分！）</div>
+            </div>
+            <div id="res-falsestart-pts" class="row-pts negative">-750</div>
+          </div>
         </div>
 
         <div id="res-next-tip" class="res-next-tip"></div>
@@ -472,7 +480,7 @@
           <h2>🏅 稱號圖鑑</h2>
           <button id="close-titles-btn" class="titles-close-btn" type="button" aria-label="關閉圖鑑">✕</button>
         </div>
-        <p id="titles-summary" class="titles-sub">已收集 0 / 49 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！</p>
+        <p id="titles-summary" class="titles-sub">已收集 0 / 52 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！</p>
         <div class="titles-share-bar">
           <button id="titles-share-all-btn" class="share-btn share-img-btn titles-share-all-btn" type="button">🖼️ 分享整個稱號圖鑑</button>
           <button id="titles-copy-all-btn" class="share-btn share-copy-btn titles-copy-all-btn" type="button">📋 複製進度</button>
@@ -619,7 +627,7 @@
           </div>
           <div class="acc-stat-item">
             <span class="acc-stat-lbl">🏅 稱號圖鑑</span>
-            <strong id="acc-stat-titles" class="acc-stat-val">0 / 49</strong>
+            <strong id="acc-stat-titles" class="acc-stat-val">0 / 52</strong>
           </div>
           <div class="acc-stat-item">
             <span class="acc-stat-lbl">📅 每日挑戰</span>
@@ -720,6 +728,6 @@
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
 
-  <script type="module" src="./game.js?v=20261211c"></script>
+  <script type="module" src="./game.js?v=20261211d"></script>
 </body>
 </html>

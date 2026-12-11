@@ -25,12 +25,12 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 | :--- | :--- |
 | `index.html` | App shell, full-bleed `<canvas>`, HUD, ritual controls, 3-step live tutorial coach, modals (Result, Story Briefing, Title Collection, Universal Share Card, How-To-Play Guide, Cloud Account Login/Sync), OG meta tags. |
 | `style.css` | Mobile-first responsive styling, touch-action / text-selection lock (`user-select: none` globally, `text` inside inputs), warm paper-beige palette, modal cards, toast notifications. |
-| `levels.js` | Game data catalogs: **5 stool types**, **9 toilet designs**, **3 water depths**, **10 Story Mode chapters** (`《普通香港人嘅如廁日常》`), **49 unlockable titles** (`TITLE_CATALOG`), deterministic daily random challenge (`getDailyChallenge`), instant random (`getRandomChallenge`). |
+| `levels.js` | Game data catalogs: **5 stool types**, **9 toilet designs**, **3 water depths**, **10 Story Mode chapters** (`《普通香港人嘅如廁日常》`), **52 unlockable titles** (`TITLE_CATALOG`), deterministic daily random challenge (`getDailyChallenge`), instant random (`getRandomChallenge`). |
 | `audio.js` | Procedural Web Audio API sound effects (`SoundEngine`) — zero external audio files. |
-| `game.js` | Main `WellPoopGame` class (~9,200 lines): Canvas 2D cutaway toilet & silhouette renderer, stool/water/splash/diving-rip/S-trap flush physics, 13 hidden Easter eggs, interactive tutorial coach, scoring engine, canvas scorecard image generator, URL challenge & share system, and Cloud Account UI bindings. |
+| `game.js` | Main `WellPoopGame` class (~10,300 lines): Canvas 2D cutaway toilet & silhouette renderer (including `READY → SET → START!` pull-pants & sit/squat-down animation), stool/water/splash/diving-rip/S-trap flush physics, 13 hidden Easter eggs, interactive tutorial coach, scoring engine, canvas scorecard image generator, URL challenge & share system, and Cloud Account UI bindings. |
 | `cloud-config.js` | Public frontend Supabase config (`supabaseUrl`, `supabaseAnonKey` publishable key, provider toggles). **NEVER put `service_role` or secret keys here.** |
 | `cloud.js` | `CloudSaveClient` + lossless `mergeSaveData()` / `normalizeSaveData()`. Lazy-loads `@supabase/supabase-js@2` ESM, auto-detects live enabled providers via `/auth/v1/settings`, supports Email OTP/Magic Link, Google OAuth, Facebook OAuth, debounced background upsert, and offline retry. |
-| `share-codec.js` | Shared between browser & Cloudflare Worker: compact binary `/p/<packed>` URL encoder/decoder + Supabase `well_poop_shares` short-link (`/c/<code>`) & 1200×630 JPEG OG preview publisher/fetcher. |
+| `share-codec.js` | Shared between browser & Cloudflare Worker: compact binary `/p/<packed>` URL encoder/decoder (v1 unsigned + v2 signed negative scores) + Supabase `well_poop_shares` short-link (`/c/<code>`) & 1200×630 JPEG OG preview publisher/fetcher. |
 | `worker.js` | Cloudflare Worker entry point serving `/c/<code>` short links, `/p/<packed>` offline fallback links, `/og/<code>.jpg` dynamic 1200×630 scene+stool+score OG preview images, and `HTMLRewriter` metadata/payload injection. |
 | `wrangler.jsonc` | Cloudflare Workers static assets config (`run_worker_first` on `/`, `/index.html`, `/c/*`, `/p/*`, `/og/*`). |
 | `_headers` | Cloudflare response headers (`X-Content-Type-Options`, `Referrer-Policy`, cache durations). |
@@ -44,7 +44,8 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 
 ## 3. Core Gameplay, Physics & Scoring Rules (Do Not Break)
 
-### Controls
+### Controls & Opening Sequence
+- **Opening `READY → SET → START!` (`1.45s`)**: Round timer stays at `0.00s` (`⏳READY`) while the silhouette pulls trousers down (`0–54%`) and sits/squats down (`34–100%`). Timer starts only when **`START!`** flashes. Extruding before `START!` triggers a **False Start** (`-750` onto trousers or `-550` onto toilet seat/pit rim, escalating up to `-1800` if pushed continuously), leaves persistent splat stains, voids the `+500` zero-splash bonus, and **removes the 0-point floor** so total score can drop negative (unlocking `👖 賴屎大王`, `🎨 廁板彩繪師`, `📉 負分傳說`).
 - **Left slider (`開合`, 0–100%)**: Sticky aperture control (stays where released; pulling `< 12%` snaps shut to `✂️ 夾斷` pinch-off). Keyboard: `W`/`S`, `Space` to pinch.
 - **Right slider (`力度`, 0–100%)**: Extrusion force (green safe zone = slow water-skimming descent; red top zone `⚠️易濺` = fast drop / splash risk). Tapping gives a short `0.65s` push pulse. Keyboard: `↑`/`↓` with progressive hold ramp.
 - **Strain (`腹壓`, 0–100%)**: Displayed with numeric `%` in HUD; reaching 100% triggers cramp/uncontrolled break.
@@ -54,12 +55,12 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 2. **📖 故事模式 (10 Chapters)**: Everyday Hong Kong life storyline (including Ch. 7 **`渣打香港馬拉松`** dry squat porta-potty).
    - **Pass Gate**: Players must score at least **B rank (`>= 1,350` pts)** (`getStoryPassScore()`) to clear a chapter and unlock the next chapter.
 3. **🧪 自由配搭**: Pick any of 5 stools × 9 toilets × 3 water depths.
-4. **⚔️ 朋友挑機**: Shared URL parameters (`?s=&t=&w=&g=&pt=&tl=&sc=&rk=&tm=&vp=&sh=&rp=&bd=&by=`) launch head-to-head comparison on the exact same setup.
+4. **⚔️ 朋友挑機**: Shared URL parameters (`/c/<code>`, `/p/<packed>`, or legacy `?s=&t=...`) launch head-to-head comparison on the exact same setup.
 
 ### Scoring Rules
 - **Base Dryness Score** scales by output volume (`600 * Math.pow(volRatio, 1.15)`) so 0g completion yields `0` pts (`F`), preventing idle cheesing.
-- **Time Score**: Par time (`評分目標`) grants base time points; finishing faster awards `+1 pt / 10ms` speed bonus (canceled to `+0` if `splashHits >= 4`). Game timer pauses during Tutorial Steps 1–2 (`isTutorialTimerPaused()`).
-- **Splash Penalty**: Body splash hits deduct points (capped at `-900`), final total floored at `0`. Zero splash hits awards the **`+500` 零水花完美大師獎**.
+- **Time Score**: Par time (`評分目標`) grants base time points; finishing faster awards `+1 pt / 10ms` speed bonus (canceled to `+0` if `splashHits >= 4`). Game timer pauses during `READY` and Tutorial Steps 1–2 (`isTutorialTimerPaused()`).
+- **Splash Penalty**: Body splash hits deduct points (capped at `-900`); normal runs floor final total at `0` (only premature False Starts can push total negative). Zero splash hits (with no false start) awards the **`+500` 零水花完美大師獎**.
 - **Trick Score**: Diving-style rip entry (`跳水壓水花`) for water toilets, or clean-landing score (up to `+360`) for dry-shelf (`german`) and dry-pit (`marathon`) toilets.
 - **Post-Poop Hygienic Ritual**: Locked completion timer, then sequential steps (`洗屁股` on Japanese washlet → `抹紙` → `企起身` → `閂廁板` → `沖廁` with S-trap pipe physics). Unlocks `⏩ 快速完成並直接沖廁` (`fastFinishRitual`) after completing 1 round (`saveData.ritualSeen`).
 

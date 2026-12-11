@@ -42,7 +42,11 @@ export function encodeCompactChallenge(data) {
   const rkIdx = Math.max(0, RANK_LIST.indexOf(data.rank || 'B'));
   const bdIdx = data.badgeId ? TITLE_CATALOG.findIndex((t) => t.id === data.badgeId) : -1;
 
-  const score = Math.max(0, Math.min(65535, Math.round(Number(data.score) || 0)));
+  const rawScore = Math.round(Number(data.score) || 0);
+  const ver = rawScore < 0 ? 2 : 1;
+  const scoreU16 = ver === 2
+    ? (Math.max(-32768, Math.min(32767, rawScore)) & 0xffff)
+    : Math.max(0, Math.min(65535, rawScore));
   const timeCs = Math.max(0, Math.min(65535, Math.round((Number(data.elapsed) || 0) * 100)));
   const volPct = Math.max(0, Math.min(100, Math.round(Number(data.volPct) || 0)));
   const splashHits = Math.max(0, Math.min(255, Math.round(Number(data.splashHits) || 0)));
@@ -55,11 +59,11 @@ export function encodeCompactChallenge(data) {
   const nameBytes = cleanName ? new TextEncoder().encode(cleanName) : new Uint8Array(0);
 
   const buf = new Uint8Array(13 + nameBytes.length);
-  buf[0] = (1 << 4) | (sIdx & 0x0f);
+  buf[0] = (ver << 4) | (sIdx & 0x0f);
   buf[1] = ((tIdx & 0x0f) << 4) | ((wIdx & 0x03) << 2) | (rkIdx & 0x03);
   buf[2] = ((rkIdx >> 2) & 0x01) << 7 | (gramsStep & 0x7f);
-  buf[3] = (score >> 8) & 0xff;
-  buf[4] = score & 0xff;
+  buf[3] = (scoreU16 >> 8) & 0xff;
+  buf[4] = scoreU16 & 0xff;
   buf[5] = (timeCs >> 8) & 0xff;
   buf[6] = timeCs & 0xff;
   buf[7] = volPct;
@@ -79,7 +83,7 @@ export function decodeCompactChallenge(encoded) {
     const buf = base64UrlToBytes(encoded);
     if (buf.length < 13) return null;
     const ver = (buf[0] >> 4) & 0x0f;
-    if (ver !== 1) return null;
+    if (ver !== 1 && ver !== 2) return null;
 
     const sIdx = buf[0] & 0x0f;
     const tIdx = (buf[1] >> 4) & 0x0f;
@@ -92,7 +96,8 @@ export function decodeCompactChallenge(encoded) {
     const waterDepth = DEPTH_KEYS[wIdx] || 'medium';
     if (!stoolId || !toiletId) return null;
 
-    const score = (buf[3] << 8) | buf[4];
+    const rawScoreU16 = (buf[3] << 8) | buf[4];
+    const score = ver === 2 && rawScoreU16 >= 0x8000 ? rawScoreU16 - 0x10000 : rawScoreU16;
     const timeCs = (buf[5] << 8) | buf[6];
     const volPct = Math.min(100, buf[7]);
     const splashHits = buf[8];
