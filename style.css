@@ -1175,6 +1175,29 @@ body {
   border-radius: 11px;
   background: #FAF8F5;
   border: 1px solid #EFEAE2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Collapsible score rows: compact one-liner, tap to expand full detail */
+.score-row .row-sub {
+  display: none;
+}
+
+.score-row.expanded .row-sub {
+  display: block;
+}
+
+.score-row .row-chev {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  color: #A8A29E;
+  transition: transform 0.15s ease;
+}
+
+.score-row.expanded .row-chev {
+  transform: rotate(90deg);
 }
 
 .bonus-row {
