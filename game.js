@@ -782,12 +782,6 @@ class WellPoopGame {
       this.shareChallengeLink();
     });
 
-    if (this.dom.resCopyLinkBtn) {
-      this.dom.resCopyLinkBtn.addEventListener('click', () => {
-        this.copyChallengeLinkOnly();
-      });
-    }
-
     this.dom.resMenuBtn.addEventListener('click', () => {
       this.openMenu();
     });
@@ -876,10 +870,6 @@ class WellPoopGame {
     if (this.dom.uShareTextBtn) {
       this.dom.uShareTextBtn.addEventListener('click', () => this.shareUniversalText());
     }
-    if (this.dom.uShareCopyBtn) {
-      this.dom.uShareCopyBtn.addEventListener('click', () => this.copyUniversalText());
-    }
-
     // How-To-Play Guide Modal & Live Interactive Tutorial Coach
     if (this.dom.openGuideBtn) {
       this.dom.openGuideBtn.addEventListener('click', () => this.openGuideModal());
@@ -2089,6 +2079,7 @@ class WellPoopGame {
     this.timeLimit = timeLimit;
 
     this.elapsed = 0;
+    this.allOutSince = null;
     this._statsCompleteCounted = false;
     try {
       window.__wpStats?.track('round_start', {
@@ -2235,6 +2226,8 @@ class WellPoopGame {
     this.bucketPourTimer = 0;
     this.oceanWavePhase = Math.random() * Math.PI * 2;
     this.oceanWaveSurge = 0;
+    this.oceanPrevSwell = null;
+    this.oceanCarryNoticeAt = -10;
     this.oceanWaveNoticeAt = -10;
 
     if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
@@ -2699,10 +2692,15 @@ class WellPoopGame {
 
     // Auto-transition to Post-Poop Finishing Ritual (no instant forced flush!)
     if (this.remainingGrams <= 0.5 && !this.activePiece) {
+      // Settled dry-pit nodes never get inWater, and a node held above the pit floor
+      // by rope constraints can keep a jittering vy forever — exclude settled nodes
+      // and add a grace timeout so a finished round always transitions.
       const stillFalling = this.fallingPieces.some((p) =>
-        p.nodes.some((n) => !n.inWater && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
+        p.nodes.some((n) => !n.inWater && !n.settledDry && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
       );
-      if (!stillFalling) {
+      if (this.allOutSince == null) this.allOutSince = this.elapsed;
+      const graceExpired = this.elapsed - this.allOutSince >= 1.5;
+      if (!stillFalling || graceExpired) {
         this.enterRitualPhase('complete');
       }
     } else if (this.elapsed >= this.timeLimit) {
@@ -2960,6 +2958,42 @@ class WellPoopGame {
     // Periodic ocean swell rolling in every ~5.5 seconds!
     const swell = Math.max(0, Math.sin(this.oceanWavePhase) - 0.25) / 0.75; // 0..1
     this.oceanWaveSurge = swell * 28;
+
+    // Ebb tide: as each swell recedes, the sea drags floating stool & paper seaward
+    // (toward the left edge) and carries pieces away piece by piece, instead of
+    // everything piling up until a final flush. Scoring is unaffected — dive entries
+    // and splash damage are already recorded when a piece first enters the water.
+    const prevSwell = this.oceanPrevSwell ?? swell;
+    this.oceanPrevSwell = swell;
+    const ebbRate = Math.max(0, (prevSwell - swell) / Math.max(0.008, dt)); // swell units/sec
+    const ebbSpeed = Math.min(130, ebbRate * 260); // px/s seaward at strong ebb
+    if (ebbSpeed > 4) {
+      for (const piece of this.fallingPieces) {
+        for (const n of piece.nodes) {
+          if (n.inWater) n.vx -= ebbSpeed * dt * 3.2;
+        }
+      }
+      for (const tp of this.tpPieces) {
+        for (const n of tp.nodes) {
+          if (n.inWater) n.vx -= ebbSpeed * dt * 3.2;
+        }
+      }
+    }
+    // Pieces fully carried past the seaward edge leave the scene
+    const seaEdgeX = pf.left - 24;
+    let carriedAway = 0;
+    this.fallingPieces = this.fallingPieces.filter((piece) => {
+      const gone = piece.nodes.length > 0 && piece.nodes.every((n) => n.x < seaEdgeX);
+      if (gone) carriedAway++;
+      return !gone;
+    });
+    this.tpPieces = this.tpPieces.filter(
+      (tp) => !(tp.nodes.length > 0 && tp.nodes.every((n) => n.x < seaEdgeX))
+    );
+    if (carriedAway > 0 && this.elapsed - (this.oceanCarryNoticeAt ?? -10) >= 3) {
+      this.oceanCarryNoticeAt = this.elapsed;
+      this.addFloatingText(pf.toX(0.30), pf.waterY - 18, '🌊 海浪帶走啦，拜拜～', '#0284C7');
+    }
 
     if (swell > 0.65 && this.ritualPhase === 'poop' && this.elapsed - this.oceanWaveNoticeAt >= 5.2) {
       this.oceanWaveNoticeAt = this.elapsed;
@@ -4450,7 +4484,9 @@ class WellPoopGame {
     const rightNormX = this.sampleWallX(this.toilet.rightWall, normY);
     const minX = pf.toX(leftNormX) + n.r + 2;
     const maxX = pf.toX(rightNormX) - n.r - 2;
-    if (n.x < minX) {
+    // Open sea has no seaward wall: floating nodes may drift out with the ebb tide
+    const seawardOpen = this.toilet && this.toilet.isOpenSea && n.inWater;
+    if (!seawardOpen && n.x < minX) {
       n.x = minX;
       n.vx = Math.abs(n.vx) * 0.3 + 12;
     } else if (n.x > maxX) {
@@ -6585,7 +6621,7 @@ class WellPoopGame {
           title: `順暢大師 ${sc.total}分(${sc.rank})｜${this.stool.name}×${this.toilet.name}`,
           text: this.lastResultSummary,
         });
-        this.showShareStatus('✅ 已開啟分享（簡短文字＋同場挑機連結）！');
+        this.showShareStatus('✅ 已開啟分享（文字＋同場挑機連結）！');
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -6595,7 +6631,7 @@ class WellPoopGame {
     // Desktop / non-WebShare fallback: copy short 2-line message + link
     const copied = await this.copyTextToClipboard(this.lastResultSummary);
     if (copied) {
-      this.dom.resShareBtn.textContent = '✅ 已複製短連結！';
+      this.dom.resShareBtn.textContent = '✅ 已複製連結！';
       this.dom.resShareBtn.classList.add('copied');
       this.showShareStatus('✅ 已複製簡短戰績同連結！直接貼俾朋友即可同場對決');
     } else {
@@ -7393,7 +7429,7 @@ class WellPoopGame {
     const copied = await this.copyTextToClipboard(this.universalShareText);
     if (copied) {
       if (this.dom.uShareTextBtn) {
-        this.dom.uShareTextBtn.textContent = '✅ 已複製短文字！';
+        this.dom.uShareTextBtn.textContent = '✅ 已複製連結！';
         this.dom.uShareTextBtn.classList.add('copied');
       }
       this.showUniversalShareStatus('✅ 已複製簡短戰績同連結！直接貼俾朋友即可');
