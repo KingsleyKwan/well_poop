@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212d';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212e';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -3944,7 +3944,7 @@ class WellPoopGame {
     // Compute net driving pressure. Auto-pressure (spicy) is gated by the
     // left hand: a narrow gate holds the pressure back, a wide gate lets it
     // jet — so the left slider is a real speed control, not just on/off.
-    const gateFactor = stool.autoPressure > 0 ? 0.30 + 0.70 * openRatio : 1;
+    const gateFactor = stool.autoPressure > 0 ? 0.45 + 0.55 * openRatio : 1;
     const autoWave = stool.autoPressure > 0
       ? stool.autoPressure * (0.72 + 0.28 * Math.sin(this.elapsed * 3.8)) * gateFactor
       : 0;
@@ -3955,7 +3955,22 @@ class WellPoopGame {
 
     const canExtrude = this.aperture > Math.max(0.08, stool.minAperture * 0.55) && netDrive > 0.04;
 
-    if (canExtrude) {
+    // Spicy spray mode: diarrhoea needs no effort — left hand alone flows as
+    // a strand. Add even a little right-hand force and it stops being a
+    // strand: it fans out as a watery spray.
+    const spraying = stool.autoPressure > 0.3 && effectivePush > 0.52;
+    if (canExtrude && spraying) {
+      if (this.activePiece && this.activePiece.nodes.length > 0) {
+        this.detachActivePiece(false, true);
+      }
+      this.sound.playExtrudeTick(this.aperture, effectivePush);
+      const excess = effectivePush - 0.52;
+      this.sprayAccum = (this.sprayAccum || 0) + (26 + excess * 190) * dt;
+      while (this.sprayAccum >= 1 && this.remainingGrams > 0.1) {
+        this.sprayAccum -= 1;
+        this.spawnFanSpray(pf, effectivePush);
+      }
+    } else if (canExtrude) {
       // Extrusion speed in px/sec
       const speedPx = (48 + netDrive * 230) * stool.extrudeSpeed * (0.55 + openRatio * 0.75);
       // Radius of extruded segment determined directly by left aperture!
@@ -4170,6 +4185,35 @@ class WellPoopGame {
     });
   }
 
+  // One droplet of the spicy fan spray: small, fast, spread over ±35°.
+  spawnFanSpray(pf, push) {
+    const r = 3.0 + Math.random() * 1.9;
+    const grams = Math.min(this.remainingGrams, r * r * 0.024 * this.stool.baseDensity * 2.2);
+    if (grams <= 0) return;
+    this.outputGrams += grams;
+    this.remainingGrams = Math.max(0, this.targetGrams - this.outputGrams);
+    const ang = (Math.random() * 2 - 1) * 0.62;
+    const speed = 300 + push * 260 + Math.random() * 90;
+    this.fallingPieces.push({
+      stool: this.stool,
+      grams,
+      spray: true,
+      pieceBuoy: (this.stool.buoyancy ?? 1.0) + (Math.random() - 0.5) * 0.08,
+      nodes: [{
+        x: pf.nozzleX + (Math.random() - 0.5) * 6,
+        y: pf.nozzleY + 6,
+        vx: Math.sin(ang) * speed,
+        vy: Math.cos(ang) * speed,
+        r,
+        inWater: false,
+        splashed: false,
+        tappedShelf: false,
+        buoyOffset: (Math.random() - 0.5) * 0.08,
+        driftDir: ang >= 0 ? 1 : -1,
+      }],
+    });
+  }
+
   detachActivePiece(byPinch, isNaturalBreak = false) {
     if (!this.activePiece || this.activePiece.nodes.length === 0) {
       this.activePiece = null;
@@ -4258,6 +4302,11 @@ class WellPoopGame {
 
   updateFallingPieces(dt, pf) {
     const gravity = 760 * this.stool.gravityScale;
+
+    // Dissolved spray droplets leave the bowl
+    if (this.fallingPieces.some((p) => p.dissolveAt)) {
+      this.fallingPieces = this.fallingPieces.filter((p) => !(p.dissolveAt && this.elapsed > p.dissolveAt));
+    }
 
     // Snapshot settled pile nodes (already in water) for pile-landing checks
     this._pileNodes = [];
@@ -4583,6 +4632,12 @@ class WellPoopGame {
     }
     if (piece.diveResult) return piece.diveResult;
 
+    // Fan-spray droplets are watery: never a rip entry, always splashy.
+    if (piece.spray) {
+      piece.diveResult = { diveScore: 3.0, isRip: false, isCannonball: false, splashMult: 1.15 };
+      return piece.diveResult;
+    }
+
     const nodes = piece.nodes || [leadNode];
     const tipR = leadNode.r;
     let maxR = tipR;
@@ -4646,6 +4701,8 @@ class WellPoopGame {
     if (this.toilet && this.toilet.isDryPit) return;
     if (node.splashed) return;
     node.splashed = true;
+    // Watery spray droplets dissolve shortly after hitting the water
+    if (piece && piece.spray) piece.dissolveAt = this.elapsed + 0.9;
 
     const firstNodeOfPiece = piece && !piece.diveEvaluated;
     const dive = this.evaluateDiveEntry(piece, node, entryVy);
