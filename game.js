@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212f';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212g';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -3201,7 +3201,9 @@ class WellPoopGame {
     if (hasBidet) phases.push('bidet');
     phases.push('wipe', 'stand');
     if (!skipLid) phases.push('lid');
-    phases.push('ready_flush');
+    // Seaside has no final flush step: the waves carry stool away during
+    // play, so standing up is the last step.
+    if (!this.toilet.isOpenSea) phases.push('ready_flush');
 
     const effectivePhase =
       this.ritualPhase === 'no_paper' ? 'wipe' :
@@ -3249,16 +3251,17 @@ class WellPoopGame {
     if (this.dom.stepLid && this.dom.stepLid.previousElementSibling) {
       this.dom.stepLid.previousElementSibling.classList.toggle('hidden', skipLid);
     }
-    setStep(this.dom.stepFlush, 'ready_flush');
-    if (this.dom.stepFlush) {
+    setStep(this.dom.stepFlush, 'ready_flush', Boolean(this.toilet.isOpenSea));
+    if (this.dom.stepFlush && this.dom.stepFlush.previousElementSibling) {
+      this.dom.stepFlush.previousElementSibling.classList.toggle('hidden', Boolean(this.toilet.isOpenSea));
+    }
+    if (this.dom.stepFlush && !this.toilet.isOpenSea) {
       const fNum = stepNum('ready_flush');
       if (this.ritualPhase === 'no_water') {
         this.dom.stepFlush.textContent = '🚱 無水！';
         this.dom.stepFlush.classList.add('alert');
       } else if (this.toilet.needsBucketFlush) {
         this.dom.stepFlush.textContent = `${fNum}🪣 倒水沖`;
-      } else if (this.toilet.isOpenSea) {
-        this.dom.stepFlush.textContent = `${fNum}🌊 退潮走`;
       } else if (this.toilet.isPortaPotty) {
         this.dom.stepFlush.textContent = `${fNum}🏃 衝去起跑`;
       } else {
@@ -3333,11 +3336,6 @@ class WellPoopGame {
         btn.textContent = '🪣 拎紅膠桶倒水沖廁！';
         btn.classList.add('step-bucket-btn');
         this.dom.hudTip.textContent = '🪣 拎起紅膠桶倒水沖廁！';
-      } else if (this.toilet.isOpenSea) {
-        this.dom.ritualDesc.textContent = '🌊 企起身啦！交畀海浪退潮帶走大自然嘅禮物～';
-        btn.textContent = '🌊 睇海浪退潮收工！';
-        btn.classList.add('step-flush-btn');
-        this.dom.hudTip.textContent = '🌊 準備等海浪帶走作品！';
       } else if (this.toilet.isPortaPotty) {
         this.dom.ritualDesc.textContent = '🏃‍♂️ 流動廁所唔使沖水！快啲推門出去趕馬拉松起跑！';
         btn.textContent = '🏃‍♂️ 推門衝去起跑線！';
@@ -3474,6 +3472,21 @@ class WellPoopGame {
       this.standingTarget = 1;
       this.sound.playStandUp();
       this.addFloatingText(pf.nozzleX + 24, pf.rimY - 36, '🧍 企起身拉好褲！', '#10B981');
+      if (this.toilet.isOpenSea) {
+        // Seaside: standing up is the final step — the waves have been
+        // carrying everything away to the left all along.
+        this.flushing = true;
+        this.ritualPhase = 'flushing';
+        this.flushProgress = 0;
+        this.flushElapsed = 0;
+        this.flushStreamParticles = [];
+        if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+        this.dom.hudTip.textContent = '🌊 海浪慢慢帶走作品，收工！';
+        this.addFloatingText(pf.nozzleX, pf.waterY - 18, '🌊 海浪帶走啦，拜拜～', '#0284C7');
+        const previewScore = this.computeScore();
+        this.sound.playFlushAndWin(previewScore.total >= 1350);
+        return;
+      }
       if (this.toilet.posture === 'squat' || this.toilet.needsBucketFlush) {
         this.ritualPhase = 'ready_flush';
       } else {
@@ -3749,6 +3762,19 @@ class WellPoopGame {
   }
 
   updateFlushPhysics(dt, pf) {
+    // Seaside: no flush step — waves keep drifting everything left, then results.
+    if (this.toilet.isOpenSea) {
+      this.flushElapsed += dt;
+      this.updateWater(dt);
+      this.updateParticles(dt, pf);
+      this.updateFallingPieces(dt, pf);
+      if (this.flushElapsed >= 1.2) {
+        this.flushing = false;
+        this.showResults();
+      }
+      return;
+    }
+
     // Marathon portable toilet has no flush pipe: quick sprint finish!
     if (this.toilet.isPortaPotty) {
       this.flushElapsed += dt;
