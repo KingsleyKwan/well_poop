@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ab';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ac';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.5';
-const GAME_BUILD = '20261212ab';
+const GAME_VERSION = 'v1.8.0-beta.6';
+const GAME_BUILD = '20261212ac';
 
 class WellPoopGame {
   constructor() {
@@ -2832,7 +2832,7 @@ class WellPoopGame {
       // by rope constraints can keep a jittering vy forever — exclude settled nodes
       // and add a grace timeout so a finished round always transitions.
       const stillFalling = this.fallingPieces.some((p) =>
-        p.nodes.some((n) => !n.inWater && !n.settledDry && !(n.pileLanded && Math.abs(n.vy) <= 32) && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
+        p.nodes.some((n) => !n.inWater && !n.settledDry && n.y < pf.waterY - 2 && Math.abs(n.vy) > 15)
       );
       if (this.allOutSince == null) this.allOutSince = this.elapsed;
       const graceExpired = this.elapsed - this.allOutSince >= 1.5;
@@ -3108,7 +3108,7 @@ class WellPoopGame {
     if (ebbSpeed > 4) {
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          if (n.inWater || n.pileLanded) {
+          if (n.inWater) {
             n.vx -= ebbSpeed * dt * 1.7;
             if (n.vx < -70) n.vx = -70; // cap drift speed
           }
@@ -4457,9 +4457,11 @@ class WellPoopGame {
     return this.waterNodes[i0].h * (1 - frac) + this.waterNodes[i1].h * frac;
   }
 
-  // Top surface of the settled stool pile at a given x (Infinity if no pile).
-  // Used so falling pieces land ON the pile (cushioned) instead of punching
-  // through it and registering a full-speed water entry underneath.
+  // Top surface of in-water stool mass at a given x (Infinity if none).
+  // Scoring only: dropping onto stool already at/above the waterline is
+  // cushioned. There is NO pile-support physics — nodes never rest on a
+  // pile (it kept producing hovering/bridge/tower structures); everything
+  // enters the water and settles by buoyancy, mostly submerged.
   pileTopAt(x, r, self = null) {
     let top = Infinity;
     const pile = this._pileNodes || [];
@@ -4482,14 +4484,12 @@ class WellPoopGame {
       this.fallingPieces = this.fallingPieces.filter((p) => !(p.dissolveAt && this.elapsed > p.dissolveAt));
     }
 
-    // Snapshot settled pile nodes for pile-landing checks: nodes in water
-    // plus nodes already resting on the pile above the waterline, so the
-    // pile surface keeps rising as more pieces land on it.
+    // Snapshot in-water nodes for the splash-cushion calculation only.
     this._pileNodes = [];
     if (!this.toilet.isDryPit) {
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          if (n.inWater || n.pileLanded) this._pileNodes.push(n);
+          if (n.inWater) this._pileNodes.push(n);
         }
       }
     }
@@ -4534,58 +4534,15 @@ class WellPoopGame {
           // Inner wall bounds
           this.collideNodeWithWalls(n, pf);
 
-          // Land on the stool pile first if it rises above the waterline:
-          // the pile cushions the fall instead of the node punching through
-          // and registering a full-speed splash underneath it.
-          // Cap how high the pile surface can be: volume collisions can
-          // ratchet resting nodes upward frame by frame, and landing on a
-          // runaway pile top would teleport pieces into the sky.
-          // A pile-resting node must actually be supported from below by
-          // water/pile nodes; otherwise the pile is a self-sustaining
-          // structure hovering in mid-air — clear the flag and let it fall.
-          let directSupport = false;
-          if (n.pileLanded) {
-            let supported = false;
-            for (const pn of this._pileNodes) {
-              if (pn === n) continue;
-              const sumR = pn.r + n.r;
-              const dy = pn.y - n.y;
-              if (Math.abs(pn.x - n.x) < sumR * 0.9 && dy > sumR * 0.4 && dy < sumR * 2.2) {
-                supported = true;
-              }
-              // Directly underneath: real load-bearing support, not just
-              // a neighbour at the side holding up an arch/bridge.
-              if (Math.abs(pn.x - n.x) < n.r && dy > n.r * 0.5 && dy < sumR * 1.15) {
-                directSupport = true;
-              }
-            }
-            if (!supported) n.pileLanded = false;
-          }
-          const rawPileTop = this.pileTopAt(n.x, n.r, n);
-          const pileTop = Math.max(rawPileTop, localWaterY - 46, pf.rimY + 16);
-          // Only land on a pile whose surface is near the waterline
-          // (within 46px above it); a higher "pile" is hovering — fall
-          // through to water entry instead of landing on air.
-          if (!this.toilet.isOpenSea && rawPileTop > localWaterY - 46 && rawPileTop < localWaterY + 2 && n.y + n.r >= pileTop && n.vy >= 0) {
-            n.y = pileTop - n.r;
-            if (!n.pileLanded) {
-              n.pileLanded = true;
-              n.pileEntryVy = n.vy * 0.12; // pile absorbs nearly all impact
-            }
-            n.vy = Math.min(n.vy * 0.2, 30);
-            n.vx *= 0.7;
-            // Slump: a pile node with nothing directly underneath creeps
-            // down under its own weight instead of bridging over a hole.
-            if (!directSupport) {
-              n.y += 34 * dt;
-              n.vy = Math.max(n.vy, 26);
-            }
-          } else if (n.y + n.r * 0.25 >= localWaterY && overPool) {
-            // Enter water?
+          if (n.y + n.r * 0.25 >= localWaterY && overPool) {
+            // Enter water. Splash cushion (scoring only, no physical
+            // resting): if stool already in the water reaches the
+            // waterline at this x, the fall is absorbed by the pile —
+            // cap effective entry speed so it doesn't splash.
             n.inWater = true;
-            const effVy = n.pileLanded
-              ? Math.min(Math.max(n.vy, n.pileEntryVy || 0), 110)
-              : n.vy;
+            const pileTop = this.pileTopAt(n.x, n.r, n);
+            const cushioned = pileTop < localWaterY + 10;
+            const effVy = cushioned ? Math.min(n.vy, 110) : n.vy;
             this.handleNodeWaterEntry(n, effVy, pf, piece);
           }
         } else {
@@ -4644,9 +4601,7 @@ class WellPoopGame {
           const dist = Math.hypot(dx, dy) || 0.001;
           const target = Math.max(5.5, (a.r + b.r) * 0.56);
           const diff = (dist - target) / dist;
-          // Pile-resting chains are soft: full stiffness holds arches up
-          // like a bridge; weaker correction lets them slump into water.
-          const stiff = (a.pileLanded || b.pileLanded) ? 0.20 : 0.45;
+          const stiff = 0.45;
           const corrX = dx * diff * stiff;
           const corrY = dy * diff * stiff;
           a.x += corrX;
@@ -4718,14 +4673,10 @@ class WellPoopGame {
 
           const pen = (minDist - dist) * 0.52;
           if (ea.movable && eb.movable) {
-            // Above the waterline, pile nodes spread sideways instead of
-            // jacking each other up into an arch: damp upward pushes.
-            const upDampA = (a.pileLanded && ny > 0) ? 0.25 : 1;
-            const upDampB = (b.pileLanded && ny < 0) ? 0.25 : 1;
             a.x -= nx * pen;
-            a.y -= ny * pen * upDampA;
+            a.y -= ny * pen;
             b.x += nx * pen;
-            b.y += ny * pen * upDampB;
+            b.y += ny * pen;
             // Dampen relative velocity slightly so stacks settle peacefully without jitter
             a.vx -= nx * pen * 1.4;
             a.vy -= ny * pen * 1.4;
@@ -4751,10 +4702,10 @@ class WellPoopGame {
         // In-water nodes can never be pushed above the surface by stacking:
         // without this cap the collision pass ratchets floating stool up
         // onto the pier/plank until the whole strand hangs in the air.
-        if (n.inWater || n.pileLanded) {
-          // Floating/pile-resting nodes stay at the water: in-water nodes
-          // at the surface, pile nodes at most a modest pile height above.
-          const ceilY = n.inWater ? pf.waterY + n.r * 0.1 : Math.max(pf.waterY - 46, pf.rimY + 16);
+        if (n.inWater) {
+          // Settled nodes stay mostly submerged (small tip above surface)
+          // in every toilet — stacking can never jack them above water.
+          const ceilY = pf.waterY + n.r * 0.1;
           if (n.y < ceilY) {
             n.y = ceilY;
             if (n.vy < 0) n.vy = 0;
