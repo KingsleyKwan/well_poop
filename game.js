@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212k';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212m';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.7.0';
-const GAME_BUILD = '20261212k';
+const GAME_VERSION = 'v1.7.2-beta.1';
+const GAME_BUILD = '20261212m';
 
 class WellPoopGame {
   constructor() {
@@ -819,6 +819,33 @@ class WellPoopGame {
     this.dom.resMenuBtn.addEventListener('click', () => {
       this.openMenu();
     });
+
+    const shareGameBtn = document.getElementById('share-game-btn');
+    if (shareGameBtn) {
+      shareGameBtn.addEventListener('click', async () => {
+        const url = `${window.location.origin}${window.location.pathname}`;
+        const shareData = {
+          title: '順暢大師 Well Poop',
+          text: '整咗隻去廁所嘅遊戲，挑戰零水花🚽',
+          url,
+        };
+        try {
+          if (navigator.share) {
+            await navigator.share(shareData);
+            return;
+          }
+          throw new Error('no-share');
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          try {
+            await navigator.clipboard.writeText(url);
+            const old = shareGameBtn.textContent;
+            shareGameBtn.textContent = '✅已複製';
+            setTimeout(() => { shareGameBtn.textContent = old; }, 1600);
+          } catch (_) { /* clipboard unavailable: leave button as-is */ }
+        }
+      });
+    }
 
     const resBackBtn = document.getElementById('res-back-btn');
     if (resBackBtn) {
@@ -4364,12 +4391,14 @@ class WellPoopGame {
       this.fallingPieces = this.fallingPieces.filter((p) => !(p.dissolveAt && this.elapsed > p.dissolveAt));
     }
 
-    // Snapshot settled pile nodes (already in water) for pile-landing checks
+    // Snapshot settled pile nodes for pile-landing checks: nodes in water
+    // plus nodes already resting on the pile above the waterline, so the
+    // pile surface keeps rising as more pieces land on it.
     this._pileNodes = [];
     if (!this.toilet.isDryPit) {
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          if (n.inWater) this._pileNodes.push(n);
+          if (n.inWater || n.pileLanded) this._pileNodes.push(n);
         }
       }
     }
@@ -4418,11 +4447,11 @@ class WellPoopGame {
           // the pile cushions the fall instead of the node punching through
           // and registering a full-speed splash underneath it.
           const pileTop = this.pileTopAt(n.x, n.r);
-          if (pileTop < localWaterY - 4 && n.y + n.r >= pileTop && n.vy >= 0) {
+          if (pileTop < localWaterY + 2 && n.y + n.r >= pileTop && n.vy >= 0) {
             n.y = pileTop - n.r;
             if (!n.pileLanded) {
               n.pileLanded = true;
-              n.pileEntryVy = n.vy * 0.22; // pile absorbs most of the impact
+              n.pileEntryVy = n.vy * 0.12; // pile absorbs nearly all impact
             }
             n.vy = Math.min(n.vy * 0.2, 30);
             n.vx *= 0.7;
@@ -4430,7 +4459,7 @@ class WellPoopGame {
             // Enter water?
             n.inWater = true;
             const effVy = n.pileLanded
-              ? Math.min(Math.max(n.vy, n.pileEntryVy || 0), 170)
+              ? Math.min(Math.max(n.vy, n.pileEntryVy || 0), 110)
               : n.vy;
             this.handleNodeWaterEntry(n, effVy, pf, piece);
           }
