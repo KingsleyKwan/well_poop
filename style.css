@@ -1086,6 +1086,13 @@ body {
   animation: popIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 
+.game-version {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #A8A29E;
+  letter-spacing: 0.02em;
+}
+
 /* Quick-exit back button, top-right of the results card */
 .result-back-btn {
   position: absolute;
