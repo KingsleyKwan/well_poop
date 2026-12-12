@@ -34,11 +34,11 @@ function buildMetaFromRecord(kind, payload) {
     const ch = Math.max(0, Math.min(10, parseInt(payload.completedCount ?? payload.ch ?? '0', 10) || 0));
     const rk = String(payload.overallRank ?? payload.rk ?? 'A').slice(0, 3);
     const scoreStr = Number.isFinite(ts) ? Math.round(ts).toLocaleString() : '0';
-    const prog = ch >= 10 ? '全 10 章通關！' : `已完成 ${ch}/10 章`;
+    const prog = ch >= 10 ? '全 10 關通關！' : `已完成 ${ch}/10 關`;
     return {
       title: `${who} 故事模式 ${scoreStr} 分 (${rk})｜順暢大師 Well Poop`,
       ogTitle: `${who}｜故事模式${prog} · ${scoreStr} 分 (${rk})`,
-      ogDesc: `《普通香港人嘅如廁日常》10 場如廁挑戰，撳入嚟同我較量！`,
+      ogDesc: `第一章《普通香港人嘅如廁日常》10 場如廁挑戰，撳入嚟同我較量！`,
     };
   }
 

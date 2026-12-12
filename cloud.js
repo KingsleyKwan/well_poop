@@ -481,7 +481,7 @@ export class CloudSaveClient {
       if (!silent) {
         const stats = getSaveProgressStats(merged);
         this.emitToast(
-          `☁️ 雲端儲檔已合併同步！（故事 ${stats.passedChapters}/15 章 · 稱號 ${stats.titlesCount} 個）`,
+          `☁️ 雲端儲檔已合併同步！（故事 ${stats.passedChapters}/15 關 · 稱號 ${stats.titlesCount} 個）`,
           'success'
         );
       }
