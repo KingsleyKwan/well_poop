@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212x';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212y';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.1';
-const GAME_BUILD = '20261212x';
+const GAME_VERSION = 'v1.8.0-beta.2';
+const GAME_BUILD = '20261212y';
 
 class WellPoopGame {
   constructor() {
@@ -795,7 +795,7 @@ class WellPoopGame {
 
     if (this.dom.resStoryFinaleBtn) {
       this.dom.resStoryFinaleBtn.addEventListener('click', () => {
-        this.openUniversalShare({ type: 'story' });
+        this.openUniversalShare({ type: 'story', unit: this.currentLevelIdx >= 10 ? 2 : 1 });
       });
     }
 
@@ -1265,105 +1265,114 @@ class WellPoopGame {
     // Daily Random Challenge (Default tab)
     this.renderDailyCard();
 
-    // Story Mode: Summary Progress / Total Score Card + 10 Hong Kong Daily Chapters!
-    this.dom.campaignList.innerHTML = '';
-    const storyStats = this.getStoryStats();
-    const summaryCard = document.createElement('div');
-    summaryCard.className = 'story-summary-card';
-    summaryCard.innerHTML = `
-      <div class="story-summary-top">
-        <div class="story-summary-title">📖 《普通香港人嘅如廁日常》</div>
-        <span class="story-summary-badge ${storyStats.isAllCleared ? 'cleared' : ''}">
-          ${storyStats.isAllCleared ? `🏆 全 ${storyStats.totalChapters} 章通關！` : `進度 ${storyStats.completedCount} / ${storyStats.totalChapters} 章`}
-        </span>
-      </div>
-      <div class="story-summary-sub">
-        跟住普通香港打工仔「阿明」由返工、行街、跑馬拉松到飛日本，體驗 10 場香港人日常如廁故事！
-      </div>
-      <div class="story-summary-stats">
-        <div class="story-summary-score"><span>故事總分</span>${storyStats.totalScore.toLocaleString()} 分</div>
-        ${storyStats.completedCount > 0
-          ? `<div class="rank-pill rank-${storyStats.overallRank.replace('+', 'plus')}">${storyStats.overallRank}</div>`
-          : `<span class="story-summary-badge">尚未開局</span>`}
-      </div>
-      <button type="button" class="story-summary-share-btn" ${storyStats.completedCount === 0 ? 'disabled' : ''}>
-        ${storyStats.isAllCleared
-          ? `🖼️ 分享全 ${storyStats.totalChapters} 章故事總分戰績圖！`
-          : storyStats.completedCount > 0
-            ? `🖼️ 分享故事進度＆總分（${storyStats.completedCount}/${CAMPAIGN_LEVELS.length}章）`
-            : '完成第 1 章後即可分享故事總分！'}
-      </button>
-    `;
-    const shareStoryBtn = summaryCard.querySelector('.story-summary-share-btn');
-    if (shareStoryBtn && storyStats.completedCount > 0) {
-      shareStoryBtn.addEventListener('click', () => {
-        this.openUniversalShare({ type: 'story' });
-      });
-    }
-    this.dom.campaignList.appendChild(summaryCard);
-
+    // Story Mode: two unit cards, chapters collapsed by default, tap header to expand
+    if (!this._unitExpanded) this._unitExpanded = { 1: false, 2: false };
     const passScore = this.getStoryPassScore();
-    CAMPAIGN_LEVELS.forEach((lvl, idx) => {
-      if (idx === 0 || idx === 10) {
-        const head = document.createElement('div');
-        head.className = 'unit-heading';
-        head.textContent = idx === 0
-          ? '🇭🇰 第一單元《普通香港人如廁日常》（10 章）'
-          : '🧳 第二單元《旅行唔好痾塞酒店廁所》（5 章）— 太長塞喉，每泵一下扣 120 分！';
-        this.dom.campaignList.appendChild(head);
-      }
-      const stool = STOOL_TYPES[lvl.stool];
-      const toilet = TOILET_DESIGNS[lvl.toilet];
-      const bestRank = this.saveData.bestRanks[lvl.id];
-      const bestScore = this.saveData.bestScores[lvl.id];
-      const unlocked = this.isStoryChapterUnlocked(idx);
-      const passed = this.isStoryChapterPassed(idx);
-
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `level-card${unlocked ? '' : ' locked'}`;
-      if (!unlocked) card.disabled = true;
-
-      // Whitelist rank/score from save data before they reach innerHTML
-      const safeRank = ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(bestRank) ? bestRank : null;
-      const safeScore = Number.isFinite(Number(bestScore)) ? Math.round(Number(bestScore)) : 0;
-      let rightHtml = '<div class="play-arrow">睇故事 →</div>';
-      if (!unlocked) {
-        rightHtml = '<div class="lock-badge">🔒 未解鎖</div>';
-      } else if (safeRank) {
-        rightHtml = `
-          <div class="rank-pill rank-${safeRank.replace('+', 'plus')}">${safeRank}</div>
-          <div class="best-pts">${safeScore}分</div>
-          ${passed ? '' : '<div class="unpassed-badge">未過關</div>'}
-        `;
-      }
-
-      card.innerHTML = `
-        <div class="level-card-left">
-          <div class="level-badge-icons">${unlocked ? (lvl.storyMood || stool.emoji) : '🔒'}<span>×</span>${toilet.emoji}</div>
-          <div class="level-meta">
-            <div class="story-card-timeplace">${lvl.timePlace || ''}</div>
-            <div class="level-title">${lvl.title}</div>
-            <div class="level-sub">${unlocked ? lvl.subtitle : (idx === 10 ? '過晒第一單元 10 章（B 級以上）先可解鎖第二單元' : `上一章需達 B 級（${passScore} 分以上）先可解鎖`)}</div>
-            <div class="level-tags">
-              <span>${stool.emoji} ${stool.name}</span>
-              <span>${toilet.name}</span>
-              <span>${lvl.targetGrams}g</span>
-            </div>
-          </div>
+    const unitDefs = [
+      { unit: 1, emoji: '🇭🇰', title: '《普通香港人嘅如廁日常》', sub: '跟住普通香港打工仔「阿明」由返工、行街、跑馬拉松到飛日本，體驗 10 場香港人日常如廁故事！', from: 0, to: 10 },
+      { unit: 2, emoji: '🧳', title: '《旅行唔好痾塞酒店廁所》', sub: '旅行最驚痾塞酒店廁所！太長太硬會卡住 U 型存水彎，每泵一下扣 120 分——記得夾斷分段痾。', from: 10, to: CAMPAIGN_LEVELS.length },
+    ];
+    for (const def of unitDefs) {
+      const st = this.getStoryStats(def.unit);
+      const unitLocked = def.unit === 2 && !this.isStoryChapterUnlocked(10);
+      const expanded = Boolean(this._unitExpanded[def.unit]);
+      const unitCard = document.createElement('div');
+      unitCard.className = 'story-summary-card unit-card';
+      unitCard.innerHTML = `
+        <button type="button" class="unit-card-head" aria-expanded="${expanded}">
+          <span class="story-summary-title">${def.emoji} ${def.title}</span>
+          <span class="story-summary-badge ${st.isAllCleared ? 'cleared' : ''}">
+            ${st.isAllCleared ? `🏆 全 ${st.totalChapters} 章通關！` : `進度 ${st.completedCount} / ${st.totalChapters} 章`}
+          </span>
+          <span class="unit-chevron">${expanded ? '▾' : '▸'}</span>
+        </button>
+        <div class="story-summary-sub">${unitLocked ? '🔒 過晒第一單元 10 章（B 級以上）先可解鎖第二單元' : def.sub}</div>
+        <div class="story-summary-stats">
+          <div class="story-summary-score"><span>單元總分</span>${st.totalScore.toLocaleString()} 分</div>
+          ${st.completedCount > 0
+            ? `<div class="rank-pill rank-${st.overallRank.replace('+', 'plus')}">${st.overallRank}</div>`
+            : `<span class="story-summary-badge">尚未開局</span>`}
         </div>
-        <div class="level-card-right">
-          ${rightHtml}
-        </div>
+        <button type="button" class="story-summary-share-btn" ${st.completedCount === 0 ? 'disabled' : ''}>
+          ${st.isAllCleared
+            ? `🖼️ 分享${def.title}全 ${st.totalChapters} 章總分戰績圖！`
+            : st.completedCount > 0
+              ? `🖼️ 分享${def.title}進度＆總分（${st.completedCount}/${st.totalChapters}章）`
+              : '完成第一章後即可分享單元總分！'}
+        </button>
+        <div class="unit-chapters${expanded ? '' : ' hidden'}"></div>
       `;
-      if (unlocked) {
-        card.addEventListener('click', () => {
-          this.sound.init();
-          this.openStoryBriefing(idx);
+      const headBtn = unitCard.querySelector('.unit-card-head');
+      const chaptersBox = unitCard.querySelector('.unit-chapters');
+      const chevron = unitCard.querySelector('.unit-chevron');
+      headBtn.addEventListener('click', () => {
+        const nowExpanded = chaptersBox.classList.toggle('hidden') === false;
+        this._unitExpanded[def.unit] = nowExpanded;
+        headBtn.setAttribute('aria-expanded', String(nowExpanded));
+        chevron.textContent = nowExpanded ? '▾' : '▸';
+      });
+      const shareBtn = unitCard.querySelector('.story-summary-share-btn');
+      if (shareBtn && st.completedCount > 0) {
+        shareBtn.addEventListener('click', () => {
+          this.openUniversalShare({ type: 'story', unit: def.unit });
         });
       }
-      this.dom.campaignList.appendChild(card);
-    });
+      this.dom.campaignList.appendChild(unitCard);
+
+      for (let idx = def.from; idx < def.to; idx++) {
+        const lvl = CAMPAIGN_LEVELS[idx];
+        const stool = STOOL_TYPES[lvl.stool];
+        const toilet = TOILET_DESIGNS[lvl.toilet];
+        const bestRank = this.saveData.bestRanks[lvl.id];
+        const bestScore = this.saveData.bestScores[lvl.id];
+        const unlocked = this.isStoryChapterUnlocked(idx);
+        const passed = this.isStoryChapterPassed(idx);
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `level-card${unlocked ? '' : ' locked'}`;
+        if (!unlocked) card.disabled = true;
+
+        const safeRank = ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(bestRank) ? bestRank : null;
+        const safeScore = Number.isFinite(Number(bestScore)) ? Math.round(Number(bestScore)) : 0;
+        let rightHtml = '<div class="play-arrow">睇故事 →</div>';
+        if (!unlocked) {
+          rightHtml = '<div class="lock-badge">🔒 未解鎖</div>';
+        } else if (safeRank) {
+          rightHtml = `
+            <div class="rank-pill rank-${safeRank.replace('+', 'plus')}">${safeRank}</div>
+            <div class="best-pts">${safeScore}分</div>
+            ${passed ? '' : '<div class="unpassed-badge">未過關</div>'}
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="level-card-left">
+            <div class="level-badge-icons">${unlocked ? (lvl.storyMood || stool.emoji) : '🔒'}<span>×</span>${toilet.emoji}</div>
+            <div class="level-meta">
+              <div class="story-card-timeplace">${lvl.timePlace || ''}</div>
+              <div class="level-title">${lvl.title}</div>
+              <div class="level-sub">${unlocked ? lvl.subtitle : (idx === 10 ? '過晒第一單元 10 章（B 級以上）先可解鎖第二單元' : `上一章需達 B 級（${passScore} 分以上）先可解鎖`)}</div>
+              <div class="level-tags">
+                <span>${stool.emoji} ${stool.name}</span>
+                <span>${toilet.name}</span>
+                <span>${lvl.targetGrams}g</span>
+              </div>
+            </div>
+          </div>
+          <div class="level-card-right">
+            ${rightHtml}
+          </div>
+        `;
+        if (unlocked) {
+          card.addEventListener('click', () => {
+            this.sound.init();
+            this.openStoryBriefing(idx);
+          });
+        }
+        chaptersBox.appendChild(card);
+      }
+    }
 
     // Custom Mode selectors
     this.renderCustomSelectors();
@@ -1923,9 +1932,12 @@ class WellPoopGame {
     return this.isStoryChapterPassed(idx - 1);
   }
 
-  getStoryStats() {
+  getStoryStats(unit = null) {
     const passScore = this.getStoryPassScore();
-    const chapters = CAMPAIGN_LEVELS.map((lvl) => {
+    const levels = unit === 1 ? CAMPAIGN_LEVELS.slice(0, 10)
+      : unit === 2 ? CAMPAIGN_LEVELS.slice(10)
+      : CAMPAIGN_LEVELS;
+    const chapters = levels.map((lvl) => {
       const score = this.saveData.bestScores?.[lvl.id];
       const rank = this.saveData.bestRanks?.[lvl.id] || null;
       const cleared = typeof score === 'number' && score >= passScore;
@@ -1939,7 +1951,7 @@ class WellPoopGame {
       };
     });
     const completedCount = chapters.filter((c) => c.cleared).length;
-    const totalChapters = CAMPAIGN_LEVELS.length;
+    const totalChapters = levels.length;
     const totalScore = chapters.reduce((acc, c) => acc + (c.cleared ? c.score : 0), 0);
     const avgScore = completedCount > 0 ? totalScore / completedCount : 0;
 
@@ -7089,10 +7101,11 @@ class WellPoopGame {
     }
 
     if (payload.type === 'story') {
-      const st = this.getStoryStats();
-      this.dom.uShareTitle.textContent = st.isAllCleared ? '🏆 故事模式全通關總分卡' : '📖 故事模式總分戰績卡';
+      const st = this.getStoryStats(payload.unit || null);
+      const unitTitle = payload.unit === 2 ? '《旅行唔好痾塞酒店廁所》' : payload.unit === 1 ? '《普通香港人嘅如廁日常》' : '故事模式';
+      this.dom.uShareTitle.textContent = st.isAllCleared ? `🏆 ${unitTitle}全通關總分卡` : `📖 ${unitTitle}總分戰績卡`;
       this.dom.uShareSub.textContent = st.isAllCleared
-        ? '恭喜完成全部故事章節！一鍵分享總分俾朋友！'
+        ? '恭喜完成全部章節！一鍵分享總分俾朋友！'
         : `目前已完成 ${st.completedCount} / ${st.totalChapters} 章，可以隨時分享進度同總分！`;
     } else if (payload.type === 'collection') {
       this.dom.uShareTitle.textContent = '🏅 整個稱號圖鑑戰績圖';
@@ -7120,7 +7133,7 @@ class WellPoopGame {
     const total = TITLE_CATALOG.length;
 
     if (payload.type === 'story') {
-      const st = this.getStoryStats();
+      const st = this.getStoryStats(payload.unit || null);
       return {
         kind: 'story',
         data: {
@@ -7129,7 +7142,7 @@ class WellPoopGame {
           completedCount: st.completedCount,
           overallRank: st.overallRank,
         },
-        key: `story|${playerName}|${Math.round(st.totalScore)}|${st.completedCount}|${st.overallRank}`,
+        key: `story|${payload.unit || 0}|${playerName}|${Math.round(st.totalScore)}|${st.completedCount}|${st.overallRank}`,
       };
     }
     if (payload.type === 'collection') {
@@ -7158,8 +7171,9 @@ class WellPoopGame {
     const total = TITLE_CATALOG.length;
 
     if (payload.type === 'story') {
-      const st = this.getStoryStats();
-      return `${who} 故事模式拎咗 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
+      const st = this.getStoryStats(payload.unit || null);
+      const unitTitle = payload.unit === 2 ? '《旅行唔好痾塞酒店廁所》' : payload.unit === 1 ? '《普通香港人嘅如廁日常》' : '故事模式';
+      return `${who} ${unitTitle}拎咗 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
     }
     if (payload.type === 'collection') {
       return `${who} 收集咗 ${count}/${total} 個稱號`;
@@ -7184,7 +7198,7 @@ class WellPoopGame {
     const total = TITLE_CATALOG.length;
 
     if (payload.type === 'story') {
-      const st = this.getStoryStats();
+      const st = this.getStoryStats(payload.unit || null);
       params.set('mode', 'story');
       params.set('ts', String(Math.round(st.totalScore)));
       params.set('ch', String(st.completedCount));
@@ -7211,7 +7225,7 @@ class WellPoopGame {
   }
 
   buildUniversalCardCanvas(payload) {
-    if (payload.type === 'story') return this.buildStoryTotalCardCanvas();
+    if (payload.type === 'story') return this.buildStoryTotalCardCanvas(payload.unit || null);
     if (payload.type === 'collection') return this.buildCollectionCardCanvas();
     return this.buildSingleTitleCardCanvas(payload.titleObj);
   }
@@ -7324,8 +7338,9 @@ class WellPoopGame {
     return { canvas, ctx, W, H, rr, fitText, drawCentered };
   }
 
-  buildStoryTotalCardCanvas() {
-    const st = this.getStoryStats();
+  buildStoryTotalCardCanvas(unit = null) {
+    const st = this.getStoryStats(unit);
+    const unitTitle = unit === 2 ? '《旅行唔好痾塞酒店廁所》' : '《普通香港人嘅如廁日常》';
     const { canvas, ctx, W, rr, fitText, drawCentered } = this.createCardCanvasBase(
       st.isAllCleared ? `🏆 故事模式 · 全 ${st.totalChapters} 章通關` : `📖 故事模式 · ${st.completedCount}/${st.totalChapters} 章`
     );
@@ -7363,7 +7378,7 @@ class WellPoopGame {
     const hx = 252;
     const playerName = (this.saveData.playerName || '').trim() || '香港打工仔阿明';
     ctx.textAlign = 'left';
-    const nameFit = fitText(`👤 ${playerName} · 《普通香港人嘅如廁日常》`, 740, 26, 20, '800');
+    const nameFit = fitText(`👤 ${playerName} · ${unitTitle}`, 740, 26, 20, '800');
     ctx.fillStyle = '#57534E';
     ctx.fillText(nameFit.text, hx, 158);
 
@@ -7438,7 +7453,7 @@ class WellPoopGame {
     ctx.textAlign = 'left';
     ctx.font = '800 23px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#0F766E';
-    ctx.fillText('⚔️ 嚟體驗普通香港人嘅 10 場如廁日常！', 68, 544);
+    ctx.fillText(unit === 2 ? '⚔️ 旅行唔好痾塞酒店廁所，你做到零塞喉嗎？' : '⚔️ 嚟體驗普通香港人嘅 10 場如廁日常！', 68, 544);
     ctx.textAlign = 'right';
     ctx.font = '600 19px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#78716C';

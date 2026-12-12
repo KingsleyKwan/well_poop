@@ -3380,6 +3380,31 @@ body {
   white-space: nowrap;
 }
 
+.unit-card-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 2px 0 4px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.unit-card-head .story-summary-title { flex: 1; }
+.unit-chevron {
+  font-size: 16px;
+  font-weight: 900;
+  color: #C2410C;
+  flex-shrink: 0;
+}
+.unit-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
 .unit-heading {
   font-weight: 800;
   font-size: 15px;
