@@ -1074,6 +1074,7 @@ body {
 }
 
 .result-card {
+  position: relative;
   width: 100%;
   max-width: 390px;
   margin: auto 0;
@@ -1085,6 +1086,29 @@ body {
   animation: popIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 
+/* Quick-exit back button, top-right of the results card */
+.result-back-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-soft);
+  background: #FAF8F5;
+  color: #57534E;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 3;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.result-back-btn:active {
+  transform: scale(0.94);
+}
+
 @keyframes popIn {
   from { opacity: 0; transform: translateY(14px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -1094,6 +1118,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding-right: 42px;
 }
 
 .result-rank {
