@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212k';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212v';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.7.0';
-const GAME_BUILD = '20261212k';
+const GAME_VERSION = 'v1.7.8-beta.1';
+const GAME_BUILD = '20261212v';
 
 class WellPoopGame {
   constructor() {
@@ -3018,7 +3018,10 @@ class WellPoopGame {
     if (ebbSpeed > 4) {
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          if (n.inWater) n.vx -= ebbSpeed * dt * 3.2;
+          if (n.inWater || n.pileLanded) {
+            n.vx -= ebbSpeed * dt * 1.7;
+            if (n.vx < -70) n.vx = -70; // cap drift speed
+          }
         }
       }
       for (const tp of this.tpPieces) {
@@ -4417,8 +4420,11 @@ class WellPoopGame {
           // Land on the stool pile first if it rises above the waterline:
           // the pile cushions the fall instead of the node punching through
           // and registering a full-speed splash underneath it.
-          const pileTop = this.pileTopAt(n.x, n.r);
-          if (pileTop < localWaterY - 4 && n.y + n.r >= pileTop && n.vy >= 0) {
+          // Cap how high the pile surface can be: volume collisions can
+          // ratchet resting nodes upward frame by frame, and landing on a
+          // runaway pile top would teleport pieces into the sky.
+          const pileTop = Math.max(this.pileTopAt(n.x, n.r), localWaterY - 64, pf.rimY + 16);
+          if (!this.toilet.isOpenSea && pileTop < localWaterY + 2 && n.y + n.r >= pileTop && n.vy >= 0) {
             n.y = pileTop - n.r;
             if (!n.pileLanded) {
               n.pileLanded = true;
@@ -4448,7 +4454,7 @@ class WellPoopGame {
 
           // Gentle surface-wave bobbing & natural horizontal spreading in water
           if (subFrac > 0.08 && subFrac < 0.98) {
-            const wavePull = (localWaterY + n.r * (0.25 - (nodeBuoy - 1.0) * 1.4) - n.y);
+            const wavePull = (localWaterY + n.r * (0.55 - (nodeBuoy - 1.0) * 1.4) - n.y);
             n.vy += wavePull * 3.8 * dt;
             n.vx += (n.driftDir || 0) * 14 * dt;
           }
@@ -4463,7 +4469,7 @@ class WellPoopGame {
           n.y += n.vy * dt;
 
           // Prevent buoyant bounce from ejecting high above waterline
-          const surfaceCeilingY = localWaterY - n.r * 0.35;
+          const surfaceCeilingY = localWaterY + n.r * 0.1;
           if (n.y < surfaceCeilingY) {
             n.y = surfaceCeilingY;
             if (n.vy < 0) n.vy *= 0.25;
@@ -4585,6 +4591,20 @@ class WellPoopGame {
         const e = entries[i];
         if (!e.movable) continue;
         const n = e.node;
+        // Never let stacking physics launch a piece skyward
+        if (n.vy < -240) n.vy = -240;
+        // In-water nodes can never be pushed above the surface by stacking:
+        // without this cap the collision pass ratchets floating stool up
+        // onto the pier/plank until the whole strand hangs in the air.
+        if (n.inWater || n.pileLanded) {
+          // Floating/pile-resting nodes stay at the water: in-water nodes
+          // at the surface, pile nodes at most a modest pile height above.
+          const ceilY = n.inWater ? pf.waterY + n.r * 0.1 : Math.max(pf.waterY - 70, pf.rimY + 16);
+          if (n.y < ceilY) {
+            n.y = ceilY;
+            if (n.vy < 0) n.vy = 0;
+          }
+        }
         if (!n.inWater) this.collideNodeWithShelf(n, pf, 0.016);
         this.collideNodeWithWalls(n, pf);
         const floorY = pf.basinBottomY - n.r - 2;
