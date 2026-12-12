@@ -68,8 +68,8 @@ export function normalizeSaveData(raw) {
     : [];
   const playerName = typeof src.playerName === 'string' ? src.playerName.trim().slice(0, 12) : '';
 
-  let unlockedLevel = Number.isFinite(Number(src.unlockedLevel)) ? Math.max(1, Math.min(10, Math.floor(Number(src.unlockedLevel)))) : 1;
-  for (let lvl = 1; lvl <= 10; lvl++) {
+  let unlockedLevel = Number.isFinite(Number(src.unlockedLevel)) ? Math.max(1, Math.min(15, Math.floor(Number(src.unlockedLevel)))) : 1;
+  for (let lvl = 1; lvl <= 15; lvl++) {
     const sc = bestScores[String(lvl)] ?? bestScores[lvl];
     if (typeof sc === 'number' && sc >= STORY_PASS_SCORE) {
       unlockedLevel = Math.max(unlockedLevel, Math.min(10, lvl + 1));
@@ -481,7 +481,7 @@ export class CloudSaveClient {
       if (!silent) {
         const stats = getSaveProgressStats(merged);
         this.emitToast(
-          `☁️ 雲端儲檔已合併同步！（故事 ${stats.passedChapters}/10 章 · 稱號 ${stats.titlesCount} 個）`,
+          `☁️ 雲端儲檔已合併同步！（故事 ${stats.passedChapters}/15 章 · 稱號 ${stats.titlesCount} 個）`,
           'success'
         );
       }
