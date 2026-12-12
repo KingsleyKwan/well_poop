@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ac';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ad';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.6';
-const GAME_BUILD = '20261212ac';
+const GAME_VERSION = 'v1.8.0-beta.7';
+const GAME_BUILD = '20261212ad';
 
 class WellPoopGame {
   constructor() {
@@ -1273,7 +1273,7 @@ class WellPoopGame {
     const passScore = this.getStoryPassScore();
     const unitDefs = [
       { unit: 1, emoji: '🇭🇰', title: '《普通香港人嘅如廁日常》', sub: '跟住普通香港打工仔「阿明」由返工、行街、跑馬拉松到飛日本，體驗 10 場香港人日常如廁故事！', from: 0, to: 10 },
-      { unit: 2, emoji: '🧳', title: '《旅行唔好痾塞酒店廁所》', sub: '旅行最驚痾塞酒店廁所！太長太硬會卡住 U 型存水彎，每泵一下扣 120 分——記得夾斷分段痾。', from: 10, to: CAMPAIGN_LEVELS.length },
+      { unit: 2, emoji: '🧳', title: '《旅行唔好痾塞酒店廁所》', sub: '旅行最驚痾塞酒店廁所！太長太硬會卡住 U 型存水彎，每泵一下扣 400 分——記得夾斷分段痾。', from: 10, to: CAMPAIGN_LEVELS.length },
     ];
     for (const def of unitDefs) {
       const st = this.getStoryStats(def.unit);
@@ -1905,7 +1905,7 @@ class WellPoopGame {
   }
 
   // 屎太長＋太硬卡住 S 型存水彎：軟屎沖得斷唔塞；
-  // 塞得越勁要泵越多下（2-5 下），每泵一下扣 120 分。
+  // 塞得越勁要泵越多下（2-5 下），每泵一下扣 400 分。
   computeClogPumpsNeeded() {
     if (!this.usesDeterministicClog()) return 0;
     if (!this.toilet || this.toilet.isOpenSea || this.toilet.isDryPit || this.toilet.isPortaPotty) return 0;
@@ -3412,17 +3412,17 @@ class WellPoopGame {
       this.dom.clogActionBtn.classList.toggle('hidden', !isClogged);
       if (isClogged) {
         this.dom.clogActionBtn.textContent = this.deterministicClog
-          ? `🪠 塞喉！撳泵通渠（每下 −120 分）（${this.clogPumpsDone} / ${this.clogPumpsNeeded}）`
+          ? `🪠 塞喉！撳泵通渠（每下 −400 分）（${this.clogPumpsDone} / ${this.clogPumpsNeeded}）`
           : `🪠 塞咗廁所！狂撳泵通渠！！（${this.clogPumpsDone} / 3）`;
       }
     }
 
     if (isClogged) {
       this.dom.ritualDesc.textContent = this.deterministicClog
-        ? '🪠 條屎太長又太硬，卡住咗 S 型存水彎過唔到！泵通佢啦，每泵一下扣 120 分——下次夾斷分段痾！'
+        ? '🪠 條屎太長又太硬，卡住咗 S 型存水彎過唔到！泵通佢啦，每泵一下扣 400 分——下次夾斷分段痾！'
         : '🚨 隱藏惡趣味！廁所塞咗水位係咁升！快啲狂撳泵通佢！';
       this.dom.hudTip.textContent = this.deterministicClog
-        ? `🪠 塞喉！要泵 ${this.clogPumpsNeeded} 下通返（每下 −120 分）`
+        ? `🪠 塞喉！要泵 ${this.clogPumpsNeeded} 下通返（每下 −400 分）`
         : '🪠 救命呀！塞咗渠！快啲泵 3 下通返佢！';
     } else if (isNoPaper) {
       this.dom.ritualDesc.textContent = '😱 隱藏惡趣味！捲廁紙得返個空紙筒！揀個求生方法：';
@@ -3531,7 +3531,7 @@ class WellPoopGame {
     const pf = this.getPlayfield();
     this.clogPumpsDone++;
     this.plungerAnim = 0.26;
-    if (this.deterministicClog) this.clogPenalty = this.clogPumpsDone * 120;
+    if (this.deterministicClog) this.clogPenalty = this.clogPumpsDone * 400;
     const cleared = this.clogPumpsDone >= (this.clogPumpsNeeded || 3);
     this.sound.playPlungerPop(cleared);
     this.triggerShake(0.18, cleared ? 7 : 4.5);
@@ -3548,7 +3548,7 @@ class WellPoopGame {
     } else {
       this.addFloatingText(pf.nozzleX, pf.rimY - 14,
         this.deterministicClog
-          ? `🪠 −120（泵咗 ${this.clogPumpsDone}/${this.clogPumpsNeeded} 下）`
+          ? `🪠 −400（泵咗 ${this.clogPumpsDone}/${this.clogPumpsNeeded} 下）`
           : `🪠 啵！用力再泵（${this.clogPumpsDone}/3）`, '#EA580C');
       this.updateRitualUI();
     }
@@ -3926,7 +3926,7 @@ class WellPoopGame {
     }
 
     // Trigger Ultra-Rare CLOGGED TOILET Easter egg mid-flush!（第一單元限定）
-    // 確定性塞喉：屎太長卡住存水彎，要泵通，每泵一下扣 120 分。
+    // 確定性塞喉：屎太長卡住存水彎，要泵通，每泵一下扣 400 分。
     if (!this.cloggedTriggered && !this.noWaterTriggered && this.flushElapsed >= 0.55) {
       const detPumps = this.computeClogPumpsNeeded();
       if (this.cloggedRoll || detPumps > 0) {
@@ -3941,7 +3941,7 @@ class WellPoopGame {
         if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
         this.addFloatingText(pf.nozzleX, pf.rimY - 18,
           this.deterministicClog
-            ? `🪠 塞喉啦！條屎太長卡住存水彎，要泵 ${this.clogPumpsNeeded} 下（每下 −120 分）！`
+            ? `🪠 塞喉啦！條屎太長卡住存水彎，要泵 ${this.clogPumpsNeeded} 下（每下 −400 分）！`
             : '🚨 慘啦！塞咗廁所！水位越升越高！！', '#EF4444');
         this.updateRitualUI();
       }
@@ -5324,7 +5324,7 @@ class WellPoopGame {
     const knockBonus = this.knockTriggered ? 66 : 0;
     const quakeBonus = this.quakeTriggered ? 99 : 0;
     const cloggedBonus = (this.cloggedTriggered && !this.deterministicClog) ? 95 : 0;
-    const clogPenalty = this.deterministicClog ? (this.clogPumpsDone || 0) * 120 : 0;
+    const clogPenalty = this.deterministicClog ? (this.clogPumpsDone || 0) * 400 : 0;
     const noWaterBonus = this.noWaterTriggered ? 75 : 0;
     const eggBonusPts = enokiBonus + cornBonus + dragonfruitBonus + noPaperBonus +
       turbulenceBonus + phoneBonus + roachBonus + blackoutBonus + doorOpenBonus +
@@ -5841,7 +5841,7 @@ class WellPoopGame {
 
     if (this.dom.resClogRow) {
       if (sc.clogPenalty > 0) {
-        this.dom.resClogVal.textContent = `泵咗 ${sc.clogPumpsDone} 下（每下 −120 分）：條屎太長＋太硬卡住 U 型存水彎，下次夾斷分段痾！`;
+        this.dom.resClogVal.textContent = `泵咗 ${sc.clogPumpsDone} 下（每下 −400 分）：條屎太長＋太硬卡住 U 型存水彎，下次夾斷分段痾！`;
         this.dom.resClogPts.textContent = `-${sc.clogPenalty}`;
         this.dom.resClogRow.classList.remove('hidden');
       } else {
