@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212p';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212k';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.7.3';
-const GAME_BUILD = '20261212p';
+const GAME_VERSION = 'v1.7.0';
+const GAME_BUILD = '20261212k';
 
 class WellPoopGame {
   constructor() {
@@ -819,33 +819,6 @@ class WellPoopGame {
     this.dom.resMenuBtn.addEventListener('click', () => {
       this.openMenu();
     });
-
-    const shareGameBtn = document.getElementById('share-game-btn');
-    if (shareGameBtn) {
-      shareGameBtn.addEventListener('click', async () => {
-        const url = `${window.location.origin}${window.location.pathname}`;
-        const shareData = {
-          title: '順暢大師 Well Poop',
-          text: '整咗隻去廁所嘅遊戲，挑戰零水花🚽',
-          url,
-        };
-        try {
-          if (navigator.share) {
-            await navigator.share(shareData);
-            return;
-          }
-          throw new Error('no-share');
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-          try {
-            await navigator.clipboard.writeText(url);
-            const old = shareGameBtn.textContent;
-            shareGameBtn.textContent = '✅已複製';
-            setTimeout(() => { shareGameBtn.textContent = old; }, 1600);
-          } catch (_) { /* clipboard unavailable: leave button as-is */ }
-        }
-      });
-    }
 
     const resBackBtn = document.getElementById('res-back-btn');
     if (resBackBtn) {
@@ -3041,24 +3014,16 @@ class WellPoopGame {
     const prevSwell = this.oceanPrevSwell ?? swell;
     this.oceanPrevSwell = swell;
     const ebbRate = Math.max(0, (prevSwell - swell) / Math.max(0.008, dt)); // swell units/sec
-    // Gentle drift only: stool should slowly float seaward over several
-    // waves, not vanish the moment it lands (player feedback 2026-12-12).
-    const ebbSpeed = Math.min(55, ebbRate * 130); // px/s seaward at strong ebb
+    const ebbSpeed = Math.min(130, ebbRate * 260); // px/s seaward at strong ebb
     if (ebbSpeed > 4) {
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          if (n.inWater) {
-            n.vx -= ebbSpeed * dt * 1.7;
-            if (n.vx < -70) n.vx = -70; // cap drift speed
-          }
+          if (n.inWater) n.vx -= ebbSpeed * dt * 3.2;
         }
       }
       for (const tp of this.tpPieces) {
         for (const n of tp.nodes) {
-          if (n.inWater) {
-            n.vx -= ebbSpeed * dt * 1.7;
-            if (n.vx < -70) n.vx = -70;
-          }
+          if (n.inWater) n.vx -= ebbSpeed * dt * 3.2;
         }
       }
     }
@@ -4399,14 +4364,12 @@ class WellPoopGame {
       this.fallingPieces = this.fallingPieces.filter((p) => !(p.dissolveAt && this.elapsed > p.dissolveAt));
     }
 
-    // Snapshot settled pile nodes for pile-landing checks: nodes in water
-    // plus nodes already resting on the pile above the waterline, so the
-    // pile surface keeps rising as more pieces land on it.
+    // Snapshot settled pile nodes (already in water) for pile-landing checks
     this._pileNodes = [];
     if (!this.toilet.isDryPit) {
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          if (n.inWater || n.pileLanded) this._pileNodes.push(n);
+          if (n.inWater) this._pileNodes.push(n);
         }
       }
     }
@@ -4454,15 +4417,12 @@ class WellPoopGame {
           // Land on the stool pile first if it rises above the waterline:
           // the pile cushions the fall instead of the node punching through
           // and registering a full-speed splash underneath it.
-          // Cap how high the pile surface can be: volume collisions can
-          // ratchet resting nodes upward frame by frame, and landing on a
-          // runaway pile top would teleport pieces into the sky.
-          const pileTop = Math.max(this.pileTopAt(n.x, n.r), localWaterY - 64);
-          if (pileTop < localWaterY + 2 && n.y + n.r >= pileTop && n.vy >= 0) {
+          const pileTop = this.pileTopAt(n.x, n.r);
+          if (pileTop < localWaterY - 4 && n.y + n.r >= pileTop && n.vy >= 0) {
             n.y = pileTop - n.r;
             if (!n.pileLanded) {
               n.pileLanded = true;
-              n.pileEntryVy = n.vy * 0.12; // pile absorbs nearly all impact
+              n.pileEntryVy = n.vy * 0.22; // pile absorbs most of the impact
             }
             n.vy = Math.min(n.vy * 0.2, 30);
             n.vx *= 0.7;
@@ -4470,7 +4430,7 @@ class WellPoopGame {
             // Enter water?
             n.inWater = true;
             const effVy = n.pileLanded
-              ? Math.min(Math.max(n.vy, n.pileEntryVy || 0), 110)
+              ? Math.min(Math.max(n.vy, n.pileEntryVy || 0), 170)
               : n.vy;
             this.handleNodeWaterEntry(n, effVy, pf, piece);
           }
@@ -4625,8 +4585,6 @@ class WellPoopGame {
         const e = entries[i];
         if (!e.movable) continue;
         const n = e.node;
-        // Never let stacking physics launch a piece skyward
-        if (n.vy < -240) n.vy = -240;
         if (!n.inWater) this.collideNodeWithShelf(n, pf, 0.016);
         this.collideNodeWithWalls(n, pf);
         const floorY = pf.basinBottomY - n.r - 2;
