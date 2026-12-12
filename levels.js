@@ -26,6 +26,7 @@ export const STOOL_TYPES = {
     wipesNeeded: 2,
     minBreakGrams: 38,
     maxBreakGrams: 76,
+    clogThresholdGrams: 55, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
     randomBreakChance: 0.24,
   },
   pebbles: {
@@ -51,6 +52,7 @@ export const STOOL_TYPES = {
     wipesNeeded: 1,
     minBreakGrams: 8,
     maxBreakGrams: 18,
+    clogThresholdGrams: 0, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
     randomBreakChance: 0.55,
   },
   softserve: {
@@ -76,6 +78,7 @@ export const STOOL_TYPES = {
     wipesNeeded: 4,
     minBreakGrams: 24,
     maxBreakGrams: 52,
+    clogThresholdGrams: 0, // 軟身唔夠硬，沖水自己斷開過彎，永遠唔塞喉
     randomBreakChance: 0.38,
   },
   spicy: {
@@ -101,6 +104,7 @@ export const STOOL_TYPES = {
     wipesNeeded: 5,
     minBreakGrams: 7,
     maxBreakGrams: 16,
+    clogThresholdGrams: 0, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
     randomBreakChance: 0.85,
   },
   python: {
@@ -126,6 +130,7 @@ export const STOOL_TYPES = {
     wipesNeeded: 3,
     minBreakGrams: 75,
     maxBreakGrams: 140,
+    clogThresholdGrams: 104, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
     randomBreakChance: 0.16,
   }
 };
@@ -698,7 +703,7 @@ export const CAMPAIGN_LEVELS = [
     timePlace: '⏰ 旅程第 3 晚 21:15 · 箱根溫泉旅館',
     title: '第二單元 第 3 章 · 溫泉旅館雪糕放題',
     subtitle: '自助餐雪糕任食，軟屎沖得斷唔怕塞？',
-    storyText: '溫泉旅館自助餐雪糕放題，食到肚仔打鼓。好彩軟綿雪糕夠軟身，沖水嗰陣會自己斷開過彎，唔易塞喉——但一條過拉太長，一樣有機會卡住，唔好太放肆！',
+    storyText: '溫泉旅館自助餐雪糕放題，食到肚仔打鼓。好彩軟綿雪糕夠軟身，沖水嗰陣會自己斷開過彎，唔會塞喉——呢章放心痾，專心控制水花就得！',
     stool: 'softserve',
     toilet: 'japanese',
     waterDepth: 'medium',
