@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ah';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ai';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.11';
-const GAME_BUILD = '20261212ah';
+const GAME_VERSION = 'v1.8.0-beta.12';
+const GAME_BUILD = '20261212ai';
 
 class WellPoopGame {
   constructor() {
@@ -1912,9 +1912,9 @@ class WellPoopGame {
     const cohesion = this.stool?.cohesion ?? 0.7;
     if (cohesion < 0.30) return 0;
     // 每種屎按自己自動斷開長度定門檻（levels.js clogThresholdGrams）：
-    // 只有夠硬嘅屎先塞：香蕉自動斷約 60g、門檻 55g；巨蟒 104g。
+    // 只有夠硬嘅屎先塞：香蕉同巨蟒門檻同為 55g。
     // 軟綿雪糕、麻辣、羊屎粒唔夠硬，門檻 0，永遠唔塞。
-    // 最長一截達門檻塞 2 泵，每再長約門檻 27%（香蕉 15g）加一泵，封頂 5。
+    // 最長一截達門檻塞 2 泵，每再長 15g 加一泵，封頂 5。
     // 勤夾斷到門檻以下就唔塞。
     const threshold = this.stool?.clogThresholdGrams || 0;
     if (!threshold) return 0;

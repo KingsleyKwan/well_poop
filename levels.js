@@ -130,7 +130,7 @@ export const STOOL_TYPES = {
     wipesNeeded: 3,
     minBreakGrams: 75,
     maxBreakGrams: 140,
-    clogThresholdGrams: 104, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
+    clogThresholdGrams: 55, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
     randomBreakChance: 0.16,
   }
 };
