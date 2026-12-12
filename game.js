@@ -4,10 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261211s';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ao';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
+const GAME_VERSION = 'v1.8.0';
+const GAME_BUILD = '20261212ao';
 
 class WellPoopGame {
   constructor() {
@@ -256,6 +258,9 @@ class WellPoopGame {
     });
 
     this.cacheDom();
+    const versionEl = document.getElementById('game-version');
+    if (versionEl) versionEl.textContent = `${GAME_VERSION} · build ${GAME_BUILD}`;
+
     this.bindEvents();
     this.renderMenu();
     this.renderAccountUi();
@@ -518,6 +523,9 @@ class WellPoopGame {
       resFalseStartTitle: document.getElementById('res-falsestart-title'),
       resFalseStartVal: document.getElementById('res-falsestart-val'),
       resFalseStartPts: document.getElementById('res-falsestart-pts'),
+      resClogRow: document.getElementById('res-clog-row'),
+      resClogVal: document.getElementById('res-clog-val'),
+      resClogPts: document.getElementById('res-clog-pts'),
       resNextTip: document.getElementById('res-next-tip'),
       resRetryBtn: document.getElementById('res-retry-btn'),
       resNextBtn: document.getElementById('res-next-btn'),
@@ -546,6 +554,9 @@ class WellPoopGame {
       storyBestRow: document.getElementById('story-best-row'),
       storyStartBtn: document.getElementById('story-start-btn'),
       storyBackBtn: document.getElementById('story-back-btn'),
+      clogWarningModal: document.getElementById('clog-warning-modal'),
+      clogWarningConfirmBtn: document.getElementById('clog-warning-confirm-btn'),
+      clogWarningBackBtn: document.getElementById('clog-warning-back-btn'),
 
       // Title Collection Modal
       openTitlesBtn: document.getElementById('open-titles-btn'),
@@ -749,6 +760,24 @@ class WellPoopGame {
     }
 
     // Result buttons
+    // Collapsible score-breakdown rows: tap a row to expand its full detail
+    const breakdownEl = document.querySelector('.score-breakdown');
+    if (breakdownEl) {
+      breakdownEl.addEventListener('click', (e) => {
+        const row = e.target.closest('.score-row');
+        if (!row || !breakdownEl.contains(row)) return;
+        const titleEl = row.querySelector('.row-title');
+        if (!titleEl || !titleEl.dataset.compact) return;
+        const expanded = row.classList.toggle('expanded');
+        titleEl.innerHTML = '';
+        titleEl.appendChild(document.createTextNode(expanded ? titleEl.dataset.full : titleEl.dataset.compact));
+        const chev = document.createElement('span');
+        chev.className = 'row-chev';
+        chev.textContent = '▸';
+        titleEl.appendChild(chev);
+      });
+    }
+
     this.dom.resRetryBtn.addEventListener('click', () => {
       this.sound.init();
       this.restartRound();
@@ -769,7 +798,7 @@ class WellPoopGame {
 
     if (this.dom.resStoryFinaleBtn) {
       this.dom.resStoryFinaleBtn.addEventListener('click', () => {
-        this.openUniversalShare({ type: 'story' });
+        this.openUniversalShare({ type: 'story', unit: this.currentLevelIdx >= 10 ? 2 : 1 });
       });
     }
 
@@ -797,13 +826,75 @@ class WellPoopGame {
       this.openMenu();
     });
 
+    const shareGameBtn = document.getElementById('share-game-btn');
+    if (shareGameBtn) {
+      shareGameBtn.addEventListener('click', async () => {
+        const url = `${window.location.origin}${window.location.pathname}`;
+        const shareData = {
+          title: '順暢大師 Well Poop',
+          text: '整咗隻去廁所嘅遊戲，挑戰零水花🚽',
+          url,
+        };
+        try {
+          if (navigator.share) {
+            await navigator.share(shareData);
+            return;
+          }
+          throw new Error('no-share');
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          try {
+            await navigator.clipboard.writeText(url);
+            const old = shareGameBtn.textContent;
+            shareGameBtn.textContent = '✅已複製';
+            setTimeout(() => { shareGameBtn.textContent = old; }, 1600);
+          } catch (_) { /* clipboard unavailable: leave button as-is */ }
+        }
+      });
+    }
+
+    const resBackBtn = document.getElementById('res-back-btn');
+    if (resBackBtn) {
+      resBackBtn.addEventListener('click', () => {
+        this.openMenu();
+      });
+    }
+
     // Story Mode Pre-Chapter Briefing Modal events
     if (this.dom.storyStartBtn) {
       this.dom.storyStartBtn.addEventListener('click', () => {
         this.sound.init();
         const idx = this.pendingStoryIdx ?? 0;
+        // Unit 2 Chapter 1: every time, show the clog warning diagram first;
+        // the round only starts after the player taps 確定.
+        if (CAMPAIGN_LEVELS[idx]?.id === 11 && this.dom.clogWarningModal) {
+          this.dom.clogWarningModal.classList.remove('hidden');
+          this.dom.clogWarningConfirmBtn?.focus();
+          return;
+        }
         this.closeStoryBriefing();
         this.startCampaignLevel(idx);
+      });
+    }
+    if (this.dom.clogWarningConfirmBtn) {
+      this.dom.clogWarningConfirmBtn.addEventListener('click', () => {
+        this.sound.init();
+        const idx = this.pendingStoryIdx ?? 0;
+        this.dom.clogWarningModal?.classList.add('hidden');
+        this.closeStoryBriefing();
+        this.startCampaignLevel(idx);
+      });
+    }
+    if (this.dom.clogWarningBackBtn) {
+      this.dom.clogWarningBackBtn.addEventListener('click', () => {
+        this.dom.clogWarningModal?.classList.add('hidden');
+      });
+    }
+    if (this.dom.clogWarningModal) {
+      this.dom.clogWarningModal.addEventListener('click', (e) => {
+        if (e.target === this.dom.clogWarningModal) {
+          this.dom.clogWarningModal.classList.add('hidden');
+        }
       });
     }
     if (this.dom.closeStoryBtn) {
@@ -1205,97 +1296,117 @@ class WellPoopGame {
     // Daily Random Challenge (Default tab)
     this.renderDailyCard();
 
-    // Story Mode: Summary Progress / Total Score Card + 10 Hong Kong Daily Chapters!
+    // Story Mode: two unit cards, chapters collapsed by default, tap header to expand
+    // Clear previous render first — renderMenu runs on every menu open/tab switch,
+    // and appending without clearing duplicated the unit cards each time.
     this.dom.campaignList.innerHTML = '';
-    const storyStats = this.getStoryStats();
-    const summaryCard = document.createElement('div');
-    summaryCard.className = 'story-summary-card';
-    summaryCard.innerHTML = `
-      <div class="story-summary-top">
-        <div class="story-summary-title">📖 《普通香港人嘅如廁日常》</div>
-        <span class="story-summary-badge ${storyStats.isAllCleared ? 'cleared' : ''}">
-          ${storyStats.isAllCleared ? '🏆 全 10 章通關！' : `進度 ${storyStats.completedCount} / ${storyStats.totalChapters} 章`}
-        </span>
-      </div>
-      <div class="story-summary-sub">
-        跟住普通香港打工仔「阿明」由返工、行街、跑馬拉松到飛日本，體驗 10 場香港人日常如廁故事！
-      </div>
-      <div class="story-summary-stats">
-        <div class="story-summary-score"><span>故事總分</span>${storyStats.totalScore.toLocaleString()} 分</div>
-        ${storyStats.completedCount > 0
-          ? `<div class="rank-pill rank-${storyStats.overallRank.replace('+', 'plus')}">${storyStats.overallRank}</div>`
-          : `<span class="story-summary-badge">尚未開局</span>`}
-      </div>
-      <button type="button" class="story-summary-share-btn" ${storyStats.completedCount === 0 ? 'disabled' : ''}>
-        ${storyStats.isAllCleared
-          ? '🖼️ 分享全 10 章故事總分戰績圖！'
-          : storyStats.completedCount > 0
-            ? `🖼️ 分享故事進度＆總分（${storyStats.completedCount}/10章）`
-            : '完成第 1 章後即可分享故事總分！'}
-      </button>
-    `;
-    const shareStoryBtn = summaryCard.querySelector('.story-summary-share-btn');
-    if (shareStoryBtn && storyStats.completedCount > 0) {
-      shareStoryBtn.addEventListener('click', () => {
-        this.openUniversalShare({ type: 'story' });
-      });
-    }
-    this.dom.campaignList.appendChild(summaryCard);
-
+    if (!this._unitExpanded) this._unitExpanded = { 1: false, 2: false };
     const passScore = this.getStoryPassScore();
-    CAMPAIGN_LEVELS.forEach((lvl, idx) => {
-      const stool = STOOL_TYPES[lvl.stool];
-      const toilet = TOILET_DESIGNS[lvl.toilet];
-      const bestRank = this.saveData.bestRanks[lvl.id];
-      const bestScore = this.saveData.bestScores[lvl.id];
-      const unlocked = this.isStoryChapterUnlocked(idx);
-      const passed = this.isStoryChapterPassed(idx);
-
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `level-card${unlocked ? '' : ' locked'}`;
-      if (!unlocked) card.disabled = true;
-
-      // Whitelist rank/score from save data before they reach innerHTML
-      const safeRank = ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(bestRank) ? bestRank : null;
-      const safeScore = Number.isFinite(Number(bestScore)) ? Math.round(Number(bestScore)) : 0;
-      let rightHtml = '<div class="play-arrow">睇故事 →</div>';
-      if (!unlocked) {
-        rightHtml = '<div class="lock-badge">🔒 未解鎖</div>';
-      } else if (safeRank) {
-        rightHtml = `
-          <div class="rank-pill rank-${safeRank.replace('+', 'plus')}">${safeRank}</div>
-          <div class="best-pts">${safeScore}分</div>
-          ${passed ? '' : '<div class="unpassed-badge">未過關</div>'}
-        `;
-      }
-
-      card.innerHTML = `
-        <div class="level-card-left">
-          <div class="level-badge-icons">${unlocked ? (lvl.storyMood || stool.emoji) : '🔒'}<span>×</span>${toilet.emoji}</div>
-          <div class="level-meta">
-            <div class="story-card-timeplace">${lvl.timePlace || ''}</div>
-            <div class="level-title">${lvl.title}</div>
-            <div class="level-sub">${unlocked ? lvl.subtitle : `上一章需達 B 級（${passScore} 分以上）先可解鎖`}</div>
-            <div class="level-tags">
-              <span>${stool.emoji} ${stool.name}</span>
-              <span>${toilet.name}</span>
-              <span>${lvl.targetGrams}g</span>
-            </div>
-          </div>
+    const unitDefs = [
+      { unit: 1, emoji: '🇭🇰', title: '《普通香港人嘅如廁日常》', sub: '跟住普通香港打工仔「阿明」由返工、行街、跑馬拉松到飛日本，體驗 10 場香港人日常如廁故事！', from: 0, to: 10 },
+      { unit: 2, emoji: '🧳', title: '《旅行唔好痾塞酒店廁所》', sub: '旅行最驚痾塞酒店廁所！太長太硬會卡住 U 型存水彎，每泵一下扣 400 分——記得夾斷分段痾。', from: 10, to: CAMPAIGN_LEVELS.length },
+    ];
+    for (const def of unitDefs) {
+      const st = this.getStoryStats(def.unit);
+      const unitLocked = def.unit === 2 && !this.isStoryChapterUnlocked(10);
+      const expanded = Boolean(this._unitExpanded[def.unit]);
+      const unitCard = document.createElement('div');
+      unitCard.className = 'story-summary-card unit-card';
+      unitCard.innerHTML = `
+        <button type="button" class="unit-card-head" aria-expanded="${expanded}">
+          <span class="story-summary-title">${def.emoji} ${def.title}</span>
+          <span class="story-summary-badge ${st.isAllCleared ? 'cleared' : ''}">
+            ${st.isAllCleared ? `🏆 全 ${st.totalChapters} 章通關！` : `進度 ${st.completedCount} / ${st.totalChapters} 章`}
+          </span>
+          <span class="unit-chevron">${expanded ? '▾' : '▸'}</span>
+        </button>
+        <div class="story-summary-sub">${unitLocked ? '🔒 過晒第一單元 10 章（B 級以上）先可解鎖第二單元' : def.sub}</div>
+        <div class="story-summary-stats">
+          <div class="story-summary-score"><span>單元總分</span>${st.totalScore.toLocaleString()} 分</div>
+          ${st.completedCount > 0
+            ? `<div class="rank-pill rank-${st.overallRank.replace('+', 'plus')}">${st.overallRank}</div>`
+            : `<span class="story-summary-badge">尚未開局</span>`}
         </div>
-        <div class="level-card-right">
-          ${rightHtml}
-        </div>
+        <button type="button" class="story-summary-share-btn" ${st.completedCount === 0 ? 'disabled' : ''}>
+          ${st.isAllCleared
+            ? `🖼️ 分享${def.title}全 ${st.totalChapters} 章總分戰績圖！`
+            : st.completedCount > 0
+              ? `🖼️ 分享${def.title}進度＆總分（${st.completedCount}/${st.totalChapters}章）`
+              : '完成第一章後即可分享單元總分！'}
+        </button>
+        <div class="unit-chapters${expanded ? '' : ' hidden'}"></div>
       `;
-      if (unlocked) {
-        card.addEventListener('click', () => {
-          this.sound.init();
-          this.openStoryBriefing(idx);
+      const headBtn = unitCard.querySelector('.unit-card-head');
+      const chaptersBox = unitCard.querySelector('.unit-chapters');
+      const chevron = unitCard.querySelector('.unit-chevron');
+      headBtn.addEventListener('click', () => {
+        const nowExpanded = chaptersBox.classList.toggle('hidden') === false;
+        this._unitExpanded[def.unit] = nowExpanded;
+        headBtn.setAttribute('aria-expanded', String(nowExpanded));
+        chevron.textContent = nowExpanded ? '▾' : '▸';
+      });
+      const shareBtn = unitCard.querySelector('.story-summary-share-btn');
+      if (shareBtn && st.completedCount > 0) {
+        shareBtn.addEventListener('click', () => {
+          this.openUniversalShare({ type: 'story', unit: def.unit });
         });
       }
-      this.dom.campaignList.appendChild(card);
-    });
+      this.dom.campaignList.appendChild(unitCard);
+
+      for (let idx = def.from; idx < def.to; idx++) {
+        const lvl = CAMPAIGN_LEVELS[idx];
+        const stool = STOOL_TYPES[lvl.stool];
+        const toilet = TOILET_DESIGNS[lvl.toilet];
+        const bestRank = this.saveData.bestRanks[lvl.id];
+        const bestScore = this.saveData.bestScores[lvl.id];
+        const unlocked = this.isStoryChapterUnlocked(idx);
+        const passed = this.isStoryChapterPassed(idx);
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `level-card${unlocked ? '' : ' locked'}`;
+        if (!unlocked) card.disabled = true;
+
+        const safeRank = ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(bestRank) ? bestRank : null;
+        const safeScore = Number.isFinite(Number(bestScore)) ? Math.round(Number(bestScore)) : 0;
+        let rightHtml = '<div class="play-arrow">睇故事 →</div>';
+        if (!unlocked) {
+          rightHtml = '<div class="lock-badge">🔒 未解鎖</div>';
+        } else if (safeRank) {
+          rightHtml = `
+            <div class="rank-pill rank-${safeRank.replace('+', 'plus')}">${safeRank}</div>
+            <div class="best-pts">${safeScore}分</div>
+            ${passed ? '' : '<div class="unpassed-badge">未過關</div>'}
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="level-card-left">
+            <div class="level-badge-icons">${unlocked ? (lvl.storyMood || stool.emoji) : '🔒'}<span>×</span>${toilet.emoji}</div>
+            <div class="level-meta">
+              <div class="story-card-timeplace">${lvl.timePlace || ''}</div>
+              <div class="level-title">${lvl.title}</div>
+              <div class="level-sub">${unlocked ? lvl.subtitle : (idx === 10 ? '過晒第一單元 10 章（B 級以上）先可解鎖第二單元' : `上一章需達 B 級（${passScore} 分以上）先可解鎖`)}</div>
+              <div class="level-tags">
+                <span>${stool.emoji} ${stool.name}</span>
+                <span>${toilet.name}</span>
+                <span>${lvl.targetGrams}g</span>
+              </div>
+            </div>
+          </div>
+          <div class="level-card-right">
+            ${rightHtml}
+          </div>
+        `;
+        if (unlocked) {
+          card.addEventListener('click', () => {
+            this.sound.init();
+            this.openStoryBriefing(idx);
+          });
+        }
+        chaptersBox.appendChild(card);
+      }
+    }
 
     // Custom Mode selectors
     this.renderCustomSelectors();
@@ -1432,6 +1543,7 @@ class WellPoopGame {
     this.dom.resultModal.classList.add('hidden');
     if (this.dom.titlesModal) this.dom.titlesModal.classList.add('hidden');
     if (this.dom.storyModal) this.dom.storyModal.classList.add('hidden');
+    if (this.dom.clogWarningModal) this.dom.clogWarningModal.classList.add('hidden');
     if (this.dom.uShareModal) this.dom.uShareModal.classList.add('hidden');
     if (this.dom.guideModal) this.dom.guideModal.classList.add('hidden');
     if (this.dom.accountModal) this.dom.accountModal.classList.add('hidden');
@@ -1812,6 +1924,47 @@ class WellPoopGame {
     return 1350; // B 級或以上先算過關並解鎖下一章！
   }
 
+  // 第一單元《普通香港人如廁日常》= 章節 index 0-9，規則完全唔變
+  // （隨機塞廁事件保留），保障玩家已分享分數公平。
+  isUnit1Campaign() {
+    return this.mode === 'campaign' && this.currentLevelIdx < 10;
+  }
+
+  // 確定性塞喉規則適用：第二單元、每日、自由配搭、隨機、挑戰連結。
+  usesDeterministicClog() {
+    return !this.isUnit1Campaign() &&
+      ['campaign', 'daily', 'custom', 'random', 'challenge'].includes(this.mode);
+  }
+
+  // 自動斷開克數範圍：確定性塞喉模式入面香蕉收窄到 60–76g，
+  // 長 hold 唔夾斷通常過 58g 塞喉門檻；第一單元維持 38–76g 不變（公平）。
+  getBreakGramsRange(stool) {
+    let minG = stool.minBreakGrams ?? 38;
+    const maxG = stool.maxBreakGrams ?? 76;
+    if (stool.id === 'banana' && this.usesDeterministicClog()) minG = Math.max(minG, 60);
+    return { minG, maxG };
+  }
+
+  // 屎太長＋太硬卡住 S 型存水彎：軟屎沖得斷唔塞；
+  // 塞得越勁要泵越多下（2-5 下），每泵一下扣 400 分。
+  computeClogPumpsNeeded() {
+    if (!this.usesDeterministicClog()) return 0;
+    if (!this.toilet || this.toilet.isOpenSea || this.toilet.isDryPit || this.toilet.isPortaPotty) return 0;
+    const cohesion = this.stool?.cohesion ?? 0.7;
+    if (cohesion < 0.30) return 0;
+    // 每種屎按自己自動斷開長度定門檻（levels.js clogThresholdGrams）：
+    // 只有夠硬嘅屎先塞：香蕉門檻 58g、巨蟒門檻 50g（巨蟒較易塞）。
+    // 軟綿雪糕、麻辣、羊屎粒唔夠硬，門檻 0，永遠唔塞。
+    // 最長一截達門檻塞 2 泵，每再長約 15g（按門檻比例）加一泵，封頂 5。
+    // 勤夾斷到門檻以下就唔塞。
+    const threshold = this.stool?.clogThresholdGrams || 0;
+    if (!threshold) return 0;
+    const longest = this.longestStreakGrams || 0;
+    if (longest < threshold) return 0;
+    const step = Math.max(8, threshold * 15 / 55);
+    return Math.min(5, 2 + Math.floor((longest - threshold) / step));
+  }
+
   isStoryChapterPassed(idx) {
     const lvl = CAMPAIGN_LEVELS[idx];
     if (!lvl) return false;
@@ -1821,12 +1974,22 @@ class WellPoopGame {
 
   isStoryChapterUnlocked(idx) {
     if (idx <= 0) return true;
+    if (idx === 10) {
+      // 第二單元解鎖條件：第一單元 10 章全部過關（B 級以上）
+      for (let i = 0; i < 10; i++) {
+        if (!this.isStoryChapterPassed(i)) return false;
+      }
+      return true;
+    }
     return this.isStoryChapterPassed(idx - 1);
   }
 
-  getStoryStats() {
+  getStoryStats(unit = null) {
     const passScore = this.getStoryPassScore();
-    const chapters = CAMPAIGN_LEVELS.map((lvl) => {
+    const levels = unit === 1 ? CAMPAIGN_LEVELS.slice(0, 10)
+      : unit === 2 ? CAMPAIGN_LEVELS.slice(10)
+      : CAMPAIGN_LEVELS;
+    const chapters = levels.map((lvl) => {
       const score = this.saveData.bestScores?.[lvl.id];
       const rank = this.saveData.bestRanks?.[lvl.id] || null;
       const cleared = typeof score === 'number' && score >= passScore;
@@ -1840,7 +2003,7 @@ class WellPoopGame {
       };
     });
     const completedCount = chapters.filter((c) => c.cleared).length;
-    const totalChapters = CAMPAIGN_LEVELS.length;
+    const totalChapters = levels.length;
     const totalScore = chapters.reduce((acc, c) => acc + (c.cleared ? c.score : 0), 0);
     const avgScore = completedCount > 0 ? totalScore / completedCount : 0;
 
@@ -1876,7 +2039,7 @@ class WellPoopGame {
     const toilet = TOILET_DESIGNS[lvl.toilet];
     const depth = WATER_DEPTHS[lvl.waterDepth];
 
-    this.dom.storyChapterPill.textContent = `📖 ${lvl.chapter || `第 ${idx + 1} 章`} / ${CAMPAIGN_LEVELS.length}`;
+    this.dom.storyChapterPill.textContent = `📖 ${lvl.chapter || `第 ${idx + 1} 章`}`;
     this.dom.storyTimePlace.textContent = lvl.timePlace || '';
     this.dom.storyTitle.textContent = lvl.title.includes('·') ? lvl.title.split('·')[1].trim() : lvl.title;
     this.dom.storyMoodIcon.textContent = lvl.storyMood || stool.emoji;
@@ -2230,10 +2393,14 @@ class WellPoopGame {
     this.quakeTriggerPct = 0.28 + Math.random() * 0.30;
 
     // 12 & 13. Flush-phase Easter eggs: Clogged Toilet (4.5%) & No Water (4%)
-    this.cloggedRoll = (!this.toilet.isOpenSea && Math.random() < 0.045);
+    // 隨機塞廁事件只保留喺第一單元；其他模式改用確定性塞喉規則。
+    this.cloggedRoll = (this.isUnit1Campaign() && !this.toilet.isOpenSea && Math.random() < 0.045);
     this.cloggedTriggered = false;
     this.cloggedActive = false;
     this.clogPumpsDone = 0;
+    this.clogPumpsNeeded = 3;
+    this.clogPenalty = 0;
+    this.deterministicClog = false;
     this.plungerAnim = 0;
     this.noWaterTriggered = false;
     this.noWaterChoice = null;
@@ -2984,16 +3151,24 @@ class WellPoopGame {
     const prevSwell = this.oceanPrevSwell ?? swell;
     this.oceanPrevSwell = swell;
     const ebbRate = Math.max(0, (prevSwell - swell) / Math.max(0.008, dt)); // swell units/sec
-    const ebbSpeed = Math.min(130, ebbRate * 260); // px/s seaward at strong ebb
+    // Gentle drift only: stool should slowly float seaward over several
+    // waves, not vanish the moment it lands (player feedback 2026-12-12).
+    const ebbSpeed = Math.min(55, ebbRate * 130); // px/s seaward at strong ebb
     if (ebbSpeed > 4) {
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          if (n.inWater) n.vx -= ebbSpeed * dt * 3.2;
+          if (n.inWater) {
+            n.vx -= ebbSpeed * dt * 1.7;
+            if (n.vx < -70) n.vx = -70; // cap drift speed
+          }
         }
       }
       for (const tp of this.tpPieces) {
         for (const n of tp.nodes) {
-          if (n.inWater) n.vx -= ebbSpeed * dt * 3.2;
+          if (n.inWater) {
+            n.vx -= ebbSpeed * dt * 1.7;
+            if (n.vx < -70) n.vx = -70;
+          }
         }
       }
     }
@@ -3201,7 +3376,9 @@ class WellPoopGame {
     if (hasBidet) phases.push('bidet');
     phases.push('wipe', 'stand');
     if (!skipLid) phases.push('lid');
-    phases.push('ready_flush');
+    // Seaside has no final flush step: the waves carry stool away during
+    // play, so standing up is the last step.
+    if (!this.toilet.isOpenSea) phases.push('ready_flush');
 
     const effectivePhase =
       this.ritualPhase === 'no_paper' ? 'wipe' :
@@ -3249,16 +3426,17 @@ class WellPoopGame {
     if (this.dom.stepLid && this.dom.stepLid.previousElementSibling) {
       this.dom.stepLid.previousElementSibling.classList.toggle('hidden', skipLid);
     }
-    setStep(this.dom.stepFlush, 'ready_flush');
-    if (this.dom.stepFlush) {
+    setStep(this.dom.stepFlush, 'ready_flush', Boolean(this.toilet.isOpenSea));
+    if (this.dom.stepFlush && this.dom.stepFlush.previousElementSibling) {
+      this.dom.stepFlush.previousElementSibling.classList.toggle('hidden', Boolean(this.toilet.isOpenSea));
+    }
+    if (this.dom.stepFlush && !this.toilet.isOpenSea) {
       const fNum = stepNum('ready_flush');
       if (this.ritualPhase === 'no_water') {
         this.dom.stepFlush.textContent = '🚱 無水！';
         this.dom.stepFlush.classList.add('alert');
       } else if (this.toilet.needsBucketFlush) {
         this.dom.stepFlush.textContent = `${fNum}🪣 倒水沖`;
-      } else if (this.toilet.isOpenSea) {
-        this.dom.stepFlush.textContent = `${fNum}🌊 退潮走`;
       } else if (this.toilet.isPortaPotty) {
         this.dom.stepFlush.textContent = `${fNum}🏃 衝去起跑`;
       } else {
@@ -3282,13 +3460,19 @@ class WellPoopGame {
     if (this.dom.clogActionBtn) {
       this.dom.clogActionBtn.classList.toggle('hidden', !isClogged);
       if (isClogged) {
-        this.dom.clogActionBtn.textContent = `🪠 塞咗廁所！狂撳泵通渠！！（${this.clogPumpsDone} / 3）`;
+        this.dom.clogActionBtn.textContent = this.deterministicClog
+          ? `🪠 塞喉！撳泵通渠（每下 −400 分）（${this.clogPumpsDone} / ${this.clogPumpsNeeded}）`
+          : `🪠 塞咗廁所！狂撳泵通渠！！（${this.clogPumpsDone} / 3）`;
       }
     }
 
     if (isClogged) {
-      this.dom.ritualDesc.textContent = '🚨 隱藏惡趣味！廁所塞咗水位係咁升！快啲狂撳泵通佢！';
-      this.dom.hudTip.textContent = '🪠 救命呀！塞咗渠！快啲泵 3 下通返佢！';
+      this.dom.ritualDesc.textContent = this.deterministicClog
+        ? '🪠 條屎太長又太硬，卡住咗 S 型存水彎過唔到！泵通佢啦，每泵一下扣 400 分——下次夾斷分段痾！'
+        : '🚨 隱藏惡趣味！廁所塞咗水位係咁升！快啲狂撳泵通佢！';
+      this.dom.hudTip.textContent = this.deterministicClog
+        ? `🪠 塞喉！要泵 ${this.clogPumpsNeeded} 下通返（每下 −400 分）`
+        : '🪠 救命呀！塞咗渠！快啲泵 3 下通返佢！';
     } else if (isNoPaper) {
       this.dom.ritualDesc.textContent = '😱 隱藏惡趣味！捲廁紙得返個空紙筒！揀個求生方法：';
       this.dom.hudTip.textContent = '😱 世紀災難！無廁紙點算好？！快揀求生方案！';
@@ -3333,11 +3517,6 @@ class WellPoopGame {
         btn.textContent = '🪣 拎紅膠桶倒水沖廁！';
         btn.classList.add('step-bucket-btn');
         this.dom.hudTip.textContent = '🪣 拎起紅膠桶倒水沖廁！';
-      } else if (this.toilet.isOpenSea) {
-        this.dom.ritualDesc.textContent = '🌊 企起身啦！交畀海浪退潮帶走大自然嘅禮物～';
-        btn.textContent = '🌊 睇海浪退潮收工！';
-        btn.classList.add('step-flush-btn');
-        this.dom.hudTip.textContent = '🌊 準備等海浪帶走作品！';
       } else if (this.toilet.isPortaPotty) {
         this.dom.ritualDesc.textContent = '🏃‍♂️ 流動廁所唔使沖水！快啲推門出去趕馬拉松起跑！';
         btn.textContent = '🏃‍♂️ 推門衝去起跑線！';
@@ -3401,7 +3580,8 @@ class WellPoopGame {
     const pf = this.getPlayfield();
     this.clogPumpsDone++;
     this.plungerAnim = 0.26;
-    const cleared = this.clogPumpsDone >= 3;
+    if (this.deterministicClog) this.clogPenalty = this.clogPumpsDone * 400;
+    const cleared = this.clogPumpsDone >= (this.clogPumpsNeeded || 3);
     this.sound.playPlungerPop(cleared);
     this.triggerShake(0.18, cleared ? 7 : 4.5);
 
@@ -3410,10 +3590,15 @@ class WellPoopGame {
       if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
       if (this.dom.clogActionBtn) this.dom.clogActionBtn.classList.add('hidden');
       this.sound.playFlushAndWin(this.computeScore().total >= 1350);
-      this.addFloatingText(pf.nozzleX, pf.rimY - 16, '🪠 通返晒！！緊急通渠救星 +95分！', '#10B981');
+      this.addFloatingText(pf.nozzleX, pf.rimY - 16,
+        this.deterministicClog ? `🪠 通返晒！塞喉泵咗 ${this.clogPumpsDone} 下，合共 −${this.clogPenalty} 分` : '🪠 通返晒！！緊急通渠救星 +95分！',
+        this.deterministicClog ? '#EA580C' : '#10B981');
       this.dom.hudTip.textContent = '🌀 成功通渠！全部作品沿住喉管沖走！';
     } else {
-      this.addFloatingText(pf.nozzleX, pf.rimY - 14, `🪠 啵！用力再泵（${this.clogPumpsDone}/3）`, '#EA580C');
+      this.addFloatingText(pf.nozzleX, pf.rimY - 14,
+        this.deterministicClog
+          ? `🪠 −400（泵咗 ${this.clogPumpsDone}/${this.clogPumpsNeeded} 下）`
+          : `🪠 啵！用力再泵（${this.clogPumpsDone}/3）`, '#EA580C');
       this.updateRitualUI();
     }
   }
@@ -3474,6 +3659,21 @@ class WellPoopGame {
       this.standingTarget = 1;
       this.sound.playStandUp();
       this.addFloatingText(pf.nozzleX + 24, pf.rimY - 36, '🧍 企起身拉好褲！', '#10B981');
+      if (this.toilet.isOpenSea) {
+        // Seaside: standing up is the final step — the waves have been
+        // carrying everything away to the left all along.
+        this.flushing = true;
+        this.ritualPhase = 'flushing';
+        this.flushProgress = 0;
+        this.flushElapsed = 0;
+        this.flushStreamParticles = [];
+        if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+        this.dom.hudTip.textContent = '🌊 海浪慢慢帶走作品，收工！';
+        this.addFloatingText(pf.nozzleX, pf.waterY - 18, '🌊 海浪帶走啦，拜拜～', '#0284C7');
+        const previewScore = this.computeScore();
+        this.sound.playFlushAndWin(previewScore.total >= 1350);
+        return;
+      }
       if (this.toilet.posture === 'squat' || this.toilet.needsBucketFlush) {
         this.ritualPhase = 'ready_flush';
       } else {
@@ -3749,6 +3949,19 @@ class WellPoopGame {
   }
 
   updateFlushPhysics(dt, pf) {
+    // Seaside: no flush step — waves keep drifting everything left, then results.
+    if (this.toilet.isOpenSea) {
+      this.flushElapsed += dt;
+      this.updateWater(dt);
+      this.updateParticles(dt, pf);
+      this.updateFallingPieces(dt, pf);
+      if (this.flushElapsed >= 1.2) {
+        this.flushing = false;
+        this.showResults();
+      }
+      return;
+    }
+
     // Marathon portable toilet has no flush pipe: quick sprint finish!
     if (this.toilet.isPortaPotty) {
       this.flushElapsed += dt;
@@ -3761,17 +3974,26 @@ class WellPoopGame {
       return;
     }
 
-    // Trigger Ultra-Rare CLOGGED TOILET Easter egg mid-flush!
-    if (this.cloggedRoll && !this.cloggedTriggered && !this.noWaterTriggered && this.flushElapsed >= 0.55) {
-      this.cloggedTriggered = true;
-      this.cloggedActive = true;
-      this.clogPumpsDone = 0;
-      this.lidTarget = 0; // Flip lid open to plunge the bowl!
-      this.sound.playNoPaperAlarm();
-      this.triggerShake(0.4, 6);
-      if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
-      this.addFloatingText(pf.nozzleX, pf.rimY - 18, '🚨 慘啦！塞咗廁所！水位越升越高！！', '#EF4444');
-      this.updateRitualUI();
+    // Trigger Ultra-Rare CLOGGED TOILET Easter egg mid-flush!（第一單元限定）
+    // 確定性塞喉：屎太長卡住存水彎，要泵通，每泵一下扣 400 分。
+    if (!this.cloggedTriggered && !this.noWaterTriggered && this.flushElapsed >= 0.55) {
+      const detPumps = this.computeClogPumpsNeeded();
+      if (this.cloggedRoll || detPumps > 0) {
+        this.cloggedTriggered = true;
+        this.cloggedActive = true;
+        this.clogPumpsDone = 0;
+        this.deterministicClog = detPumps > 0;
+        this.clogPumpsNeeded = this.deterministicClog ? detPumps : 3;
+        this.lidTarget = 0; // Flip lid open to plunge the bowl!
+        this.sound.playNoPaperAlarm();
+        this.triggerShake(0.4, 6);
+        if (this.dom.ritualPanel) this.dom.ritualPanel.classList.remove('hidden');
+        this.addFloatingText(pf.nozzleX, pf.rimY - 18,
+          this.deterministicClog
+            ? `🪠 塞喉啦！條屎太長卡住存水彎，要泵 ${this.clogPumpsNeeded} 下（每下 −400 分）！`
+            : '🚨 慘啦！塞咗廁所！水位越升越高！！', '#EF4444');
+        this.updateRitualUI();
+      }
     }
 
     // While clogged, pause pipe drain and agitate rising water until player pumps plunger 3 times!
@@ -3938,20 +4160,39 @@ class WellPoopGame {
       return;
     }
 
-    // Compute net driving pressure
+    // Resistance depends on stool viscosity & how open the aperture is
+    const openRatio = Math.max(0, (this.aperture - stool.minAperture * 0.45) / (1 - stool.minAperture * 0.45));
+
+    // Compute net driving pressure. Auto-pressure (spicy) is gated by the
+    // left hand: a narrow gate holds the pressure back, a wide gate lets it
+    // jet — so the left slider is a real speed control, not just on/off.
+    const gateFactor = stool.autoPressure > 0 ? 0.45 + 0.55 * openRatio : 1;
     const autoWave = stool.autoPressure > 0
-      ? stool.autoPressure * (0.72 + 0.28 * Math.sin(this.elapsed * 3.8))
+      ? stool.autoPressure * (0.72 + 0.28 * Math.sin(this.elapsed * 3.8)) * gateFactor
       : 0;
     const effectivePush = Math.min(1.25, this.force + autoWave);
 
-    // Resistance depends on stool viscosity & how open the aperture is
-    const openRatio = Math.max(0, (this.aperture - stool.minAperture * 0.45) / (1 - stool.minAperture * 0.45));
     const resist = stool.viscosity * (1.0 - openRatio * 0.72);
     const netDrive = Math.max(0, effectivePush - resist * 0.55);
 
     const canExtrude = this.aperture > Math.max(0.08, stool.minAperture * 0.55) && netDrive > 0.04;
 
-    if (canExtrude) {
+    // Spicy spray mode: diarrhoea needs no effort — left hand alone flows as
+    // a strand. Add even a little right-hand force and it stops being a
+    // strand: it fans out as a watery spray.
+    const spraying = stool.autoPressure > 0.3 && effectivePush > 0.52;
+    if (canExtrude && spraying) {
+      if (this.activePiece && this.activePiece.nodes.length > 0) {
+        this.detachActivePiece(false, true);
+      }
+      this.sound.playExtrudeTick(this.aperture, effectivePush);
+      const excess = effectivePush - 0.52;
+      this.sprayAccum = (this.sprayAccum || 0) + (26 + excess * 190) * dt;
+      while (this.sprayAccum >= 1 && this.remainingGrams > 0.1) {
+        this.sprayAccum -= 1;
+        this.spawnFanSpray(pf, effectivePush);
+      }
+    } else if (canExtrude) {
       // Extrusion speed in px/sec
       const speedPx = (48 + netDrive * 230) * stool.extrudeSpeed * (0.55 + openRatio * 0.75);
       // Radius of extruded segment determined directly by left aperture!
@@ -3960,8 +4201,7 @@ class WellPoopGame {
 
       // Push existing nodes in active piece downward
       if (!this.activePiece) {
-        const minG = stool.minBreakGrams ?? 38;
-        const maxG = stool.maxBreakGrams ?? 76;
+        const { minG, maxG } = this.getBreakGramsRange(stool);
         this.activePiece = {
           nodes: [],
           grams: 0,
@@ -4111,23 +4351,31 @@ class WellPoopGame {
         }
 
         // Realistic random natural breakage: real stool segments naturally instead of one infinite rope!
-        const minG = stool.minBreakGrams ?? 38;
+        const { minG } = this.getBreakGramsRange(stool);
         const hitSegmentLimit = count >= 4 && this.activePiece.grams >= (this.activePiece.targetBreakGrams || 65);
         const randomFracture =
           count >= 4 &&
           this.activePiece.grams >= minG * 0.58 &&
-          Math.random() < (stool.randomBreakChance ?? 0.24) * (0.14 + effectivePush * 0.14);
+          Math.random() < (stool.randomBreakChance ?? 0.24) * (0.30 + effectivePush * 0.30) * (1.2 - (stool.cohesion ?? 0.7));
 
         if (hitSegmentLimit || randomFracture) {
           this.detachActivePiece(false, true);
           break;
         }
 
-        // Weight break check if hanging freely in air
+        // Weight break check if hanging freely in air.
+        // Deterministic clog modes: banana breaks by grams (targetBreakGrams
+        // 60-76g) instead of the node cap — at small aperture 22 nodes is
+        // only ~28-46g, which would detach before the 58g clog threshold.
+        // Random fracture above stays as-is; Unit 1 keeps the node cap.
         const lowestNode = this.activePiece.nodes[0];
         const supported = lowestNode && (lowestNode.inWater || lowestNode.tappedShelf || lowestNode.settledDry);
         const maxHangingNodes = Math.floor(5 + stool.cohesion * 24);
-        if (!supported && count >= maxHangingNodes) {
+        const bananaByGrams = stool.id === 'banana' && this.usesDeterministicClog();
+        const weightBreak = bananaByGrams
+          ? this.activePiece.grams >= (this.activePiece.targetBreakGrams || 65)
+          : count >= maxHangingNodes;
+        if (!supported && weightBreak) {
           this.detachActivePiece(false, true);
           break;
         }
@@ -4163,6 +4411,35 @@ class WellPoopGame {
         buoyOffset: (Math.random() - 0.5) * 0.08,
         driftDir: spreadVx >= 0 ? 1 : -1,
       }]
+    });
+  }
+
+  // One droplet of the spicy fan spray: small, fast, spread over ±35°.
+  spawnFanSpray(pf, push) {
+    const r = 3.0 + Math.random() * 1.9;
+    const grams = Math.min(this.remainingGrams, r * r * 0.024 * this.stool.baseDensity * 2.2);
+    if (grams <= 0) return;
+    this.outputGrams += grams;
+    this.remainingGrams = Math.max(0, this.targetGrams - this.outputGrams);
+    const ang = (Math.random() * 2 - 1) * 0.62;
+    const speed = 300 + push * 260 + Math.random() * 90;
+    this.fallingPieces.push({
+      stool: this.stool,
+      grams,
+      spray: true,
+      pieceBuoy: (this.stool.buoyancy ?? 1.0) + (Math.random() - 0.5) * 0.08,
+      nodes: [{
+        x: pf.nozzleX + (Math.random() - 0.5) * 6,
+        y: pf.nozzleY + 6,
+        vx: Math.sin(ang) * speed,
+        vy: Math.cos(ang) * speed,
+        r,
+        inWater: false,
+        splashed: false,
+        tappedShelf: false,
+        buoyOffset: (Math.random() - 0.5) * 0.08,
+        driftDir: ang >= 0 ? 1 : -1,
+      }],
     });
   }
 
@@ -4236,8 +4513,42 @@ class WellPoopGame {
     return this.waterNodes[i0].h * (1 - frac) + this.waterNodes[i1].h * frac;
   }
 
+  // Top surface of in-water stool mass at a given x (Infinity if none).
+  // Scoring only: dropping onto stool already at/above the waterline is
+  // cushioned. There is NO pile-support physics — nodes never rest on a
+  // pile (it kept producing hovering/bridge/tower structures); everything
+  // enters the water and settles by buoyancy, mostly submerged.
+  pileTopAt(x, r, self = null) {
+    let top = Infinity;
+    const pile = this._pileNodes || [];
+    for (let i = 0; i < pile.length; i++) {
+      const pn = pile[i];
+      if (pn === self) continue;
+      if (Math.abs(pn.x - x) < (pn.r + r) * 0.9) {
+        const t = pn.y - pn.r + 2;
+        if (t < top) top = t;
+      }
+    }
+    return top;
+  }
+
   updateFallingPieces(dt, pf) {
     const gravity = 760 * this.stool.gravityScale;
+
+    // Dissolved spray droplets leave the bowl
+    if (this.fallingPieces.some((p) => p.dissolveAt)) {
+      this.fallingPieces = this.fallingPieces.filter((p) => !(p.dissolveAt && this.elapsed > p.dissolveAt));
+    }
+
+    // Snapshot in-water nodes for the splash-cushion calculation only.
+    this._pileNodes = [];
+    if (!this.toilet.isDryPit) {
+      for (const piece of this.fallingPieces) {
+        for (const n of piece.nodes) {
+          if (n.inWater) this._pileNodes.push(n);
+        }
+      }
+    }
 
     for (const piece of this.fallingPieces) {
       const nodes = piece.nodes;
@@ -4279,10 +4590,16 @@ class WellPoopGame {
           // Inner wall bounds
           this.collideNodeWithWalls(n, pf);
 
-          // Enter water?
           if (n.y + n.r * 0.25 >= localWaterY && overPool) {
+            // Enter water. Splash cushion (scoring only, no physical
+            // resting): if stool already in the water reaches the
+            // waterline at this x, the fall is absorbed by the pile —
+            // cap effective entry speed so it doesn't splash.
             n.inWater = true;
-            this.handleNodeWaterEntry(n, n.vy, pf, piece);
+            const pileTop = this.pileTopAt(n.x, n.r, n);
+            const cushioned = pileTop < localWaterY + 10;
+            const effVy = cushioned ? Math.min(n.vy, 110) : n.vy;
+            this.handleNodeWaterEntry(n, effVy, pf, piece);
           }
         } else {
           // Real Archimedes Buoyancy + Hydrodynamic Drag!
@@ -4298,7 +4615,7 @@ class WellPoopGame {
 
           // Gentle surface-wave bobbing & natural horizontal spreading in water
           if (subFrac > 0.08 && subFrac < 0.98) {
-            const wavePull = (localWaterY + n.r * (0.25 - (nodeBuoy - 1.0) * 1.4) - n.y);
+            const wavePull = (localWaterY + n.r * (0.55 - (nodeBuoy - 1.0) * 1.4) - n.y);
             n.vy += wavePull * 3.8 * dt;
             n.vx += (n.driftDir || 0) * 14 * dt;
           }
@@ -4313,7 +4630,7 @@ class WellPoopGame {
           n.y += n.vy * dt;
 
           // Prevent buoyant bounce from ejecting high above waterline
-          const surfaceCeilingY = localWaterY - n.r * 0.35;
+          const surfaceCeilingY = localWaterY + n.r * 0.1;
           if (n.y < surfaceCeilingY) {
             n.y = surfaceCeilingY;
             if (n.vy < 0) n.vy *= 0.25;
@@ -4340,8 +4657,9 @@ class WellPoopGame {
           const dist = Math.hypot(dx, dy) || 0.001;
           const target = Math.max(5.5, (a.r + b.r) * 0.56);
           const diff = (dist - target) / dist;
-          const corrX = dx * diff * 0.45;
-          const corrY = dy * diff * 0.45;
+          const stiff = 0.45;
+          const corrX = dx * diff * stiff;
+          const corrY = dy * diff * stiff;
           a.x += corrX;
           a.y += corrY;
           b.x -= corrX;
@@ -4435,6 +4753,20 @@ class WellPoopGame {
         const e = entries[i];
         if (!e.movable) continue;
         const n = e.node;
+        // Never let stacking physics launch a piece skyward
+        if (n.vy < -240) n.vy = -240;
+        // In-water nodes can never be pushed above the surface by stacking:
+        // without this cap the collision pass ratchets floating stool up
+        // onto the pier/plank until the whole strand hangs in the air.
+        if (n.inWater) {
+          // Settled nodes stay mostly submerged (small tip above surface)
+          // in every toilet — stacking can never jack them above water.
+          const ceilY = pf.waterY + n.r * 0.1;
+          if (n.y < ceilY) {
+            n.y = ceilY;
+            if (n.vy < 0) n.vy = 0;
+          }
+        }
         if (!n.inWater) this.collideNodeWithShelf(n, pf, 0.016);
         this.collideNodeWithWalls(n, pf);
         const floorY = pf.basinBottomY - n.r - 2;
@@ -4538,6 +4870,12 @@ class WellPoopGame {
     }
     if (piece.diveResult) return piece.diveResult;
 
+    // Fan-spray droplets are watery: never a rip entry, always splashy.
+    if (piece.spray) {
+      piece.diveResult = { diveScore: 3.0, isRip: false, isCannonball: false, splashMult: 1.15 };
+      return piece.diveResult;
+    }
+
     const nodes = piece.nodes || [leadNode];
     const tipR = leadNode.r;
     let maxR = tipR;
@@ -4601,6 +4939,8 @@ class WellPoopGame {
     if (this.toilet && this.toilet.isDryPit) return;
     if (node.splashed) return;
     node.splashed = true;
+    // Watery spray droplets dissolve shortly after hitting the water
+    if (piece && piece.spray) piece.dissolveAt = this.elapsed + 0.9;
 
     const firstNodeOfPiece = piece && !piece.diveEvaluated;
     const dive = this.evaluateDiveEntry(piece, node, entryVy);
@@ -4629,7 +4969,7 @@ class WellPoopGame {
 
     // Olympic Rip Entry celebration: requires substantial piece mass (anti-chop-farming)!
     // Attached continuous pieces are still growing so they qualify live; final mass is verified in computeScore().
-    const minRipGrams = this.stool.pelletMode ? 6 : 24;
+    const minRipGrams = this.stool.pelletMode ? 6 : ((this.stool.cohesion ?? 0.7) < 0.3 ? 8 : 24);
     const isStillAttached = piece === this.activePiece;
     const isSubstantialNow = piece && (
       piece.grams >= minRipGrams ||
@@ -4952,7 +5292,7 @@ class WellPoopGame {
 
     // Mass-Weighted Olympic Rip Entry Scoring (Anti-Chop-Farming!):
     // Scores QUALITY & COVERAGE across total pooped mass rather than counting tiny chopped pieces!
-    const minRipGrams = this.stool && this.stool.pelletMode ? 6 : 24;
+    const minRipGrams = this.stool && this.stool.pelletMode ? 6 : ((this.stool && (this.stool.cohesion ?? 0.7) < 0.3) ? 8 : 24);
     let totalDiveGrams = 0;
     let weightedDiveSum = 0;
     let ripQualifiedGrams = 0;
@@ -5039,13 +5379,14 @@ class WellPoopGame {
     const doorOpenBonus = this.doorOpenState === 'kicked' ? 92 : (this.doorOpenState === 'escaped' ? 50 : 0);
     const knockBonus = this.knockTriggered ? 66 : 0;
     const quakeBonus = this.quakeTriggered ? 99 : 0;
-    const cloggedBonus = this.cloggedTriggered ? 95 : 0;
+    const cloggedBonus = (this.cloggedTriggered && !this.deterministicClog) ? 95 : 0;
+    const clogPenalty = this.deterministicClog ? (this.clogPumpsDone || 0) * 400 : 0;
     const noWaterBonus = this.noWaterTriggered ? 75 : 0;
     const eggBonusPts = enokiBonus + cornBonus + dragonfruitBonus + noPaperBonus +
       turbulenceBonus + phoneBonus + roachBonus + blackoutBonus + doorOpenBonus +
       knockBonus + quakeBonus + cloggedBonus + noWaterBonus;
 
-    const rawTotal = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts - falseStartPenalty;
+    const rawTotal = volPts + timePts + splashPts + ripPts + perfectDryBonus + eggBonusPts - falseStartPenalty - clogPenalty;
     // Normal runs floor at 0, whereas premature false-start disasters CAN push total score negative!
     const total = falseStartPenalty > 0 ? rawTotal : Math.max(0, rawTotal);
 
@@ -5129,6 +5470,8 @@ class WellPoopGame {
       cloggedBonus,
       noWaterBonus,
       eggBonusPts,
+      clogPenalty,
+      clogPumpsDone: this.clogPumpsDone || 0,
       falseStartPenalty,
       falseStartType: this.falseStartType,
       rawTotal,
@@ -5274,10 +5617,22 @@ class WellPoopGame {
               try {
                 const standing = await window.__wpLeaderboard.fetchMyStanding(dayKey);
                 if (standing) {
-                  lbLine.textContent =
-                    standing.position <= 10
-                      ? `🏆 今日排行榜第 ${standing.position} 名！（最佳 ${standing.score.toLocaleString()} 分）`
-                      : `🏆 今日排行榜第 ${standing.position} 名（最佳 ${standing.score.toLocaleString()} 分）— 頭十名先上榜，再接再厲！`;
+                  const hasName = (this.saveData.playerName || '').trim().length > 0;
+                  if (!hasName) {
+                    // Most players never set a name — prompt right here.
+                    lbLine.textContent = `🏆 你以「無名大師」排第 ${standing.position} 名——撳度改個上榜名啦！✏️`;
+                    lbLine.style.cursor = 'pointer';
+                    lbLine.style.textDecoration = 'underline';
+                    lbLine.onclick = () => window.__wpLeaderboard.open({ focusName: true });
+                  } else {
+                    lbLine.style.cursor = '';
+                    lbLine.style.textDecoration = '';
+                    lbLine.onclick = null;
+                    lbLine.textContent =
+                      standing.position <= 10
+                        ? `🏆 今日排行榜第 ${standing.position} 名！（最佳 ${standing.score.toLocaleString()} 分）`
+                        : `🏆 今日排行榜第 ${standing.position} 名（最佳 ${standing.score.toLocaleString()} 分）— 頭十名先上榜，再接再厲！`;
+                  }
                 } else {
                   lbLine.classList.add('hidden');
                 }
@@ -5498,7 +5853,7 @@ class WellPoopGame {
         else if (this.doorOpenState === 'escaped') eggParts.push('🚪😳 有人誤開門 (+50)');
         if (this.knockTriggered) eggParts.push('✊ 門外瘋狂敲門催命 (+66)');
         if (this.quakeTriggered) eggParts.push('🌋 突發地震唔起身 (+99)');
-        if (this.cloggedTriggered) eggParts.push('🪠 塞廁所・通渠救星 (+95)');
+        if (this.cloggedTriggered && !this.deterministicClog) eggParts.push('🪠 塞廁所・通渠救星 (+95)');
         if (this.noWaterTriggered) eggParts.push('🚱 停水冇廁所水 (+75)');
         if (this.phoneState === 'caught') eggParts.push('📱🙌 凌空救機神手 (+88)');
         else if (this.phoneState === 'floor') eggParts.push('📱😅 電話彈落地下冇濕 (+44)');
@@ -5539,6 +5894,18 @@ class WellPoopGame {
         this.dom.resFalseStartRow.classList.add('hidden');
       }
     }
+
+    if (this.dom.resClogRow) {
+      if (sc.clogPenalty > 0) {
+        this.dom.resClogVal.textContent = `泵咗 ${sc.clogPumpsDone} 下（每下 −400 分）：條屎太長＋太硬卡住 U 型存水彎，下次夾斷分段痾！`;
+        this.dom.resClogPts.textContent = `-${sc.clogPenalty}`;
+        this.dom.resClogRow.classList.remove('hidden');
+      } else {
+        this.dom.resClogRow.classList.add('hidden');
+      }
+    }
+
+    this.setupCompactScoreRows(sc);
 
     // Actionable next-run coaching tip tailored to the exact reason points were lost (or mastered!)
     if (this.dom.resNextTip) {
@@ -5583,11 +5950,12 @@ class WellPoopGame {
     if (this.dom.resStoryFinaleBtn) {
       const st = this.getStoryStats();
       const showFinale = this.mode === 'campaign' && (st.isAllCleared || (storyChapterPassed && this.currentLevelIdx + 1 >= CAMPAIGN_LEVELS.length));
+      this.dom.resStoryFinaleBtn.textContent = `🏆 全 ${CAMPAIGN_LEVELS.length} 章通關！睇故事總分＆分享戰績圖`;
       this.dom.resStoryFinaleBtn.classList.toggle('hidden', !showFinale);
       if (showFinale) {
         this.dom.resStoryFinaleBtn.textContent = st.isAllCleared
-          ? `🏆 全 10 章通關（總分 ${st.totalScore.toLocaleString()}）！分享故事總分圖`
-          : `📖 睇故事進度總分（${st.completedCount}/10章 · ${st.totalScore.toLocaleString()}分）`;
+          ? `🏆 全 ${st.totalChapters} 章通關（總分 ${st.totalScore.toLocaleString()}）！分享故事總分圖`
+          : `📖 睇故事進度總分（${st.completedCount}/${st.totalChapters}章 · ${st.totalScore.toLocaleString()}分）`;
       }
     }
 
@@ -6467,6 +6835,38 @@ class WellPoopGame {
     return canvas;
   }
 
+  // Compact score rows: one short line each (icon + key value), tap to expand
+  // the full title + explanation. Full text stays in the row-sub detail.
+  setupCompactScoreRows(sc) {
+    const elapsedSecStr = (sc.elapsedCs / 100).toFixed(2);
+    const savedSecStr = (Math.max(0, sc.savedCs) / 100).toFixed(2);
+    const setCompact = (rowEl, compact, full) => {
+      if (!rowEl) return;
+      const titleEl = rowEl.querySelector('.row-title');
+      if (!titleEl) return;
+      titleEl.dataset.full = full;
+      titleEl.dataset.compact = compact;
+      rowEl.classList.remove('expanded');
+      titleEl.innerHTML = '';
+      titleEl.appendChild(document.createTextNode(compact));
+      const chev = document.createElement('span');
+      chev.className = 'row-chev';
+      chev.textContent = '▸';
+      titleEl.appendChild(chev);
+    };
+    const rowOf = (el) => (el ? el.closest('.score-row') : null);
+    const titleText = (el) => (el ? el.textContent.trim() : '');
+    setCompact(rowOf(this.dom.resTimeVal), `⏱️ ${elapsedSecStr}s`, '⏱️ 達標時間分');
+    setCompact(this.dom.resSpeedBonusRow, `⚡ 快${savedSecStr}s`, '⚡ 快過達標額外加分');
+    setCompact(rowOf(this.dom.resVolVal), `💩 ${Math.round(this.outputGrams)}g（${Math.round(sc.volRatio * 100)}%）`, '💩 排出份量');
+    setCompact(this.dom.resSplashRow, this.splashHits === 0 ? '💧 零彈中' : `💧 彈中${this.splashHits}次`, '💧 防濺水花分');
+    setCompact(this.dom.resRipRow, sc.isDryLandingMode ? '🎯 乾平台' : `🏅 ${sc.avgDiveScore.toFixed(1)}/10`, titleText(this.dom.resRipTitle) || '🏅 跳水壓水表現');
+    setCompact(this.dom.resBonusRow, '✨ 零水花獎', '✨ 零水花完美大師獎');
+    setCompact(this.dom.resEggRow, '✨ 隱藏彩蛋', titleText(this.dom.resEggTitle) || '✨ 隱藏惡趣味彩蛋！');
+    setCompact(this.dom.resFalseStartRow, '🎨 偷步！', titleText(this.dom.resFalseStartTitle) || '🎨 偷步搶跑重罰！');
+    setCompact(this.dom.resClogRow, `🪠 泵${sc.clogPumpsDone}下`, '🪠 塞喉通渠');
+  }
+
   renderScorecardImagePreview() {
     const sc = this.lastScoreResult;
     if (!sc || !this.dom.resShareCardImg) return null;
@@ -6750,10 +7150,11 @@ class WellPoopGame {
     }
 
     if (payload.type === 'story') {
-      const st = this.getStoryStats();
-      this.dom.uShareTitle.textContent = st.isAllCleared ? '🏆 故事模式全通關總分卡' : '📖 故事模式總分戰績卡';
+      const st = this.getStoryStats(payload.unit || null);
+      const unitTitle = payload.unit === 2 ? '《旅行唔好痾塞酒店廁所》' : payload.unit === 1 ? '《普通香港人嘅如廁日常》' : '故事模式';
+      this.dom.uShareTitle.textContent = st.isAllCleared ? `🏆 ${unitTitle}全通關總分卡` : `📖 ${unitTitle}總分戰績卡`;
       this.dom.uShareSub.textContent = st.isAllCleared
-        ? '恭喜完成《普通香港人嘅如廁日常》全部 10 章！一鍵分享總分俾朋友！'
+        ? '恭喜完成全部章節！一鍵分享總分俾朋友！'
         : `目前已完成 ${st.completedCount} / ${st.totalChapters} 章，可以隨時分享進度同總分！`;
     } else if (payload.type === 'collection') {
       this.dom.uShareTitle.textContent = '🏅 整個稱號圖鑑戰績圖';
@@ -6781,7 +7182,7 @@ class WellPoopGame {
     const total = TITLE_CATALOG.length;
 
     if (payload.type === 'story') {
-      const st = this.getStoryStats();
+      const st = this.getStoryStats(payload.unit || null);
       return {
         kind: 'story',
         data: {
@@ -6790,7 +7191,7 @@ class WellPoopGame {
           completedCount: st.completedCount,
           overallRank: st.overallRank,
         },
-        key: `story|${playerName}|${Math.round(st.totalScore)}|${st.completedCount}|${st.overallRank}`,
+        key: `story|${payload.unit || 0}|${playerName}|${Math.round(st.totalScore)}|${st.completedCount}|${st.overallRank}`,
       };
     }
     if (payload.type === 'collection') {
@@ -6819,8 +7220,9 @@ class WellPoopGame {
     const total = TITLE_CATALOG.length;
 
     if (payload.type === 'story') {
-      const st = this.getStoryStats();
-      return `${who} 故事模式拎咗 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
+      const st = this.getStoryStats(payload.unit || null);
+      const unitTitle = payload.unit === 2 ? '《旅行唔好痾塞酒店廁所》' : payload.unit === 1 ? '《普通香港人嘅如廁日常》' : '故事模式';
+      return `${who} ${unitTitle}拎咗 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
     }
     if (payload.type === 'collection') {
       return `${who} 收集咗 ${count}/${total} 個稱號`;
@@ -6845,7 +7247,7 @@ class WellPoopGame {
     const total = TITLE_CATALOG.length;
 
     if (payload.type === 'story') {
-      const st = this.getStoryStats();
+      const st = this.getStoryStats(payload.unit || null);
       params.set('mode', 'story');
       params.set('ts', String(Math.round(st.totalScore)));
       params.set('ch', String(st.completedCount));
@@ -6872,7 +7274,7 @@ class WellPoopGame {
   }
 
   buildUniversalCardCanvas(payload) {
-    if (payload.type === 'story') return this.buildStoryTotalCardCanvas();
+    if (payload.type === 'story') return this.buildStoryTotalCardCanvas(payload.unit || null);
     if (payload.type === 'collection') return this.buildCollectionCardCanvas();
     return this.buildSingleTitleCardCanvas(payload.titleObj);
   }
@@ -6985,10 +7387,11 @@ class WellPoopGame {
     return { canvas, ctx, W, H, rr, fitText, drawCentered };
   }
 
-  buildStoryTotalCardCanvas() {
-    const st = this.getStoryStats();
+  buildStoryTotalCardCanvas(unit = null) {
+    const st = this.getStoryStats(unit);
+    const unitTitle = unit === 2 ? '《旅行唔好痾塞酒店廁所》' : '《普通香港人嘅如廁日常》';
     const { canvas, ctx, W, rr, fitText, drawCentered } = this.createCardCanvasBase(
-      st.isAllCleared ? '🏆 故事模式 · 全 10 章通關' : `📖 故事模式 · ${st.completedCount}/10 章`
+      st.isAllCleared ? `🏆 故事模式 · 全 ${st.totalChapters} 章通關` : `📖 故事模式 · ${st.completedCount}/${st.totalChapters} 章`
     );
 
     const rankPalette = {
@@ -7024,7 +7427,7 @@ class WellPoopGame {
     const hx = 252;
     const playerName = (this.saveData.playerName || '').trim() || '香港打工仔阿明';
     ctx.textAlign = 'left';
-    const nameFit = fitText(`👤 ${playerName} · 《普通香港人嘅如廁日常》`, 740, 26, 20, '800');
+    const nameFit = fitText(`👤 ${playerName} · ${unitTitle}`, 740, 26, 20, '800');
     ctx.fillStyle = '#57534E';
     ctx.fillText(nameFit.text, hx, 158);
 
@@ -7038,8 +7441,8 @@ class WellPoopGame {
     ctx.fillText(' 總分', hx + sw + 4, 228);
 
     const statusLabel = st.isAllCleared
-      ? `🏆 全 10 章通關！均分 ${st.avgScore} · 📖 香港如廁生活大師`
-      : `📖 已完成 ${st.completedCount} / 10 章 · 目前章均 ${st.avgScore} 分`;
+      ? `🏆 全 ${st.totalChapters} 章通關！均分 ${st.avgScore} · 📖 香港如廁生活大師`
+      : `📖 已完成 ${st.completedCount} / ${st.totalChapters} 章 · 目前章均 ${st.avgScore} 分`;
     const stFit = fitText(statusLabel, 710, 22, 16, '800');
     const stW = Math.min(750, ctx.measureText(stFit.text).width + 34);
     rr(hx, 256, stW, 40, 20);
@@ -7099,7 +7502,7 @@ class WellPoopGame {
     ctx.textAlign = 'left';
     ctx.font = '800 23px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#0F766E';
-    ctx.fillText('⚔️ 嚟體驗普通香港人嘅 10 場如廁日常！', 68, 544);
+    ctx.fillText(unit === 2 ? '⚔️ 旅行唔好痾塞酒店廁所，你做到零塞喉嗎？' : '⚔️ 嚟體驗普通香港人嘅 10 場如廁日常！', 68, 544);
     ctx.textAlign = 'right';
     ctx.font = '600 19px "PingFang HK", "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#78716C';

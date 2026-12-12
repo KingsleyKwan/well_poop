@@ -1074,6 +1074,7 @@ body {
 }
 
 .result-card {
+  position: relative;
   width: 100%;
   max-width: 390px;
   margin: auto 0;
@@ -1085,6 +1086,36 @@ body {
   animation: popIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 
+.game-version {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #A8A29E;
+  letter-spacing: 0.02em;
+}
+
+/* Quick-exit back button, top-right of the results card */
+.result-back-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-soft);
+  background: #FAF8F5;
+  color: #57534E;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 3;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.result-back-btn:active {
+  transform: scale(0.94);
+}
+
 @keyframes popIn {
   from { opacity: 0; transform: translateY(14px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -1094,6 +1125,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding-right: 42px;
 }
 
 .result-rank {
@@ -1175,6 +1207,29 @@ body {
   border-radius: 11px;
   background: #FAF8F5;
   border: 1px solid #EFEAE2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Collapsible score rows: compact one-liner, tap to expand full detail */
+.score-row .row-sub {
+  display: none;
+}
+
+.score-row.expanded .row-sub {
+  display: block;
+}
+
+.score-row .row-chev {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  color: #A8A29E;
+  transition: transform 0.15s ease;
+}
+
+.score-row.expanded .row-chev {
+  transform: rotate(90deg);
 }
 
 .bonus-row {
@@ -2313,6 +2368,40 @@ body {
   margin-bottom: 4px;
 }
 
+/* ---- Unit 2 Ch.1 Clog Warning Modal ---- */
+.clog-warning-modal {
+  z-index: 46;
+}
+.clog-warning-card {
+  text-align: center;
+}
+.clog-warning-title {
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 900;
+  color: #B91C1C;
+}
+.clog-diagram {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  background: #FFFBEB;
+  border: 1.5px solid #FDE68A;
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
+.clog-warning-text {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 700;
+  color: #292524;
+}
+.clog-warning-confirm-btn {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
 .story-finale-cta {
   width: 100%;
   margin-bottom: 10px;
@@ -3297,6 +3386,13 @@ body {
   display: flex;
   gap: 8px;
   margin-top: 14px;
+  flex-wrap: wrap;
+}
+.lb-name-label {
+  width: 100%;
+  font-weight: 900;
+  font-size: 14px;
+  color: #B45309;
 }
 .lb-name-input {
   flex: 1;
@@ -3316,4 +3412,39 @@ body {
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.unit-card-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 2px 0 4px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.unit-card-head .story-summary-title { flex: 1; }
+.unit-chevron {
+  font-size: 16px;
+  font-weight: 900;
+  color: #C2410C;
+  flex-shrink: 0;
+}
+.unit-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.unit-heading {
+  font-weight: 800;
+  font-size: 15px;
+  color: #0f172a;
+  margin: 14px 2px 8px;
+  padding: 8px 10px;
+  background: rgba(14, 165, 233, 0.12);
+  border-radius: 10px;
 }

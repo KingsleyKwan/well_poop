@@ -15,8 +15,8 @@
 
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.6.0`** | 2026-12-11 | 正式上線版本（每日挑戰排行榜） |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.6.0`** | 2026-12-11 | 每日挑戰排行榜＋水位修正（已同步正式版） · [睇 Beta 最新變化](https://github.com/KingsleyKwan/well_poop/blob/beta/CHANGELOG.md) |
+| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.8.0`** | 2026-12-12 | 第二單元《旅行唔好痾塞酒店廁所》＋塞喉規則（每泵扣 400 分）正式上線 |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.8.0`** | 2026-12-12 | 已同步正式版 v1.8.0 |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
