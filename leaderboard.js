@@ -201,19 +201,12 @@ async function renderLeaderboard() {
       body.appendChild(el('div', 'lb-my-standing', '你今日未上榜——玩一局每日挑戰就會自動入榜！'));
     }
     // Name editor: leaderboard shows the player's chosen display name.
-    // When still on the default name, put the editor up top with a clear
-    // label — most players never find it at the bottom.
-    const isDefaultName = currentDisplayName() === DEFAULT_NAME;
     const nameWrap = el('div', 'lb-name-editor');
-    if (isDefaultName) {
-      nameWrap.appendChild(el('div', 'lb-name-label', '✏️ 你而家用緊「無名大師」上榜，改個名啦！'));
-    }
     const input = el('input', 'lb-name-input');
-    input.id = 'lb-name-input';
     input.type = 'text';
     input.maxLength = 12;
     input.placeholder = '上榜顯示名（最多 12 字）';
-    input.value = isDefaultName ? '' : currentDisplayName();
+    input.value = currentDisplayName() === DEFAULT_NAME ? '' : currentDisplayName();
     const saveBtn = el('button', 'lb-name-save', '儲存名字');
     saveBtn.type = 'button';
     saveBtn.addEventListener('click', async () => {
@@ -230,29 +223,17 @@ async function renderLeaderboard() {
     });
     nameWrap.appendChild(input);
     nameWrap.appendChild(saveBtn);
-    if (isDefaultName) {
-      // Default-name players: editor goes right under the day label.
-      body.insertBefore(nameWrap, listWrap);
-    } else {
-      body.appendChild(nameWrap);
-    }
-    if (focusNameOnOpen) {
-      focusNameOnOpen = false;
-      setTimeout(() => input.focus(), 60);
-    }
+    body.appendChild(nameWrap);
   } catch (_) {
     listWrap.textContent = '';
     listWrap.appendChild(el('div', 'lb-empty', '排行榜暫時載入唔到，遲啲再試吓啦🙏'));
   }
 }
 
-let focusNameOnOpen = false;
-
-function openLeaderboard(opts = {}) {
+function openLeaderboard() {
   const modal = document.getElementById('leaderboard-modal');
   if (!modal) return;
   activeTab = 'today';
-  focusNameOnOpen = Boolean(opts.focusName);
   modal.classList.remove('hidden');
   renderLeaderboard();
 }
