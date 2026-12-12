@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261212ao" />
+  <link rel="stylesheet" href="./style.css?v=20261212aq" />
 </head>
 <body>
   <main id="app-shell">
@@ -441,11 +441,11 @@
 
         <div class="result-actions">
           <button id="res-retry-btn" class="secondary-btn" type="button">再挑戰</button>
-          <button id="res-next-btn" class="primary-cta" type="button">下一章 →</button>
+          <button id="res-next-btn" class="primary-cta" type="button">下一關 →</button>
         </div>
 
         <button id="res-story-finale-btn" class="primary-cta story-finale-cta hidden" type="button">
-          🏆 全 10 章通關！睇故事總分＆分享戰績圖
+          🏆 全 15 關通關！睇故事總分＆分享戰績圖
         </button>
 
         <!-- Share Challenge Link Box -->
@@ -473,7 +473,7 @@
     <section id="story-modal" class="titles-modal story-modal hidden" role="dialog" aria-modal="true" aria-label="故事背景">
       <div class="titles-card story-card">
         <div class="story-card-head">
-          <span id="story-chapter-pill" class="story-chapter-pill">📖 第 1 章 / 10</span>
+          <span id="story-chapter-pill" class="story-chapter-pill">📖 第一章 · 第 1 關</span>
           <button id="close-story-btn" class="titles-close-btn" type="button" aria-label="關閉故事">✕</button>
         </div>
         <div id="story-time-place" class="story-time-place">⏰ 星期一 07:45 · 屋企標準坐廁</div>
@@ -491,8 +491,8 @@
         </div>
         <div id="story-tip" class="story-tip"></div>
         <div id="story-best-row" class="story-best-row hidden"></div>
-        <button id="story-start-btn" class="primary-cta story-start-btn" type="button">🚽 開坐！開始今章</button>
-        <button id="story-back-btn" class="text-link-btn" type="button">返回章節列表</button>
+        <button id="story-start-btn" class="primary-cta story-start-btn" type="button">🚽 開坐！開始今關</button>
+        <button id="story-back-btn" class="text-link-btn" type="button">返回關卡列表</button>
       </div>
     </section>
 
@@ -528,7 +528,7 @@
           <text x="126" y="198" font-size="12" font-weight="800" fill="#475569">卡住存水彎</text>
         </svg>
         <p id="clog-warning-text" class="clog-warning-text">一截屎太長太硬，會卡住存水彎沖唔走，要泵先通到（每泵 −400 分）。記得夾斷分段痾！</p>
-        <button id="clog-warning-confirm-btn" class="primary-cta clog-warning-confirm-btn" type="button">確定，開始今章</button>
+        <button id="clog-warning-confirm-btn" class="primary-cta clog-warning-confirm-btn" type="button">確定，開始今關</button>
         <button id="clog-warning-back-btn" class="text-link-btn" type="button">返回</button>
       </div>
     </section>
@@ -703,7 +703,7 @@
         <div class="account-stats-strip">
           <div class="acc-stat-item">
             <span class="acc-stat-lbl">📖 故事過關</span>
-            <strong id="acc-stat-story" class="acc-stat-val">0 / 10 章</strong>
+            <strong id="acc-stat-story" class="acc-stat-val">0 / 15 關</strong>
           </div>
           <div class="acc-stat-item">
             <span class="acc-stat-lbl">🏅 稱號圖鑑</span>
@@ -808,9 +808,9 @@
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
 
-  <script type="module" src="./stats.js?v=20261212ao"></script>
-  <script type="module" src="./game.js?v=20261212ao"></script>
-  <script type="module" src="./poll.js?v=20261212ao"></script>
-  <script type="module" src="./leaderboard.js?v=20261212ao"></script>
+  <script type="module" src="./stats.js?v=20261212aq"></script>
+  <script type="module" src="./game.js?v=20261212aq"></script>
+  <script type="module" src="./poll.js?v=20261212aq"></script>
+  <script type="module" src="./leaderboard.js?v=20261212aq"></script>
 </body>
 </html>

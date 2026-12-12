@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ao';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212aq';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0';
-const GAME_BUILD = '20261212ao';
+const GAME_VERSION = 'v1.8.1';
+const GAME_BUILD = '20261212aq';
 
 class WellPoopGame {
   constructor() {
@@ -1303,8 +1303,8 @@ class WellPoopGame {
     if (!this._unitExpanded) this._unitExpanded = { 1: false, 2: false };
     const passScore = this.getStoryPassScore();
     const unitDefs = [
-      { unit: 1, emoji: '🇭🇰', title: '《普通香港人嘅如廁日常》', sub: '跟住普通香港打工仔「阿明」由返工、行街、跑馬拉松到飛日本，體驗 10 場香港人日常如廁故事！', from: 0, to: 10 },
-      { unit: 2, emoji: '🧳', title: '《旅行唔好痾塞酒店廁所》', sub: '旅行最驚痾塞酒店廁所！太長太硬會卡住 U 型存水彎，每泵一下扣 400 分——記得夾斷分段痾。', from: 10, to: CAMPAIGN_LEVELS.length },
+      { unit: 1, emoji: '🇭🇰', title: '第一章《普通香港人嘅如廁日常》', sub: '跟住普通香港打工仔「阿明」由返工、行街、跑馬拉松到飛日本，體驗 10 場香港人日常如廁故事！', from: 0, to: 10 },
+      { unit: 2, emoji: '🧳', title: '第二章《旅行唔好痾塞酒店廁所》', sub: '旅行最驚痾塞酒店廁所！太長太硬會卡住 U 型存水彎，每泵一下扣 400 分——記得夾斷分段痾。', from: 10, to: CAMPAIGN_LEVELS.length },
     ];
     for (const def of unitDefs) {
       const st = this.getStoryStats(def.unit);
@@ -1316,23 +1316,23 @@ class WellPoopGame {
         <button type="button" class="unit-card-head" aria-expanded="${expanded}">
           <span class="story-summary-title">${def.emoji} ${def.title}</span>
           <span class="story-summary-badge ${st.isAllCleared ? 'cleared' : ''}">
-            ${st.isAllCleared ? `🏆 全 ${st.totalChapters} 章通關！` : `進度 ${st.completedCount} / ${st.totalChapters} 章`}
+            ${st.isAllCleared ? `🏆 全 ${st.totalChapters} 關通關！` : `進度 ${st.completedCount} / ${st.totalChapters} 關`}
           </span>
           <span class="unit-chevron">${expanded ? '▾' : '▸'}</span>
         </button>
-        <div class="story-summary-sub">${unitLocked ? '🔒 過晒第一單元 10 章（B 級以上）先可解鎖第二單元' : def.sub}</div>
+        <div class="story-summary-sub">${unitLocked ? '🔒 過晒第一章 10 關（B 級以上）先可解鎖第二章' : def.sub}</div>
         <div class="story-summary-stats">
-          <div class="story-summary-score"><span>單元總分</span>${st.totalScore.toLocaleString()} 分</div>
+          <div class="story-summary-score"><span>本章總分</span>${st.totalScore.toLocaleString()} 分</div>
           ${st.completedCount > 0
             ? `<div class="rank-pill rank-${st.overallRank.replace('+', 'plus')}">${st.overallRank}</div>`
             : `<span class="story-summary-badge">尚未開局</span>`}
         </div>
         <button type="button" class="story-summary-share-btn" ${st.completedCount === 0 ? 'disabled' : ''}>
           ${st.isAllCleared
-            ? `🖼️ 分享${def.title}全 ${st.totalChapters} 章總分戰績圖！`
+            ? `🖼️ 分享${def.title}全 ${st.totalChapters} 關總分戰績圖！`
             : st.completedCount > 0
-              ? `🖼️ 分享${def.title}進度＆總分（${st.completedCount}/${st.totalChapters}章）`
-              : '完成第一章後即可分享單元總分！'}
+              ? `🖼️ 分享${def.title}進度＆總分（${st.completedCount}/${st.totalChapters}關）`
+              : '完成第一關後即可分享本章總分！'}
         </button>
         <div class="unit-chapters${expanded ? '' : ' hidden'}"></div>
       `;
@@ -1386,7 +1386,7 @@ class WellPoopGame {
             <div class="level-meta">
               <div class="story-card-timeplace">${lvl.timePlace || ''}</div>
               <div class="level-title">${lvl.title}</div>
-              <div class="level-sub">${unlocked ? lvl.subtitle : (idx === 10 ? '過晒第一單元 10 章（B 級以上）先可解鎖第二單元' : `上一章需達 B 級（${passScore} 分以上）先可解鎖`)}</div>
+              <div class="level-sub">${unlocked ? lvl.subtitle : (idx === 10 ? '過晒第一章 10 關（B 級以上）先可解鎖第二章' : `上一關需達 B 級（${passScore} 分以上）先可解鎖`)}</div>
               <div class="level-tags">
                 <span>${stool.emoji} ${stool.name}</span>
                 <span>${toilet.name}</span>
@@ -1641,7 +1641,7 @@ class WellPoopGame {
 
     // 2. Update Progress Summary Strip
     if (this.dom.accStatStory) {
-      this.dom.accStatStory.textContent = `${stats.passedChapters} / ${CAMPAIGN_LEVELS.length} 章`;
+      this.dom.accStatStory.textContent = `${stats.passedChapters} / ${CAMPAIGN_LEVELS.length} 關`;
     }
     if (this.dom.accStatTitles) {
       this.dom.accStatTitles.textContent = `${stats.titlesCount} / ${TITLE_CATALOG.length}`;
@@ -1921,23 +1921,23 @@ class WellPoopGame {
   }
 
   getStoryPassScore() {
-    return 1350; // B 級或以上先算過關並解鎖下一章！
+    return 1350; // B 級或以上先算過關並解鎖下一關！
   }
 
-  // 第一單元《普通香港人如廁日常》= 章節 index 0-9，規則完全唔變
+  // 第一章《普通香港人如廁日常》= 關卡 index 0-9，規則完全唔變
   // （隨機塞廁事件保留），保障玩家已分享分數公平。
   isUnit1Campaign() {
     return this.mode === 'campaign' && this.currentLevelIdx < 10;
   }
 
-  // 確定性塞喉規則適用：第二單元、每日、自由配搭、隨機、挑戰連結。
+  // 確定性塞喉規則適用：第二章、每日、自由配搭、隨機、挑戰連結。
   usesDeterministicClog() {
     return !this.isUnit1Campaign() &&
       ['campaign', 'daily', 'custom', 'random', 'challenge'].includes(this.mode);
   }
 
   // 自動斷開克數範圍：確定性塞喉模式入面香蕉收窄到 60–76g，
-  // 長 hold 唔夾斷通常過 58g 塞喉門檻；第一單元維持 38–76g 不變（公平）。
+  // 長 hold 唔夾斷通常過 58g 塞喉門檻；第一章維持 38–76g 不變（公平）。
   getBreakGramsRange(stool) {
     let minG = stool.minBreakGrams ?? 38;
     const maxG = stool.maxBreakGrams ?? 76;
@@ -1975,7 +1975,7 @@ class WellPoopGame {
   isStoryChapterUnlocked(idx) {
     if (idx <= 0) return true;
     if (idx === 10) {
-      // 第二單元解鎖條件：第一單元 10 章全部過關（B 級以上）
+      // 第二章解鎖條件：第一章 10 關全部過關（B 級以上）
       for (let i = 0; i < 10; i++) {
         if (!this.isStoryChapterPassed(i)) return false;
       }
@@ -1995,7 +1995,7 @@ class WellPoopGame {
       const cleared = typeof score === 'number' && score >= passScore;
       return {
         id: lvl.id,
-        chapter: lvl.chapter || `第 ${lvl.id} 章`,
+        chapter: lvl.chapter || `第 ${lvl.id} 關`,
         mood: lvl.storyMood || '🚽',
         cleared,
         score: typeof score === 'number' ? Math.round(score) : 0,
@@ -2039,7 +2039,7 @@ class WellPoopGame {
     const toilet = TOILET_DESIGNS[lvl.toilet];
     const depth = WATER_DEPTHS[lvl.waterDepth];
 
-    this.dom.storyChapterPill.textContent = `📖 ${lvl.chapter || `第 ${idx + 1} 章`}`;
+    this.dom.storyChapterPill.textContent = `📖 ${lvl.chapter || `第 ${idx + 1} 關`}`;
     this.dom.storyTimePlace.textContent = lvl.timePlace || '';
     this.dom.storyTitle.textContent = lvl.title.includes('·') ? lvl.title.split('·')[1].trim() : lvl.title;
     this.dom.storyMoodIcon.textContent = lvl.storyMood || stool.emoji;
@@ -2060,7 +2060,7 @@ class WellPoopGame {
     const bestScore = this.saveData.bestScores?.[lvl.id];
     const bestRank = this.saveData.bestRanks?.[lvl.id];
     if (bestRank && bestScore !== undefined) {
-      this.dom.storyBestRow.textContent = `🏆 今章最佳紀錄：${bestScore} 分（評級 ${bestRank}）`;
+      this.dom.storyBestRow.textContent = `🏆 今關最佳紀錄：${bestScore} 分（評級 ${bestRank}）`;
       this.dom.storyBestRow.classList.remove('hidden');
     } else {
       this.dom.storyBestRow.classList.add('hidden');
@@ -2393,7 +2393,7 @@ class WellPoopGame {
     this.quakeTriggerPct = 0.28 + Math.random() * 0.30;
 
     // 12 & 13. Flush-phase Easter eggs: Clogged Toilet (4.5%) & No Water (4%)
-    // 隨機塞廁事件只保留喺第一單元；其他模式改用確定性塞喉規則。
+    // 隨機塞廁事件只保留喺第一章；其他模式改用確定性塞喉規則。
     this.cloggedRoll = (this.isUnit1Campaign() && !this.toilet.isOpenSea && Math.random() < 0.045);
     this.cloggedTriggered = false;
     this.cloggedActive = false;
@@ -3974,7 +3974,7 @@ class WellPoopGame {
       return;
     }
 
-    // Trigger Ultra-Rare CLOGGED TOILET Easter egg mid-flush!（第一單元限定）
+    // Trigger Ultra-Rare CLOGGED TOILET Easter egg mid-flush!（第一章限定）
     // 確定性塞喉：屎太長卡住存水彎，要泵通，每泵一下扣 400 分。
     if (!this.cloggedTriggered && !this.noWaterTriggered && this.flushElapsed >= 0.55) {
       const detPumps = this.computeClogPumpsNeeded();
@@ -5731,7 +5731,7 @@ class WellPoopGame {
       this.dom.resNextRank.classList.remove('top-rank', 'locked-warn');
       if (this.mode === 'campaign' && !storyChapterPassed) {
         const gap = Math.max(1, passScore - sc.total);
-        this.dom.resNextRank.textContent = `🔒 需達 B 級（${passScore} 分）先可解鎖下一章（仲差 ${gap} 分）`;
+        this.dom.resNextRank.textContent = `🔒 需達 B 級（${passScore} 分）先可解鎖下一關（仲差 ${gap} 分）`;
         this.dom.resNextRank.classList.add('locked-warn');
       } else if (sc.nextRank) {
         const floorNote = sc.total < 0
@@ -5933,7 +5933,7 @@ class WellPoopGame {
     if (this.mode === 'campaign' && this.currentLevelIdx + 1 < CAMPAIGN_LEVELS.length) {
       if (storyChapterPassed) {
         this.dom.resNextBtn.classList.remove('hidden');
-        this.dom.resNextBtn.textContent = '下一章 →';
+        this.dom.resNextBtn.textContent = '下一關 →';
       } else {
         this.dom.resNextBtn.classList.add('hidden');
       }
@@ -5950,12 +5950,12 @@ class WellPoopGame {
     if (this.dom.resStoryFinaleBtn) {
       const st = this.getStoryStats();
       const showFinale = this.mode === 'campaign' && (st.isAllCleared || (storyChapterPassed && this.currentLevelIdx + 1 >= CAMPAIGN_LEVELS.length));
-      this.dom.resStoryFinaleBtn.textContent = `🏆 全 ${CAMPAIGN_LEVELS.length} 章通關！睇故事總分＆分享戰績圖`;
+      this.dom.resStoryFinaleBtn.textContent = `🏆 全 ${CAMPAIGN_LEVELS.length} 關通關！睇故事總分＆分享戰績圖`;
       this.dom.resStoryFinaleBtn.classList.toggle('hidden', !showFinale);
       if (showFinale) {
         this.dom.resStoryFinaleBtn.textContent = st.isAllCleared
-          ? `🏆 全 ${st.totalChapters} 章通關（總分 ${st.totalScore.toLocaleString()}）！分享故事總分圖`
-          : `📖 睇故事進度總分（${st.completedCount}/${st.totalChapters}章 · ${st.totalScore.toLocaleString()}分）`;
+          ? `🏆 全 ${st.totalChapters} 關通關（總分 ${st.totalScore.toLocaleString()}）！分享故事總分圖`
+          : `📖 睇故事進度總分（${st.completedCount}/${st.totalChapters}關 · ${st.totalScore.toLocaleString()}分）`;
       }
     }
 
@@ -7151,11 +7151,11 @@ class WellPoopGame {
 
     if (payload.type === 'story') {
       const st = this.getStoryStats(payload.unit || null);
-      const unitTitle = payload.unit === 2 ? '《旅行唔好痾塞酒店廁所》' : payload.unit === 1 ? '《普通香港人嘅如廁日常》' : '故事模式';
+      const unitTitle = payload.unit === 2 ? '第二章《旅行唔好痾塞酒店廁所》' : payload.unit === 1 ? '第一章《普通香港人嘅如廁日常》' : '故事模式';
       this.dom.uShareTitle.textContent = st.isAllCleared ? `🏆 ${unitTitle}全通關總分卡` : `📖 ${unitTitle}總分戰績卡`;
       this.dom.uShareSub.textContent = st.isAllCleared
-        ? '恭喜完成全部章節！一鍵分享總分俾朋友！'
-        : `目前已完成 ${st.completedCount} / ${st.totalChapters} 章，可以隨時分享進度同總分！`;
+        ? '恭喜完成全部關卡！一鍵分享總分俾朋友！'
+        : `目前已完成 ${st.completedCount} / ${st.totalChapters} 關，可以隨時分享進度同總分！`;
     } else if (payload.type === 'collection') {
       this.dom.uShareTitle.textContent = '🏅 整個稱號圖鑑戰績圖';
       this.dom.uShareSub.textContent = '一圖睇晒你嘅稱號收集進度同稀有勳章牆！';
@@ -7221,7 +7221,7 @@ class WellPoopGame {
 
     if (payload.type === 'story') {
       const st = this.getStoryStats(payload.unit || null);
-      const unitTitle = payload.unit === 2 ? '《旅行唔好痾塞酒店廁所》' : payload.unit === 1 ? '《普通香港人嘅如廁日常》' : '故事模式';
+      const unitTitle = payload.unit === 2 ? '第二章《旅行唔好痾塞酒店廁所》' : payload.unit === 1 ? '第一章《普通香港人嘅如廁日常》' : '故事模式';
       return `${who} ${unitTitle}拎咗 ${st.totalScore.toLocaleString()}分 (${st.overallRank})`;
     }
     if (payload.type === 'collection') {
@@ -7389,9 +7389,9 @@ class WellPoopGame {
 
   buildStoryTotalCardCanvas(unit = null) {
     const st = this.getStoryStats(unit);
-    const unitTitle = unit === 2 ? '《旅行唔好痾塞酒店廁所》' : '《普通香港人嘅如廁日常》';
+    const unitTitle = unit === 2 ? '第二章《旅行唔好痾塞酒店廁所》' : '第一章《普通香港人嘅如廁日常》';
     const { canvas, ctx, W, rr, fitText, drawCentered } = this.createCardCanvasBase(
-      st.isAllCleared ? `🏆 故事模式 · 全 ${st.totalChapters} 章通關` : `📖 故事模式 · ${st.completedCount}/${st.totalChapters} 章`
+      st.isAllCleared ? `🏆 故事模式 · 全 ${st.totalChapters} 關通關` : `📖 故事模式 · ${st.completedCount}/${st.totalChapters} 關`
     );
 
     const rankPalette = {
@@ -7441,8 +7441,8 @@ class WellPoopGame {
     ctx.fillText(' 總分', hx + sw + 4, 228);
 
     const statusLabel = st.isAllCleared
-      ? `🏆 全 ${st.totalChapters} 章通關！均分 ${st.avgScore} · 📖 香港如廁生活大師`
-      : `📖 已完成 ${st.completedCount} / ${st.totalChapters} 章 · 目前章均 ${st.avgScore} 分`;
+      ? `🏆 全 ${st.totalChapters} 關通關！均分 ${st.avgScore} · 📖 香港如廁生活大師`
+      : `📖 已完成 ${st.completedCount} / ${st.totalChapters} 關 · 目前每關平均 ${st.avgScore} 分`;
     const stFit = fitText(statusLabel, 710, 22, 16, '800');
     const stW = Math.min(750, ctx.measureText(stFit.text).width + 34);
     rr(hx, 256, stW, 40, 20);
@@ -7477,7 +7477,7 @@ class WellPoopGame {
       ctx.textAlign = 'left';
       ctx.font = '800 17px "PingFang HK", "Noto Sans TC", sans-serif';
       ctx.fillStyle = ch.cleared ? '#57534E' : '#94A3B8';
-      ctx.fillText(`${ch.mood} 第${ch.id}章`, cx + 12, cy + 25);
+      ctx.fillText(`${ch.mood} ${ch.id > 10 ? `第二章第${ch.id - 10}關` : `第一章第${ch.id}關`}`, cx + 12, cy + 25);
 
       if (ch.cleared) {
         const [c1] = rankPalette[ch.rank] || ['#64748B'];
