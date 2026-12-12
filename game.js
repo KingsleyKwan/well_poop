@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212y';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212z';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.2';
-const GAME_BUILD = '20261212y';
+const GAME_VERSION = 'v1.8.0-beta.3';
+const GAME_BUILD = '20261212z';
 
 class WellPoopGame {
   constructor() {
@@ -1266,6 +1266,9 @@ class WellPoopGame {
     this.renderDailyCard();
 
     // Story Mode: two unit cards, chapters collapsed by default, tap header to expand
+    // Clear previous render first — renderMenu runs on every menu open/tab switch,
+    // and appending without clearing duplicated the unit cards each time.
+    this.dom.campaignList.innerHTML = '';
     if (!this._unitExpanded) this._unitExpanded = { 1: false, 2: false };
     const passScore = this.getStoryPassScore();
     const unitDefs = [
