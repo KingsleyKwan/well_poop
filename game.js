@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212u';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212v';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.7.7-beta.1';
-const GAME_BUILD = '20261212u';
+const GAME_VERSION = 'v1.7.8-beta.1';
+const GAME_BUILD = '20261212v';
 
 class WellPoopGame {
   constructor() {
@@ -4457,8 +4457,8 @@ class WellPoopGame {
           // Cap how high the pile surface can be: volume collisions can
           // ratchet resting nodes upward frame by frame, and landing on a
           // runaway pile top would teleport pieces into the sky.
-          const pileTop = Math.max(this.pileTopAt(n.x, n.r), localWaterY - 64);
-          if (pileTop < localWaterY + 2 && n.y + n.r >= pileTop && n.vy >= 0) {
+          const pileTop = Math.max(this.pileTopAt(n.x, n.r), localWaterY - 64, pf.rimY + 16);
+          if (!this.toilet.isOpenSea && pileTop < localWaterY + 2 && n.y + n.r >= pileTop && n.vy >= 0) {
             n.y = pileTop - n.r;
             if (!n.pileLanded) {
               n.pileLanded = true;
