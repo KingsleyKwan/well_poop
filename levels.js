@@ -26,7 +26,7 @@ export const STOOL_TYPES = {
     wipesNeeded: 2,
     minBreakGrams: 38,
     maxBreakGrams: 76,
-    clogThresholdGrams: 55, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
+    clogThresholdGrams: 58, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
     randomBreakChance: 0.24,
   },
   pebbles: {
@@ -130,7 +130,7 @@ export const STOOL_TYPES = {
     wipesNeeded: 3,
     minBreakGrams: 75,
     maxBreakGrams: 140,
-    clogThresholdGrams: 55, // 塞喉門檻：最長一截達呢個克數先塞（0=永遠唔塞）
+    clogThresholdGrams: 50, // 巨蟒又粗又硬，門檻低過香蕉，較易塞喉
     randomBreakChance: 0.16,
   }
 };
