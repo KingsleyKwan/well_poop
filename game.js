@@ -4,10 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212c';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212j';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
+const GAME_VERSION = 'v1.7.0-beta.1';
+const GAME_BUILD = '20261212j';
 
 class WellPoopGame {
   constructor() {
@@ -256,6 +258,9 @@ class WellPoopGame {
     });
 
     this.cacheDom();
+    const versionEl = document.getElementById('game-version');
+    if (versionEl) versionEl.textContent = `${GAME_VERSION} · build ${GAME_BUILD}`;
+
     this.bindEvents();
     this.renderMenu();
     this.renderAccountUi();
@@ -749,6 +754,24 @@ class WellPoopGame {
     }
 
     // Result buttons
+    // Collapsible score-breakdown rows: tap a row to expand its full detail
+    const breakdownEl = document.querySelector('.score-breakdown');
+    if (breakdownEl) {
+      breakdownEl.addEventListener('click', (e) => {
+        const row = e.target.closest('.score-row');
+        if (!row || !breakdownEl.contains(row)) return;
+        const titleEl = row.querySelector('.row-title');
+        if (!titleEl || !titleEl.dataset.compact) return;
+        const expanded = row.classList.toggle('expanded');
+        titleEl.innerHTML = '';
+        titleEl.appendChild(document.createTextNode(expanded ? titleEl.dataset.full : titleEl.dataset.compact));
+        const chev = document.createElement('span');
+        chev.className = 'row-chev';
+        chev.textContent = '▸';
+        titleEl.appendChild(chev);
+      });
+    }
+
     this.dom.resRetryBtn.addEventListener('click', () => {
       this.sound.init();
       this.restartRound();
@@ -796,6 +819,13 @@ class WellPoopGame {
     this.dom.resMenuBtn.addEventListener('click', () => {
       this.openMenu();
     });
+
+    const resBackBtn = document.getElementById('res-back-btn');
+    if (resBackBtn) {
+      resBackBtn.addEventListener('click', () => {
+        this.openMenu();
+      });
+    }
 
     // Story Mode Pre-Chapter Briefing Modal events
     if (this.dom.storyStartBtn) {
@@ -3201,7 +3231,9 @@ class WellPoopGame {
     if (hasBidet) phases.push('bidet');
     phases.push('wipe', 'stand');
     if (!skipLid) phases.push('lid');
-    phases.push('ready_flush');
+    // Seaside has no final flush step: the waves carry stool away during
+    // play, so standing up is the last step.
+    if (!this.toilet.isOpenSea) phases.push('ready_flush');
 
     const effectivePhase =
       this.ritualPhase === 'no_paper' ? 'wipe' :
@@ -3249,16 +3281,17 @@ class WellPoopGame {
     if (this.dom.stepLid && this.dom.stepLid.previousElementSibling) {
       this.dom.stepLid.previousElementSibling.classList.toggle('hidden', skipLid);
     }
-    setStep(this.dom.stepFlush, 'ready_flush');
-    if (this.dom.stepFlush) {
+    setStep(this.dom.stepFlush, 'ready_flush', Boolean(this.toilet.isOpenSea));
+    if (this.dom.stepFlush && this.dom.stepFlush.previousElementSibling) {
+      this.dom.stepFlush.previousElementSibling.classList.toggle('hidden', Boolean(this.toilet.isOpenSea));
+    }
+    if (this.dom.stepFlush && !this.toilet.isOpenSea) {
       const fNum = stepNum('ready_flush');
       if (this.ritualPhase === 'no_water') {
         this.dom.stepFlush.textContent = '🚱 無水！';
         this.dom.stepFlush.classList.add('alert');
       } else if (this.toilet.needsBucketFlush) {
         this.dom.stepFlush.textContent = `${fNum}🪣 倒水沖`;
-      } else if (this.toilet.isOpenSea) {
-        this.dom.stepFlush.textContent = `${fNum}🌊 退潮走`;
       } else if (this.toilet.isPortaPotty) {
         this.dom.stepFlush.textContent = `${fNum}🏃 衝去起跑`;
       } else {
@@ -3333,11 +3366,6 @@ class WellPoopGame {
         btn.textContent = '🪣 拎紅膠桶倒水沖廁！';
         btn.classList.add('step-bucket-btn');
         this.dom.hudTip.textContent = '🪣 拎起紅膠桶倒水沖廁！';
-      } else if (this.toilet.isOpenSea) {
-        this.dom.ritualDesc.textContent = '🌊 企起身啦！交畀海浪退潮帶走大自然嘅禮物～';
-        btn.textContent = '🌊 睇海浪退潮收工！';
-        btn.classList.add('step-flush-btn');
-        this.dom.hudTip.textContent = '🌊 準備等海浪帶走作品！';
       } else if (this.toilet.isPortaPotty) {
         this.dom.ritualDesc.textContent = '🏃‍♂️ 流動廁所唔使沖水！快啲推門出去趕馬拉松起跑！';
         btn.textContent = '🏃‍♂️ 推門衝去起跑線！';
@@ -3474,6 +3502,21 @@ class WellPoopGame {
       this.standingTarget = 1;
       this.sound.playStandUp();
       this.addFloatingText(pf.nozzleX + 24, pf.rimY - 36, '🧍 企起身拉好褲！', '#10B981');
+      if (this.toilet.isOpenSea) {
+        // Seaside: standing up is the final step — the waves have been
+        // carrying everything away to the left all along.
+        this.flushing = true;
+        this.ritualPhase = 'flushing';
+        this.flushProgress = 0;
+        this.flushElapsed = 0;
+        this.flushStreamParticles = [];
+        if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
+        this.dom.hudTip.textContent = '🌊 海浪慢慢帶走作品，收工！';
+        this.addFloatingText(pf.nozzleX, pf.waterY - 18, '🌊 海浪帶走啦，拜拜～', '#0284C7');
+        const previewScore = this.computeScore();
+        this.sound.playFlushAndWin(previewScore.total >= 1350);
+        return;
+      }
       if (this.toilet.posture === 'squat' || this.toilet.needsBucketFlush) {
         this.ritualPhase = 'ready_flush';
       } else {
@@ -3749,6 +3792,19 @@ class WellPoopGame {
   }
 
   updateFlushPhysics(dt, pf) {
+    // Seaside: no flush step — waves keep drifting everything left, then results.
+    if (this.toilet.isOpenSea) {
+      this.flushElapsed += dt;
+      this.updateWater(dt);
+      this.updateParticles(dt, pf);
+      this.updateFallingPieces(dt, pf);
+      if (this.flushElapsed >= 1.2) {
+        this.flushing = false;
+        this.showResults();
+      }
+      return;
+    }
+
     // Marathon portable toilet has no flush pipe: quick sprint finish!
     if (this.toilet.isPortaPotty) {
       this.flushElapsed += dt;
@@ -3944,7 +4000,7 @@ class WellPoopGame {
     // Compute net driving pressure. Auto-pressure (spicy) is gated by the
     // left hand: a narrow gate holds the pressure back, a wide gate lets it
     // jet — so the left slider is a real speed control, not just on/off.
-    const gateFactor = stool.autoPressure > 0 ? 0.30 + 0.70 * openRatio : 1;
+    const gateFactor = stool.autoPressure > 0 ? 0.45 + 0.55 * openRatio : 1;
     const autoWave = stool.autoPressure > 0
       ? stool.autoPressure * (0.72 + 0.28 * Math.sin(this.elapsed * 3.8)) * gateFactor
       : 0;
@@ -3955,7 +4011,22 @@ class WellPoopGame {
 
     const canExtrude = this.aperture > Math.max(0.08, stool.minAperture * 0.55) && netDrive > 0.04;
 
-    if (canExtrude) {
+    // Spicy spray mode: diarrhoea needs no effort — left hand alone flows as
+    // a strand. Add even a little right-hand force and it stops being a
+    // strand: it fans out as a watery spray.
+    const spraying = stool.autoPressure > 0.3 && effectivePush > 0.52;
+    if (canExtrude && spraying) {
+      if (this.activePiece && this.activePiece.nodes.length > 0) {
+        this.detachActivePiece(false, true);
+      }
+      this.sound.playExtrudeTick(this.aperture, effectivePush);
+      const excess = effectivePush - 0.52;
+      this.sprayAccum = (this.sprayAccum || 0) + (26 + excess * 190) * dt;
+      while (this.sprayAccum >= 1 && this.remainingGrams > 0.1) {
+        this.sprayAccum -= 1;
+        this.spawnFanSpray(pf, effectivePush);
+      }
+    } else if (canExtrude) {
       // Extrusion speed in px/sec
       const speedPx = (48 + netDrive * 230) * stool.extrudeSpeed * (0.55 + openRatio * 0.75);
       // Radius of extruded segment determined directly by left aperture!
@@ -4120,7 +4191,7 @@ class WellPoopGame {
         const randomFracture =
           count >= 4 &&
           this.activePiece.grams >= minG * 0.58 &&
-          Math.random() < (stool.randomBreakChance ?? 0.24) * (0.14 + effectivePush * 0.14);
+          Math.random() < (stool.randomBreakChance ?? 0.24) * (0.30 + effectivePush * 0.30) * (1.2 - (stool.cohesion ?? 0.7));
 
         if (hitSegmentLimit || randomFracture) {
           this.detachActivePiece(false, true);
@@ -4167,6 +4238,35 @@ class WellPoopGame {
         buoyOffset: (Math.random() - 0.5) * 0.08,
         driftDir: spreadVx >= 0 ? 1 : -1,
       }]
+    });
+  }
+
+  // One droplet of the spicy fan spray: small, fast, spread over ±35°.
+  spawnFanSpray(pf, push) {
+    const r = 3.0 + Math.random() * 1.9;
+    const grams = Math.min(this.remainingGrams, r * r * 0.024 * this.stool.baseDensity * 2.2);
+    if (grams <= 0) return;
+    this.outputGrams += grams;
+    this.remainingGrams = Math.max(0, this.targetGrams - this.outputGrams);
+    const ang = (Math.random() * 2 - 1) * 0.62;
+    const speed = 300 + push * 260 + Math.random() * 90;
+    this.fallingPieces.push({
+      stool: this.stool,
+      grams,
+      spray: true,
+      pieceBuoy: (this.stool.buoyancy ?? 1.0) + (Math.random() - 0.5) * 0.08,
+      nodes: [{
+        x: pf.nozzleX + (Math.random() - 0.5) * 6,
+        y: pf.nozzleY + 6,
+        vx: Math.sin(ang) * speed,
+        vy: Math.cos(ang) * speed,
+        r,
+        inWater: false,
+        splashed: false,
+        tappedShelf: false,
+        buoyOffset: (Math.random() - 0.5) * 0.08,
+        driftDir: ang >= 0 ? 1 : -1,
+      }],
     });
   }
 
@@ -4258,6 +4358,11 @@ class WellPoopGame {
 
   updateFallingPieces(dt, pf) {
     const gravity = 760 * this.stool.gravityScale;
+
+    // Dissolved spray droplets leave the bowl
+    if (this.fallingPieces.some((p) => p.dissolveAt)) {
+      this.fallingPieces = this.fallingPieces.filter((p) => !(p.dissolveAt && this.elapsed > p.dissolveAt));
+    }
 
     // Snapshot settled pile nodes (already in water) for pile-landing checks
     this._pileNodes = [];
@@ -4583,6 +4688,12 @@ class WellPoopGame {
     }
     if (piece.diveResult) return piece.diveResult;
 
+    // Fan-spray droplets are watery: never a rip entry, always splashy.
+    if (piece.spray) {
+      piece.diveResult = { diveScore: 3.0, isRip: false, isCannonball: false, splashMult: 1.15 };
+      return piece.diveResult;
+    }
+
     const nodes = piece.nodes || [leadNode];
     const tipR = leadNode.r;
     let maxR = tipR;
@@ -4646,6 +4757,8 @@ class WellPoopGame {
     if (this.toilet && this.toilet.isDryPit) return;
     if (node.splashed) return;
     node.splashed = true;
+    // Watery spray droplets dissolve shortly after hitting the water
+    if (piece && piece.spray) piece.dissolveAt = this.elapsed + 0.9;
 
     const firstNodeOfPiece = piece && !piece.diveEvaluated;
     const dive = this.evaluateDiveEntry(piece, node, entryVy);
@@ -4674,7 +4787,7 @@ class WellPoopGame {
 
     // Olympic Rip Entry celebration: requires substantial piece mass (anti-chop-farming)!
     // Attached continuous pieces are still growing so they qualify live; final mass is verified in computeScore().
-    const minRipGrams = this.stool.pelletMode ? 6 : 24;
+    const minRipGrams = this.stool.pelletMode ? 6 : ((this.stool.cohesion ?? 0.7) < 0.3 ? 8 : 24);
     const isStillAttached = piece === this.activePiece;
     const isSubstantialNow = piece && (
       piece.grams >= minRipGrams ||
@@ -4997,7 +5110,7 @@ class WellPoopGame {
 
     // Mass-Weighted Olympic Rip Entry Scoring (Anti-Chop-Farming!):
     // Scores QUALITY & COVERAGE across total pooped mass rather than counting tiny chopped pieces!
-    const minRipGrams = this.stool && this.stool.pelletMode ? 6 : 24;
+    const minRipGrams = this.stool && this.stool.pelletMode ? 6 : ((this.stool && (this.stool.cohesion ?? 0.7) < 0.3) ? 8 : 24);
     let totalDiveGrams = 0;
     let weightedDiveSum = 0;
     let ripQualifiedGrams = 0;
@@ -5596,6 +5709,8 @@ class WellPoopGame {
         this.dom.resFalseStartRow.classList.add('hidden');
       }
     }
+
+    this.setupCompactScoreRows(sc);
 
     // Actionable next-run coaching tip tailored to the exact reason points were lost (or mastered!)
     if (this.dom.resNextTip) {
@@ -6522,6 +6637,37 @@ class WellPoopGame {
     }
 
     return canvas;
+  }
+
+  // Compact score rows: one short line each (icon + key value), tap to expand
+  // the full title + explanation. Full text stays in the row-sub detail.
+  setupCompactScoreRows(sc) {
+    const elapsedSecStr = (sc.elapsedCs / 100).toFixed(2);
+    const savedSecStr = (Math.max(0, sc.savedCs) / 100).toFixed(2);
+    const setCompact = (rowEl, compact, full) => {
+      if (!rowEl) return;
+      const titleEl = rowEl.querySelector('.row-title');
+      if (!titleEl) return;
+      titleEl.dataset.full = full;
+      titleEl.dataset.compact = compact;
+      rowEl.classList.remove('expanded');
+      titleEl.innerHTML = '';
+      titleEl.appendChild(document.createTextNode(compact));
+      const chev = document.createElement('span');
+      chev.className = 'row-chev';
+      chev.textContent = '▸';
+      titleEl.appendChild(chev);
+    };
+    const rowOf = (el) => (el ? el.closest('.score-row') : null);
+    const titleText = (el) => (el ? el.textContent.trim() : '');
+    setCompact(rowOf(this.dom.resTimeVal), `⏱️ ${elapsedSecStr}s`, '⏱️ 達標時間分');
+    setCompact(this.dom.resSpeedBonusRow, `⚡ 快${savedSecStr}s`, '⚡ 快過達標額外加分');
+    setCompact(rowOf(this.dom.resVolVal), `💩 ${Math.round(this.outputGrams)}g（${Math.round(sc.volRatio * 100)}%）`, '💩 排出份量');
+    setCompact(this.dom.resSplashRow, this.splashHits === 0 ? '💧 零彈中' : `💧 彈中${this.splashHits}次`, '💧 防濺水花分');
+    setCompact(this.dom.resRipRow, sc.isDryLandingMode ? '🎯 乾平台' : `🏅 ${sc.avgDiveScore.toFixed(1)}/10`, titleText(this.dom.resRipTitle) || '🏅 跳水壓水表現');
+    setCompact(this.dom.resBonusRow, '✨ 零水花獎', '✨ 零水花完美大師獎');
+    setCompact(this.dom.resEggRow, '✨ 隱藏彩蛋', titleText(this.dom.resEggTitle) || '✨ 隱藏惡趣味彩蛋！');
+    setCompact(this.dom.resFalseStartRow, '🎨 偷步！', titleText(this.dom.resFalseStartTitle) || '🎨 偷步搶跑重罰！');
   }
 
   renderScorecardImagePreview() {
