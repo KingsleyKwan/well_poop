@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212p';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212q';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.7.3';
-const GAME_BUILD = '20261212p';
+const GAME_VERSION = 'v1.7.4-beta.1';
+const GAME_BUILD = '20261212q';
 
 class WellPoopGame {
   constructor() {
@@ -4627,6 +4627,16 @@ class WellPoopGame {
         const n = e.node;
         // Never let stacking physics launch a piece skyward
         if (n.vy < -240) n.vy = -240;
+        // In-water nodes can never be pushed above the surface by stacking:
+        // without this cap the collision pass ratchets floating stool up
+        // onto the pier/plank until the whole strand hangs in the air.
+        if (n.inWater) {
+          const ceilY = pf.waterY - n.r * 0.5;
+          if (n.y < ceilY) {
+            n.y = ceilY;
+            if (n.vy < 0) n.vy = 0;
+          }
+        }
         if (!n.inWater) this.collideNodeWithShelf(n, pf, 0.016);
         this.collideNodeWithWalls(n, pf);
         const floorY = pf.basinBottomY - n.r - 2;
