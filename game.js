@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ad';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ae';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.7';
-const GAME_BUILD = '20261212ad';
+const GAME_VERSION = 'v1.8.0-beta.8';
+const GAME_BUILD = '20261212ae';
 
 class WellPoopGame {
   constructor() {
@@ -1911,9 +1911,12 @@ class WellPoopGame {
     if (!this.toilet || this.toilet.isOpenSea || this.toilet.isDryPit || this.toilet.isPortaPotty) return 0;
     const cohesion = this.stool?.cohesion ?? 0.7;
     if (cohesion < 0.30) return 0;
+    // 門檻 27：常 hold 唔夾斷，自然斷開嘅最長一截（香蕉約 46-73g、
+    // 雪糕約 28-48g、巨蟒約 96g+）必定過門檻塞喉；勤夾斷（香蕉每截
+    // 約 22g 以下）唔塞。舊門檻 70 太高，常 hold 都觸發唔到。
     const effective = (this.longestStreakGrams || 0) * (0.5 + cohesion);
-    if (effective < 70) return 0;
-    return Math.min(5, 2 + Math.floor((effective - 70) / 30));
+    if (effective < 27) return 0;
+    return Math.min(5, 2 + Math.floor((effective - 27) / 20));
   }
 
   isStoryChapterPassed(idx) {
