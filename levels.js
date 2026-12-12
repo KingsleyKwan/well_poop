@@ -710,7 +710,7 @@ export const CAMPAIGN_LEVELS = [
     targetGrams: 200,
     parTime: 14,
     timeLimit: 50,
-    tip: '軟屎沖得斷較唔易塞，但太長一樣卡彎，夾斷分段最穩陣！'
+    tip: '軟屎沖得斷，唔會塞喉！呢章唔使驚塞，專心控制水花同時間就得。'
   },
   {
     id: 14,

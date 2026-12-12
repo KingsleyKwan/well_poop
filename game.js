@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212aj';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ak';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.13';
-const GAME_BUILD = '20261212aj';
+const GAME_VERSION = 'v1.8.0-beta.14';
+const GAME_BUILD = '20261212ak';
 
 class WellPoopGame {
   constructor() {
@@ -1902,6 +1902,15 @@ class WellPoopGame {
   usesDeterministicClog() {
     return !this.isUnit1Campaign() &&
       ['campaign', 'daily', 'custom', 'random', 'challenge'].includes(this.mode);
+  }
+
+  // 自動斷開克數範圍：確定性塞喉模式入面香蕉收窄到 60–76g，
+  // 長 hold 唔夾斷通常過 58g 塞喉門檻；第一單元維持 38–76g 不變（公平）。
+  getBreakGramsRange(stool) {
+    let minG = stool.minBreakGrams ?? 38;
+    const maxG = stool.maxBreakGrams ?? 76;
+    if (stool.id === 'banana' && this.usesDeterministicClog()) minG = Math.max(minG, 60);
+    return { minG, maxG };
   }
 
   // 屎太長＋太硬卡住 S 型存水彎：軟屎沖得斷唔塞；
@@ -4160,8 +4169,7 @@ class WellPoopGame {
 
       // Push existing nodes in active piece downward
       if (!this.activePiece) {
-        const minG = stool.minBreakGrams ?? 38;
-        const maxG = stool.maxBreakGrams ?? 76;
+        const { minG, maxG } = this.getBreakGramsRange(stool);
         this.activePiece = {
           nodes: [],
           grams: 0,
@@ -4311,7 +4319,7 @@ class WellPoopGame {
         }
 
         // Realistic random natural breakage: real stool segments naturally instead of one infinite rope!
-        const minG = stool.minBreakGrams ?? 38;
+        const { minG } = this.getBreakGramsRange(stool);
         const hitSegmentLimit = count >= 4 && this.activePiece.grams >= (this.activePiece.targetBreakGrams || 65);
         const randomFracture =
           count >= 4 &&
