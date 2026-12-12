@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212m';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212n';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.7.2-beta.1';
-const GAME_BUILD = '20261212m';
+const GAME_VERSION = 'v1.7.2';
+const GAME_BUILD = '20261212n';
 
 class WellPoopGame {
   constructor() {
