@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212aa';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ab';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.4';
-const GAME_BUILD = '20261212aa';
+const GAME_VERSION = 'v1.8.0-beta.5';
+const GAME_BUILD = '20261212ab';
 
 class WellPoopGame {
   constructor() {
@@ -4543,6 +4543,7 @@ class WellPoopGame {
           // A pile-resting node must actually be supported from below by
           // water/pile nodes; otherwise the pile is a self-sustaining
           // structure hovering in mid-air — clear the flag and let it fall.
+          let directSupport = false;
           if (n.pileLanded) {
             let supported = false;
             for (const pn of this._pileNodes) {
@@ -4551,7 +4552,11 @@ class WellPoopGame {
               const dy = pn.y - n.y;
               if (Math.abs(pn.x - n.x) < sumR * 0.9 && dy > sumR * 0.4 && dy < sumR * 2.2) {
                 supported = true;
-                break;
+              }
+              // Directly underneath: real load-bearing support, not just
+              // a neighbour at the side holding up an arch/bridge.
+              if (Math.abs(pn.x - n.x) < n.r && dy > n.r * 0.5 && dy < sumR * 1.15) {
+                directSupport = true;
               }
             }
             if (!supported) n.pileLanded = false;
@@ -4569,6 +4574,12 @@ class WellPoopGame {
             }
             n.vy = Math.min(n.vy * 0.2, 30);
             n.vx *= 0.7;
+            // Slump: a pile node with nothing directly underneath creeps
+            // down under its own weight instead of bridging over a hole.
+            if (!directSupport) {
+              n.y += 34 * dt;
+              n.vy = Math.max(n.vy, 26);
+            }
           } else if (n.y + n.r * 0.25 >= localWaterY && overPool) {
             // Enter water?
             n.inWater = true;
@@ -4633,8 +4644,11 @@ class WellPoopGame {
           const dist = Math.hypot(dx, dy) || 0.001;
           const target = Math.max(5.5, (a.r + b.r) * 0.56);
           const diff = (dist - target) / dist;
-          const corrX = dx * diff * 0.45;
-          const corrY = dy * diff * 0.45;
+          // Pile-resting chains are soft: full stiffness holds arches up
+          // like a bridge; weaker correction lets them slump into water.
+          const stiff = (a.pileLanded || b.pileLanded) ? 0.20 : 0.45;
+          const corrX = dx * diff * stiff;
+          const corrY = dy * diff * stiff;
           a.x += corrX;
           a.y += corrY;
           b.x -= corrX;
@@ -4704,10 +4718,14 @@ class WellPoopGame {
 
           const pen = (minDist - dist) * 0.52;
           if (ea.movable && eb.movable) {
+            // Above the waterline, pile nodes spread sideways instead of
+            // jacking each other up into an arch: damp upward pushes.
+            const upDampA = (a.pileLanded && ny > 0) ? 0.25 : 1;
+            const upDampB = (b.pileLanded && ny < 0) ? 0.25 : 1;
             a.x -= nx * pen;
-            a.y -= ny * pen;
+            a.y -= ny * pen * upDampA;
             b.x += nx * pen;
-            b.y += ny * pen;
+            b.y += ny * pen * upDampB;
             // Dampen relative velocity slightly so stacks settle peacefully without jitter
             a.vx -= nx * pen * 1.4;
             a.vy -= ny * pen * 1.4;
