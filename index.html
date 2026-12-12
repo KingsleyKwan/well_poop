@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261212al" />
+  <link rel="stylesheet" href="./style.css?v=20261212am" />
 </head>
 <body>
   <main id="app-shell">
@@ -496,6 +496,35 @@
       </div>
     </section>
 
+
+    <!-- Unit 2 Ch.1 Clog Warning Modal (塞喉提示) -->
+    <section id="clog-warning-modal" class="titles-modal clog-warning-modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="clog-warning-title" aria-describedby="clog-warning-text">
+      <div class="titles-card clog-warning-card">
+        <h2 id="clog-warning-title" class="clog-warning-title">🪠 小心塞喉！</h2>
+        <svg class="clog-diagram" viewBox="0 0 320 190" role="img" aria-label="圖示：一截太長太硬嘅屎卡住馬桶存水彎，沖唔走，要用泵通返">
+          <rect x="34" y="18" width="52" height="62" rx="8" fill="#E0F2FE" stroke="#0369A1" stroke-width="3"/>
+          <path d="M70 78 L196 78 L178 116 Q172 132 150 132 L104 132 Q84 132 78 112 Z" fill="#FFFFFF" stroke="#0369A1" stroke-width="3"/>
+          <path d="M84 94 L184 94 L174 112 L94 112 Z" fill="#7DD3FC" opacity="0.75"/>
+          <path d="M126 132 L126 152 Q126 172 148 172 L168 172 Q190 172 190 152 L190 140 Q190 124 206 124 L262 124" fill="none" stroke="#94A3B8" stroke-width="17" stroke-linecap="round"/>
+          <path d="M126 132 L126 152 Q126 172 148 172 L168 172 Q190 172 190 152 L190 140 Q190 124 206 124 L262 124" fill="none" stroke="#E2E8F0" stroke-width="11" stroke-linecap="round"/>
+          <path d="M132 104 Q130 140 146 158 Q162 174 182 160 Q196 150 194 132" fill="none" stroke="#92400E" stroke-width="13" stroke-linecap="round"/>
+          <path d="M132 104 Q130 140 146 158 Q162 174 182 160" fill="none" stroke="#B45309" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 9"/>
+          <circle cx="212" cy="158" r="17" fill="#FEF2F2" stroke="#DC2626" stroke-width="3.5"/>
+          <path d="M203 149 L221 167 M221 149 L203 167" stroke="#DC2626" stroke-width="4" stroke-linecap="round"/>
+          <path d="M238 52 L238 92" stroke="#92400E" stroke-width="6" stroke-linecap="round"/>
+          <path d="M218 116 Q238 92 258 116 L252 126 L224 126 Z" fill="#DC2626"/>
+          <path d="M196 70 Q220 58 232 66" fill="none" stroke="#DC2626" stroke-width="3" marker-end="url(#clog-arrow)"/>
+          <defs><marker id="clog-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#DC2626"/></marker></defs>
+          <text x="104" y="52" font-size="13" font-weight="800" fill="#92400E">一截太長太硬</text>
+          <text x="118" y="188" font-size="12" font-weight="800" fill="#475569">卡住存水彎</text>
+          <text x="252" y="146" font-size="12" font-weight="800" fill="#DC2626">沖唔走！</text>
+        </svg>
+        <p id="clog-warning-text" class="clog-warning-text">一截屎太長太硬，會卡住存水彎沖唔走，要泵先通到（每泵 −400 分）。記得夾斷分段痾！</p>
+        <button id="clog-warning-confirm-btn" class="primary-cta clog-warning-confirm-btn" type="button">確定，開始今章</button>
+        <button id="clog-warning-back-btn" class="text-link-btn" type="button">返回</button>
+      </div>
+    </section>
+
     <!-- Title Collection Modal (稱號圖鑑) -->
     <section id="titles-modal" class="titles-modal hidden" role="dialog" aria-modal="true" aria-label="稱號圖鑑">
       <div class="titles-card">
@@ -771,9 +800,9 @@
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
 
-  <script type="module" src="./stats.js?v=20261212al"></script>
-  <script type="module" src="./game.js?v=20261212al"></script>
-  <script type="module" src="./poll.js?v=20261212al"></script>
-  <script type="module" src="./leaderboard.js?v=20261212al"></script>
+  <script type="module" src="./stats.js?v=20261212am"></script>
+  <script type="module" src="./game.js?v=20261212am"></script>
+  <script type="module" src="./poll.js?v=20261212am"></script>
+  <script type="module" src="./leaderboard.js?v=20261212am"></script>
 </body>
 </html>

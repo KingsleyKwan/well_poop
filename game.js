@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212al';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212am';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.15';
-const GAME_BUILD = '20261212al';
+const GAME_VERSION = 'v1.8.0-beta.16';
+const GAME_BUILD = '20261212am';
 
 class WellPoopGame {
   constructor() {
@@ -554,6 +554,9 @@ class WellPoopGame {
       storyBestRow: document.getElementById('story-best-row'),
       storyStartBtn: document.getElementById('story-start-btn'),
       storyBackBtn: document.getElementById('story-back-btn'),
+      clogWarningModal: document.getElementById('clog-warning-modal'),
+      clogWarningConfirmBtn: document.getElementById('clog-warning-confirm-btn'),
+      clogWarningBackBtn: document.getElementById('clog-warning-back-btn'),
 
       // Title Collection Modal
       openTitlesBtn: document.getElementById('open-titles-btn'),
@@ -862,8 +865,36 @@ class WellPoopGame {
       this.dom.storyStartBtn.addEventListener('click', () => {
         this.sound.init();
         const idx = this.pendingStoryIdx ?? 0;
+        // Unit 2 Chapter 1: every time, show the clog warning diagram first;
+        // the round only starts after the player taps 確定.
+        if (CAMPAIGN_LEVELS[idx]?.id === 11 && this.dom.clogWarningModal) {
+          this.dom.clogWarningModal.classList.remove('hidden');
+          this.dom.clogWarningConfirmBtn?.focus();
+          return;
+        }
         this.closeStoryBriefing();
         this.startCampaignLevel(idx);
+      });
+    }
+    if (this.dom.clogWarningConfirmBtn) {
+      this.dom.clogWarningConfirmBtn.addEventListener('click', () => {
+        this.sound.init();
+        const idx = this.pendingStoryIdx ?? 0;
+        this.dom.clogWarningModal?.classList.add('hidden');
+        this.closeStoryBriefing();
+        this.startCampaignLevel(idx);
+      });
+    }
+    if (this.dom.clogWarningBackBtn) {
+      this.dom.clogWarningBackBtn.addEventListener('click', () => {
+        this.dom.clogWarningModal?.classList.add('hidden');
+      });
+    }
+    if (this.dom.clogWarningModal) {
+      this.dom.clogWarningModal.addEventListener('click', (e) => {
+        if (e.target === this.dom.clogWarningModal) {
+          this.dom.clogWarningModal.classList.add('hidden');
+        }
       });
     }
     if (this.dom.closeStoryBtn) {
@@ -1512,6 +1543,7 @@ class WellPoopGame {
     this.dom.resultModal.classList.add('hidden');
     if (this.dom.titlesModal) this.dom.titlesModal.classList.add('hidden');
     if (this.dom.storyModal) this.dom.storyModal.classList.add('hidden');
+    if (this.dom.clogWarningModal) this.dom.clogWarningModal.classList.add('hidden');
     if (this.dom.uShareModal) this.dom.uShareModal.classList.add('hidden');
     if (this.dom.guideModal) this.dom.guideModal.classList.add('hidden');
     if (this.dom.accountModal) this.dom.accountModal.classList.add('hidden');
