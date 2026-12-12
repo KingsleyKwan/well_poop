@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212ak';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212al';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.0-beta.14';
-const GAME_BUILD = '20261212ak';
+const GAME_VERSION = 'v1.8.0-beta.15';
+const GAME_BUILD = '20261212al';
 
 class WellPoopGame {
   constructor() {
@@ -4331,11 +4331,19 @@ class WellPoopGame {
           break;
         }
 
-        // Weight break check if hanging freely in air
+        // Weight break check if hanging freely in air.
+        // Deterministic clog modes: banana breaks by grams (targetBreakGrams
+        // 60-76g) instead of the node cap — at small aperture 22 nodes is
+        // only ~28-46g, which would detach before the 58g clog threshold.
+        // Random fracture above stays as-is; Unit 1 keeps the node cap.
         const lowestNode = this.activePiece.nodes[0];
         const supported = lowestNode && (lowestNode.inWater || lowestNode.tappedShelf || lowestNode.settledDry);
         const maxHangingNodes = Math.floor(5 + stool.cohesion * 24);
-        if (!supported && count >= maxHangingNodes) {
+        const bananaByGrams = stool.id === 'banana' && this.usesDeterministicClog();
+        const weightBreak = bananaByGrams
+          ? this.activePiece.grams >= (this.activePiece.targetBreakGrams || 65)
+          : count >= maxHangingNodes;
+        if (!supported && weightBreak) {
           this.detachActivePiece(false, true);
           break;
         }
