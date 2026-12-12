@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212q';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212s';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.7.4-beta.1';
-const GAME_BUILD = '20261212q';
+const GAME_VERSION = 'v1.7.5-beta.1';
+const GAME_BUILD = '20261212s';
 
 class WellPoopGame {
   constructor() {
@@ -3047,7 +3047,7 @@ class WellPoopGame {
     if (ebbSpeed > 4) {
       for (const piece of this.fallingPieces) {
         for (const n of piece.nodes) {
-          if (n.inWater) {
+          if (n.inWater || n.pileLanded) {
             n.vx -= ebbSpeed * dt * 1.7;
             if (n.vx < -70) n.vx = -70; // cap drift speed
           }
@@ -4630,8 +4630,10 @@ class WellPoopGame {
         // In-water nodes can never be pushed above the surface by stacking:
         // without this cap the collision pass ratchets floating stool up
         // onto the pier/plank until the whole strand hangs in the air.
-        if (n.inWater) {
-          const ceilY = pf.waterY - n.r * 0.5;
+        if (n.inWater || n.pileLanded) {
+          // Floating/pile-resting nodes stay at the water: in-water nodes
+          // at the surface, pile nodes at most a modest pile height above.
+          const ceilY = n.inWater ? pf.waterY - n.r * 0.5 : pf.waterY - 70;
           if (n.y < ceilY) {
             n.y = ceilY;
             if (n.vy < 0) n.vy = 0;
