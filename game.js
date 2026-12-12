@@ -4,12 +4,12 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212s';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212t';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.7.5-beta.1';
-const GAME_BUILD = '20261212s';
+const GAME_VERSION = 'v1.7.6-beta.1';
+const GAME_BUILD = '20261212t';
 
 class WellPoopGame {
   constructor() {
@@ -4633,7 +4633,7 @@ class WellPoopGame {
         if (n.inWater || n.pileLanded) {
           // Floating/pile-resting nodes stay at the water: in-water nodes
           // at the surface, pile nodes at most a modest pile height above.
-          const ceilY = n.inWater ? pf.waterY - n.r * 0.5 : pf.waterY - 70;
+          const ceilY = n.inWater ? pf.waterY - n.r * 0.5 : Math.max(pf.waterY - 70, pf.rimY + 16);
           if (n.y < ceilY) {
             n.y = ceilY;
             if (n.vy < 0) n.vy = 0;
