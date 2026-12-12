@@ -4,7 +4,7 @@
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
 import { SoundEngine } from './audio.js';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212h';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212i';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 
 const STORAGE_KEY = 'well_poop_save_v1';
@@ -814,6 +814,13 @@ class WellPoopGame {
     this.dom.resMenuBtn.addEventListener('click', () => {
       this.openMenu();
     });
+
+    const resBackBtn = document.getElementById('res-back-btn');
+    if (resBackBtn) {
+      resBackBtn.addEventListener('click', () => {
+        this.openMenu();
+      });
+    }
 
     // Story Mode Pre-Chapter Briefing Modal events
     if (this.dom.storyStartBtn) {
