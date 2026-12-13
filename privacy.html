@@ -19,11 +19,13 @@
     body {
       margin: 0;
       padding: 24px 16px 48px;
-      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang HK", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Noto Sans JP", "PingFang HK", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.7;
     }
+    html[lang="ja"] body { font-family: -apple-system, BlinkMacSystemFont, "Noto Sans JP", "Noto Sans TC", sans-serif; }
+    html[lang="en"] body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Noto Sans TC", sans-serif; }
     .wrap {
       max-width: 720px;
       margin: 0 auto;
@@ -50,10 +52,70 @@
       font-size: 14px;
     }
     hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+    .lang-switch {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .lang-switch button {
+      border: 1.5px solid var(--border);
+      background: #FFFDF9;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lang-switch button[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .lang-block[hidden] { display: none; }
   </style>
+  <script>
+    // Same language priority as the game: saved choice (localStorage well_poop_lang) > URL ?lang= > Cantonese.
+    // Runs before paint to avoid a flash of the wrong language.
+    (function () {
+      var aliases = { 'zh-hk':'zh-HK', zh:'zh-HK', 'zh-tw':'zh-HK', 'zh-hant':'zh-HK', cantonese:'zh-HK', yue:'zh-HK',
+        ja:'ja', jp:'ja', japanese:'ja', en:'en', 'en-us':'en', 'en-gb':'en', english:'en' };
+      function norm(raw) {
+        if (!raw) return null;
+        var k = String(raw).trim().toLowerCase();
+        return aliases[k] || aliases[k.replace('_', '-')] || null;
+      }
+      function urlLang() {
+        try {
+          var p = new URLSearchParams(location.search);
+          var q = norm(p.get('lang') || p.get('l') || p.get('locale'));
+          if (q) return q;
+          var h = String(location.hash || '').replace(/^#/, '');
+          if (h && h.indexOf('=') >= 0) {
+            var hp = new URLSearchParams(h);
+            return norm(hp.get('lang') || hp.get('l'));
+          }
+        } catch (e) {}
+        return null;
+      }
+      var stored = null;
+      try { stored = norm(localStorage.getItem('well_poop_lang')); } catch (e) {}
+      window.__privacyLang = stored || urlLang() || 'zh-HK';
+      document.documentElement.lang = window.__privacyLang;
+    })();
+  </script>
 </head>
 <body>
   <main class="wrap">
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-privacy-lang="zh-HK" aria-pressed="false">粵</button>
+      <button type="button" data-privacy-lang="ja" aria-pressed="false">日</button>
+      <button type="button" data-privacy-lang="en" aria-pressed="false">EN</button>
+    </div>
+
+    <div class="lang-block" data-lang-block="zh-HK" lang="zh-HK">
     <h1>🚽 順暢大師 Well Poop — 私隱政策與資料刪除說明</h1>
     <div class="meta">最後更新：2026 年 · Privacy Policy &amp; User Data Deletion</div>
 
@@ -87,7 +149,108 @@
     <p><strong>Well Poop</strong> can be played without an account (local browser storage only). If you optionally sign in with Google, Facebook, or Email via Supabase Authentication to enable Cloud Save, we store only your authentication identifier/email, optional display name, and game progress (scores, unlocked chapters, and titles) solely to synchronize your save data across devices.</p>
     <p>We never sell or share your personal data with third parties. To delete your cloud save data at any time, sign in inside the game, open <strong>Cloud Save (☁️ 雲端儲檔)</strong>, and choose <strong>Delete Cloud Save (🗑️ 刪除雲端儲檔)</strong>. For full account deletion requests, please contact the repository maintainer via <code>github.com/KingsleyKwan/well_poop</code>.</p>
 
+    <hr />
+
+    <h2>プライバシーポリシーとデータ削除（日本語要約）</h2>
+    <p><strong>Well Poop（スムーズマスター）</strong>はアカウントなしでも遊べます（データはブラウザの localStorage のみ）。クラウドセーブのために Google / Facebook / Email（Supabase Authentication）で任意ログインした場合、端末間同期のためだけに、認証識別子／メール、任意の表示名、ゲーム進捗（スコア、解放した章・称号など）を保存します。</p>
+    <p>個人データを第三者に販売・共有することはありません。クラウドセーブを削除するには、ゲーム内でログイン後「☁️セーブ」→「🗑️ クラウドセーブ削除」を確認してください。認証アカウント自体の完全削除は、GitHub リポジトリ <code>KingsleyKwan/well_poop</code> で Issue を開くか開発者へ連絡してください（通常7日以内に対応）。</p>
+    <p>週刊トイレアンケートの投票、匿名プレイ統計、毎日チャレンジランキング（表示名とスコア）も、上記と同様に個人広告追跡には使いません。ランキングの表示名はプレイヤーが自分で付けた名前のまま表示され、翻訳しません。</p>
+
     <a class="back-link" href="./">← 返回《順暢大師 Well Poop》</a>
+    </div>
+
+    <div class="lang-block" data-lang-block="en" lang="en" hidden>
+    <h1>🚽 Well Poop — Privacy Policy &amp; User Data Deletion</h1>
+    <div class="meta">Last updated: 2026 · Privacy Policy &amp; User Data Deletion</div>
+
+    <h2>1. What data do we collect?</h2>
+    <p><strong>Well Poop</strong> can be played as a guest without signing in (data stays only in your browser’s <code>localStorage</code>). If you choose to turn on Cloud Save and sign in with Google, Facebook, or Email, we only store the following through Supabase Authentication:</p>
+    <ul>
+      <li>Basic account identifiers (user ID, email address, and the public display name provided by the third-party sign-in)</li>
+      <li>Your game save data (story mode scores and ranks for each stage, daily challenge records, unlocked titles, your custom signature, and tutorial state)</li>
+      <li>Anonymous votes in the weekly toilet poll (only which option you picked and an irreversible anonymous identifier, used to make sure each person votes once per week; your identity is not recorded)</li>
+      <li>Anonymous gameplay statistics (counts such as daily rounds, stage completion rates, and score distribution, which likewise use only an irreversible anonymous identifier to count devices; your identity or personal data is not recorded)</li>
+      <li>Daily challenge leaderboard (after you finish the daily challenge, your best score is shown publicly in that day’s top ten together with the display name you chose; if you don’t enter a name, it shows “Nameless Master”)</li>
+    </ul>
+
+    <h2>2. How data is used and protected</h2>
+    <ul>
+      <li>All data is <strong>used only to sync your game save across devices and URLs</strong>.</li>
+      <li>We <strong>do not</strong> sell, rent, or share your personal data with advertisers or other third parties, and we do not embed advertising trackers.</li>
+      <li>The cloud database is protected with Row Level Security (RLS). Only you, after signing in, can access or change your own save.</li>
+    </ul>
+
+    <h2>3. How to delete your cloud data (User Data Deletion)</h2>
+    <p>You can fully delete your cloud save data at any time in these ways:</p>
+    <ul>
+      <li><strong>One-tap deletion in the game:</strong> after signing in, open <strong>Cloud Save</strong> from the main menu, then choose <strong>Delete Cloud Save</strong> and confirm. Your cloud save record is permanently removed from the database right away.</li>
+      <li><strong>Full account deletion:</strong> to completely remove the email/OAuth account record from the authentication system, please open an issue on the GitHub project page (<code>KingsleyKwan/well_poop</code>) or contact the developer. We will handle the request and delete all related data within 7 days.</li>
+    </ul>
+
+    <a class="back-link" href="./">← Back to Well Poop</a>
+    </div>
+
+    <div class="lang-block" data-lang-block="ja" lang="ja" hidden>
+    <h1>🚽 スムーズマスター Well Poop — プライバシーポリシーとデータ削除について</h1>
+    <div class="meta">最終更新：2026年 · Privacy Policy &amp; User Data Deletion</div>
+
+    <h2>1. 収集するデータ</h2>
+    <p>『スムーズマスター Well Poop』はログインせずゲストとして遊べます（データはお使いのブラウザの <code>localStorage</code> にのみ保存されます）。クラウドセーブを任意で有効にし、Google・Facebook・Email でログインした場合、Supabase の認証サービスを通じて次の情報のみを保存します：</p>
+    <ul>
+      <li>基本的なアカウント識別情報（ユーザーID、メールアドレス、外部ログインが提供する公開表示名）</li>
+      <li>ゲームのセーブデータ（ストーリーモード各ステージのスコアとランク、毎日チャレンジの記録、解除した称号、プレイヤーの署名、チュートリアルの状態）</li>
+      <li>「毎週のトイレアンケート」の匿名投票記録（選んだ選択肢と、元に戻せない匿名の識別子のみを記録します。1人につき週1回の投票にするためで、本人を特定する情報は記録しません）</li>
+      <li>匿名のプレイ統計（1日のプレイ回数、各ステージのクリア率、スコア分布などの集計データ。同じく元に戻せない匿名の識別子で端末数を数えるだけで、本人を特定する情報や個人データは記録しません）</li>
+      <li>毎日チャレンジのランキング（毎日チャレンジを終えると、ベストスコアが自分で付けた表示名とともに、その日のランキング上位10位に公開表示されます。名前を入力しない場合は「無名マスター」と表示されます）</li>
+    </ul>
+
+    <h2>2. データの利用目的と保護</h2>
+    <ul>
+      <li>すべてのデータは<strong>端末間・URL間でゲームのセーブを同期するためだけに使用します</strong>。</li>
+      <li>個人データを広告主や第三者に販売・貸与・共有することは<strong>ありません</strong>。広告トラッカーも組み込んでいません。</li>
+      <li>クラウドデータベースは Row Level Security (RLS) で保護されており、本人がログインした後にのみ自分のセーブを参照・変更できます。</li>
+    </ul>
+
+    <h2>3. クラウドデータの削除方法（User Data Deletion）</h2>
+    <p>クラウドセーブのデータは、いつでも次の方法で完全に削除できます：</p>
+    <ul>
+      <li><strong>ゲーム内でのワンタップ削除：</strong>ログイン後、メインメニューで「クラウドセーブ」を開き、「クラウドセーブを削除」を選んで確認すると、クラウドのセーブ記録がデータベースからすぐに完全に削除されます。</li>
+      <li><strong>ログインアカウントの完全削除：</strong>認証システムにあるメール／OAuth アカウントの記録を完全に削除したい場合は、GitHub のプロジェクトページ（<code>KingsleyKwan/well_poop</code>）で Issue を作成するか、開発者にご連絡ください。7日以内に対応し、関連するすべてのデータを削除します。</li>
+    </ul>
+
+    <a class="back-link" href="./">← 『スムーズマスター Well Poop』に戻る</a>
+    </div>
   </main>
+  <script>
+    (function () {
+      var titles = {
+        'zh-HK': '私隱政策與資料刪除說明 · 順暢大師 Well Poop',
+        ja: 'プライバシーポリシーとデータ削除 · スムーズマスター Well Poop',
+        en: 'Privacy Policy & Data Deletion · Well Poop'
+      };
+      function show(lang) {
+        document.documentElement.lang = lang;
+        document.title = titles[lang] || titles['zh-HK'];
+        document.querySelectorAll('[data-lang-block]').forEach(function (el) {
+          el.hidden = el.getAttribute('data-lang-block') !== lang;
+        });
+        document.querySelectorAll('[data-privacy-lang]').forEach(function (btn) {
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-privacy-lang') === lang ? 'true' : 'false');
+        });
+        // Keep the chosen language when going back to the game (harmless if a saved choice exists, since saved wins).
+        document.querySelectorAll('.back-link').forEach(function (a) {
+          a.setAttribute('href', lang === 'zh-HK' ? './' : './?lang=' + lang);
+        });
+      }
+      document.querySelectorAll('[data-privacy-lang]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var lang = btn.getAttribute('data-privacy-lang');
+          try { localStorage.setItem('well_poop_lang', lang); } catch (e) {}
+          show(lang);
+        });
+      });
+      show(window.__privacyLang || 'zh-HK');
+    })();
+  </script>
 </body>
 </html>

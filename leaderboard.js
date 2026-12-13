@@ -1,3 +1,4 @@
+import { t, tr, onLocaleChange } from './i18n.js?v=20261213langfix1';
 /**
  * Well Poop (順暢大師) - 每日挑戰排行榜 (Daily Challenge Leaderboard)
  * Top 10 by score for each HKT day's daily challenge. One row per player per
@@ -11,7 +12,7 @@ import { CLOUD_CONFIG } from './cloud-config.js';
 const VOTER_ID_KEY = 'well_poop_poll_voter_id';
 const AUTH_STORAGE_KEY = 'well_poop_supabase_auth';
 const SAVE_KEY = 'well_poop_save_v1';
-const DEFAULT_NAME = '無名大師';
+const DEFAULT_NAME = () => tr('無名大師');
 
 function hktTodayString(offsetDays = 0) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -20,7 +21,7 @@ function hktTodayString(offsetDays = 0) {
     month: '2-digit',
     day: '2-digit',
   }).format(new Date(Date.now() + offsetDays * 86400000));
-  return parts; // YYYY-MM-DD
+  return parts;
 }
 
 async function sha256Hex(text) {
@@ -77,9 +78,9 @@ function currentDisplayName() {
   try {
     const save = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
     const name = (save.playerName || '').trim().slice(0, 12);
-    return name || DEFAULT_NAME;
+    return name || DEFAULT_NAME();
   } catch (_) {
-    return DEFAULT_NAME;
+    return DEFAULT_NAME();
   }
 }
 
@@ -89,7 +90,6 @@ async function myKey() {
   return myKeyCache;
 }
 
-// Fire-and-forget: a failed leaderboard write must never affect gameplay.
 async function submitDaily({ day, score, rank, name }) {
   try {
     const playerKey = await myKey();
@@ -100,7 +100,7 @@ async function submitDaily({ day, score, rank, name }) {
       body: JSON.stringify({
         day,
         player_key: playerKey,
-        name: (name || currentDisplayName()).trim().slice(0, 12) || DEFAULT_NAME,
+        name: (name || currentDisplayName()).trim().slice(0, 12) || DEFAULT_NAME(),
         score: Math.round(score),
         rank: ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(rank) ? rank : 'F',
       }),
@@ -139,7 +139,6 @@ async function fetchMyStanding(day) {
   return { score: myScore, position: ahead + 1 };
 }
 
-// ── Modal UI ──────────────────────────────────────────────────────
 const MEDALS = ['🥇', '🥈', '🥉'];
 let activeTab = 'today';
 
@@ -157,8 +156,8 @@ async function renderLeaderboard() {
   const day = activeTab === 'today' ? hktTodayString(0) : hktTodayString(-1);
 
   const tabs = el('div', 'lb-tabs');
-  for (const [key, label] of [['today', '今日'], ['yesterday', '昨日']]) {
-    const btn = el('button', `lb-tab${activeTab === key ? ' active' : ''}`, label);
+  for (const [key, labelKey] of [['today', 'lb.today'], ['yesterday', 'lb.yesterday']]) {
+    const btn = el('button', `lb-tab${activeTab === key ? ' active' : ''}`, t(labelKey));
     btn.type = 'button';
     btn.addEventListener('click', () => {
       activeTab = key;
@@ -167,10 +166,10 @@ async function renderLeaderboard() {
     tabs.appendChild(btn);
   }
   body.appendChild(tabs);
-  body.appendChild(el('div', 'lb-day-label', `📅 ${day} 每日挑戰 · 頭十名`));
+  body.appendChild(el('div', 'lb-day-label', t('lb.dayLine', { day })));
 
   const listWrap = el('div', 'lb-list');
-  listWrap.appendChild(el('div', 'lb-loading', '載入緊…'));
+  listWrap.appendChild(el('div', 'lb-loading', t('lb.loading')));
   body.appendChild(listWrap);
 
   try {
@@ -182,46 +181,49 @@ async function renderLeaderboard() {
     listWrap.textContent = '';
     if (!rows.length) {
       listWrap.appendChild(
-        el('div', 'lb-empty', activeTab === 'today' ? '今日未有人上榜，快啲做第一個！🚽' : '昨日冇人上榜。'),
+        el('div', 'lb-empty', activeTab === 'today' ? t('lb.emptyToday') : t('lb.emptyYesterday')),
       );
     } else {
       rows.forEach((row, i) => {
         const line = el('div', `lb-row${row.player_key === key ? ' lb-row-me' : ''}`);
         line.appendChild(el('span', 'lb-pos', MEDALS[i] || `${i + 1}`));
-        line.appendChild(el('span', 'lb-name', row.name || DEFAULT_NAME));
-        line.appendChild(el('span', 'lb-score', `${Number(row.score).toLocaleString()} 分`));
+        line.appendChild(el('span', 'lb-name', row.name || DEFAULT_NAME()));
+        line.appendChild(el('span', 'lb-score', t('lb.scorePts', { score: Number(row.score).toLocaleString() })));
         listWrap.appendChild(line);
       });
     }
     if (standing) {
       body.appendChild(
-        el('div', 'lb-my-standing', `你嘅最佳：${standing.score.toLocaleString()} 分 · 第 ${standing.position} 名`),
+        el(
+          'div',
+          'lb-my-standing',
+          t('lb.myStanding', {
+            score: standing.score.toLocaleString(),
+            pos: standing.position,
+          }),
+        ),
       );
     } else if (activeTab === 'today') {
-      body.appendChild(el('div', 'lb-my-standing', '你今日未上榜——玩一局每日挑戰就會自動入榜！'));
+      body.appendChild(el('div', 'lb-my-standing', t('lb.notOnBoard')));
     }
-    // Name editor: leaderboard shows the player's chosen display name.
-    // When still on the default name, put the editor up top with a clear
-    // label — most players never find it at the bottom.
-    const isDefaultName = currentDisplayName() === DEFAULT_NAME;
+    const isDefaultName = currentDisplayName() === DEFAULT_NAME();
     const nameWrap = el('div', 'lb-name-editor');
     if (isDefaultName) {
-      nameWrap.appendChild(el('div', 'lb-name-label', '✏️ 你而家用緊「無名大師」上榜，改個名啦！'));
+      nameWrap.appendChild(el('div', 'lb-name-label', t('lb.renameHint')));
     }
     const input = el('input', 'lb-name-input');
     input.id = 'lb-name-input';
     input.type = 'text';
     input.maxLength = 12;
-    input.placeholder = '上榜顯示名（最多 12 字）';
+    input.placeholder = t('lb.namePlaceholder');
     input.value = isDefaultName ? '' : currentDisplayName();
-    const saveBtn = el('button', 'lb-name-save', '儲存名字');
+    const saveBtn = el('button', 'lb-name-save', t('lb.saveName'));
     saveBtn.type = 'button';
     saveBtn.addEventListener('click', async () => {
       const name = input.value.trim().slice(0, 12);
       if (!name) return;
       window.dispatchEvent(new CustomEvent('wp-set-player-name', { detail: { name } }));
-      saveBtn.textContent = '已儲存 ✓';
-      // Refresh today's row name if the player already has a score today.
+      saveBtn.textContent = t('lb.saved');
       const todayStanding = await fetchMyStanding(hktTodayString(0)).catch(() => null);
       if (todayStanding) {
         await submitDaily({ day: hktTodayString(0), score: todayStanding.score, rank: 'F', name });
@@ -231,7 +233,6 @@ async function renderLeaderboard() {
     nameWrap.appendChild(input);
     nameWrap.appendChild(saveBtn);
     if (isDefaultName) {
-      // Default-name players: editor goes right under the day label.
       body.insertBefore(nameWrap, listWrap);
     } else {
       body.appendChild(nameWrap);
@@ -242,7 +243,7 @@ async function renderLeaderboard() {
     }
   } catch (_) {
     listWrap.textContent = '';
-    listWrap.appendChild(el('div', 'lb-empty', '排行榜暫時載入唔到，遲啲再試吓啦🙏'));
+    listWrap.appendChild(el('div', 'lb-empty', t('lb.loadFail')));
   }
 }
 
@@ -273,6 +274,12 @@ function initLeaderboard() {
     open: openLeaderboard,
     todayKey: () => hktTodayString(0),
   };
+  try {
+    onLocaleChange(() => {
+      const modal = document.getElementById('leaderboard-modal');
+      if (modal && !modal.classList.contains('hidden')) renderLeaderboard();
+    });
+  } catch (_) {}
 }
 
 if (document.readyState === 'loading') {
