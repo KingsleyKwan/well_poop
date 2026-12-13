@@ -2,9 +2,9 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js?v=20261214dailyclog1';
 import { SoundEngine } from './audio.js?v=20261213plop2';
-import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212aq';
+import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261213langfix1';
 function formatDailyDateLabel(date = new Date()) {
@@ -731,7 +731,7 @@ class WellPoopGame {
 
     this.dom.startDailyBtn.addEventListener('click', () => {
       this.sound.init();
-      this.startDailyRound();
+      this.tryStartDailyRound();
     });
 
     this.dom.startRandomBtn.addEventListener('click', () => {
@@ -905,9 +905,9 @@ class WellPoopGame {
       this.dom.storyStartBtn.addEventListener('click', () => {
         this.sound.init();
         const idx = this.pendingStoryIdx ?? 0;
-        // Unit 2 Chapter 1: every time, show the clog warning diagram first;
-        // the round only starts after the player taps 確定.
+        // 第二章第 1 關：每次都先顯示塞喉提示圖；撳「確定」先開局。
         if (CAMPAIGN_LEVELS[idx]?.id === 11 && this.dom.clogWarningModal) {
+          this.pendingClogStart = 'campaign';
           this.dom.clogWarningModal.classList.remove('hidden');
           this.dom.clogWarningConfirmBtn?.focus();
           return;
@@ -919,20 +919,29 @@ class WellPoopGame {
     if (this.dom.clogWarningConfirmBtn) {
       this.dom.clogWarningConfirmBtn.addEventListener('click', () => {
         this.sound.init();
-        const idx = this.pendingStoryIdx ?? 0;
+        this.markClogRuleSeen();
+        const pending = this.pendingClogStart;
+        this.pendingClogStart = null;
         this.dom.clogWarningModal?.classList.add('hidden');
+        if (pending === 'daily') {
+          this.startDailyRound();
+          return;
+        }
+        const idx = this.pendingStoryIdx ?? 0;
         this.closeStoryBriefing();
         this.startCampaignLevel(idx);
       });
     }
     if (this.dom.clogWarningBackBtn) {
       this.dom.clogWarningBackBtn.addEventListener('click', () => {
+        this.pendingClogStart = null;
         this.dom.clogWarningModal?.classList.add('hidden');
       });
     }
     if (this.dom.clogWarningModal) {
       this.dom.clogWarningModal.addEventListener('click', (e) => {
         if (e.target === this.dom.clogWarningModal) {
+          this.pendingClogStart = null;
           this.dom.clogWarningModal.classList.add('hidden');
         }
       });
@@ -1586,6 +1595,7 @@ class WellPoopGame {
     this.dom.resultModal.classList.add('hidden');
     if (this.dom.titlesModal) this.dom.titlesModal.classList.add('hidden');
     if (this.dom.storyModal) this.dom.storyModal.classList.add('hidden');
+    this.pendingClogStart = null;
     if (this.dom.clogWarningModal) this.dom.clogWarningModal.classList.add('hidden');
     if (this.dom.uShareModal) this.dom.uShareModal.classList.add('hidden');
     if (this.dom.guideModal) this.dom.guideModal.classList.add('hidden');
@@ -1974,9 +1984,40 @@ class WellPoopGame {
   }
 
   // 確定性塞喉規則適用：第二章、每日、自由配搭、隨機、挑戰連結。
+  // 每日挑戰由 2026-12-15 起會顯示塞喉提示（見 tryStartDailyRound）；機制本身每日模式一直都有（硬屎先塞）。
   usesDeterministicClog() {
     return !this.isUnit1Campaign() &&
       ['campaign', 'daily', 'custom', 'random', 'challenge'].includes(this.mode);
+  }
+
+  // 未玩過／未見過塞喉限制：存檔旗標 clogRuleSeen；舊存檔就睇有冇第二章會塞喉嘅關（11／12／14／15）分數。
+  // 第 13 關係軟綿雪糕永遠唔塞，唔算「玩過塞喉限制」。
+  hasSeenClogRule() {
+    if (this.saveData?.clogRuleSeen) return true;
+    for (const id of [11, 12, 14, 15]) {
+      const sc = this.saveData?.bestScores?.[id] ?? this.saveData?.bestScores?.[String(id)];
+      if (typeof sc === 'number') return true;
+    }
+    return false;
+  }
+
+  markClogRuleSeen() {
+    if (this.saveData.clogRuleSeen) return;
+    this.saveData.clogRuleSeen = true;
+    this.persistSave();
+  }
+
+  // 由 2026-12-15 起嘅每日挑戰：未玩過塞喉限制就顯示同第二章第 1 關一樣嘅提示。
+  tryStartDailyRound() {
+    this.dailyChallenge = getDailyChallenge();
+    const d = this.dailyChallenge;
+    if (d?.clogRestriction && !this.hasSeenClogRule() && this.dom.clogWarningModal) {
+      this.pendingClogStart = 'daily';
+      this.dom.clogWarningModal.classList.remove('hidden');
+      this.dom.clogWarningConfirmBtn?.focus();
+      return;
+    }
+    this.startDailyRound();
   }
 
   // 自動斷開克數範圍：確定性塞喉模式入面香蕉收窄到 60–76g，

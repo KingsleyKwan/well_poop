@@ -86,6 +86,8 @@ export function normalizeSaveData(raw) {
     unlockedLevel,
     tutorialDone: Boolean(src.tutorialDone),
     ritualSeen: Boolean(src.ritualSeen),
+    // 見過／玩過塞喉限制提示（每日挑戰用；舊存檔靠第二章關卡分數推斷）
+    clogRuleSeen: Boolean(src.clogRuleSeen),
   };
 }
 
@@ -122,6 +124,7 @@ export function mergeSaveData(localRaw, remoteRaw, fallbackName = '') {
     unlockedLevel,
     tutorialDone: Boolean(local.tutorialDone || remote.tutorialDone),
     ritualSeen: Boolean(local.ritualSeen || remote.ritualSeen),
+    clogRuleSeen: Boolean(local.clogRuleSeen || remote.clogRuleSeen),
   };
 }
 
