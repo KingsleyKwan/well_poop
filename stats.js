@@ -3,10 +3,15 @@
  * Fire-and-forget event counters in Supabase `well_poop_stats_events`
  * (see supabase-setup.sql §4). No names, no raw user ids: device_key is the
  * same hashed/random key the weekly poll uses, only for counting uniques.
- * Events: session_start, round_start, round_complete.
+ * Events: session_start, round_start, round_complete, share_click.
+ * Each event records language = the UI language in use at that moment
+ * ('zh-HK' | 'ja' | 'en'), or null if it cannot be read.
  */
 
 import { CLOUD_CONFIG } from './cloud-config.js';
+// Same module instance (same query string) that game.js / poll.js / leaderboard.js use,
+// so in-game language switches are visible here.
+import { getLocale } from './i18n.js?v=20261213langfix1';
 
 const VOTER_ID_KEY = 'well_poop_poll_voter_id';
 const AUTH_STORAGE_KEY = 'well_poop_supabase_auth';
@@ -69,7 +74,21 @@ function getDeviceKey() {
   return deviceKeyPromise;
 }
 
+const STATS_LANGUAGES = ['zh-HK', 'ja', 'en'];
+
+/** Language in use right now, or null (never throws, so stats cannot break the game). */
+function currentLanguage() {
+  try {
+    const lang = getLocale();
+    return STATS_LANGUAGES.includes(lang) ? lang : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 async function track(eventType, data = {}) {
+  // Capture the language when the event happens, not after the async device-key lookup.
+  const language = currentLanguage();
   const base = (CLOUD_CONFIG?.supabaseUrl || '').trim().replace(/\/+$/, '');
   const key = (CLOUD_CONFIG?.supabaseAnonKey || '').trim();
   if (!base || !key) return;
@@ -92,6 +111,7 @@ async function track(eventType, data = {}) {
         score: Number.isFinite(data.score) ? Math.round(data.score) : null,
         rank: data.rank || null,
         splash_hits: Number.isInteger(data.splashHits) ? data.splashHits : null,
+        language,
       }),
       keepalive: true,
     });
@@ -102,4 +122,12 @@ async function track(eventType, data = {}) {
 
 window.__wpStats = { track };
 
-track('session_start');
+// session_start must record the resolved locale, never the pre-init default.
+// i18n auto-inits on evaluation when the document is already parsed (normal for
+// deferred modules) and otherwise on DOMContentLoaded. Wait for DOMContentLoaded
+// only while the document is still loading, so the locale is always resolved first.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => track('session_start'), { once: true });
+} else {
+  track('session_start');
+}
