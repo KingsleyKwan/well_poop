@@ -148,6 +148,7 @@ create table if not exists public.well_poop_stats_events (
   score integer check (score is null or score between -10000 and 100000),
   rank text check (rank is null or rank in ('F', 'D', 'C', 'B', 'A', 'S', 'S+')),
   splash_hits smallint check (splash_hits is null or splash_hits between 0 and 99),
+  language text check (language is null or language in ('zh-HK', 'ja', 'en')), -- UI language at event time; null for events before 2026-12-14
   created_at timestamptz not null default now()
 );
 
