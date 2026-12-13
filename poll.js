@@ -30,6 +30,16 @@ const POLL_BANK = [
     closeLine: '用過定未用過，兩邊勢均力敵——你企邊邊？',
   },
   {
+    id: 'flush-then-cover',
+    question: '聽過有人話，有經驗嘅人屙完屎一定係沖咗先炆屎',
+    options: ['沖咗先炆', '炆咗先沖'],
+    majorityLines: [
+      '沖咗先炆派大勝！有經驗嘅人，次序都好講究🚽',
+      '炆咗先沖派贏咗——原來次序都有另一派😲',
+    ],
+    closeLine: '沖咗先炆，定炆咗先沖？兩邊票數咬得好緊！',
+  },
+  {
     id: 'lid',
     question: '沖廁冚唔冚蓋？',
     options: ['一定冚', '唔冚', '有時先冚'],
