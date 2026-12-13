@@ -1,3 +1,4 @@
+import { t, tr, localizePollQuestion, onLocaleChange, applyDomI18n } from './i18n.js';
 /**
  * Well Poop (順暢大師) - 每星期廁所小問卷 (Weekly Toilet Poll)
  * One question per week (Fri 00:00 HKT → Thu 23:59 HKT), one vote per profile.
@@ -128,7 +129,7 @@ export function getPollWeek(offsetWeeks = 0) {
   let index = Math.floor((todayMs - anchorMs) / (7 * DAY_MS)) + offsetWeeks;
   if (index < 0) index = 0;
   const startMs = anchorMs + index * 7 * DAY_MS;
-  const question = POLL_BANK[index % POLL_BANK.length];
+  const question = localizePollQuestion(POLL_BANK[index % POLL_BANK.length]);
   return {
     index,
     weekId: formatDateStr(startMs),
@@ -259,7 +260,7 @@ async function submitVote(weekId, choice) {
 
 function summarize(question, counts) {
   const total = question.options.reduce((sum, _o, i) => sum + (counts?.[i] || 0), 0);
-  if (!counts || total === 0) return { total, line: '暫時未有票，你嚟做第一個啦！' };
+  if (!counts || total === 0) return { total, line: t('poll.noVotes') };
   let topIdx = 0;
   let topCount = -1;
   question.options.forEach((_o, i) => {
@@ -286,7 +287,7 @@ function escapeHtml(s) {
 function renderResultsHtml(question, counts, myChoice, { final = false } = {}) {
   const { total, line } = summarize(question, counts);
   if (!counts) {
-    return `<p class="poll-note">統計暫時載入唔到，遲啲再嚟睇啦🙏</p>`;
+    return `<p class="poll-note">${t('poll.statsFail')}</p>`;
   }
   const bars = question.options
     .map((opt, i) => {
@@ -296,17 +297,17 @@ function renderResultsHtml(question, counts, myChoice, { final = false } = {}) {
       return `
         <div class="poll-bar-row${mine ? ' poll-bar-mine' : ''}">
           <div class="poll-bar-head">
-            <span class="poll-bar-label">${escapeHtml(opt)}${mine ? ' <span class="poll-mine-tag">你揀咗</span>' : ''}</span>
+            <span class="poll-bar-label">${escapeHtml(opt)}${mine ? ' <span class="poll-mine-tag">' + t('poll.youPicked') + '</span>' : ''}</span>
             <span class="poll-bar-pct">${pct}%</span>
           </div>
           <div class="poll-bar-track"><div class="poll-bar-fill" style="width:${pct}%"></div></div>
-          <div class="poll-bar-count">${c} 票</div>
+          <div class="poll-bar-count">${t('poll.votes', { n: c })}</div>
         </div>`;
     })
     .join('');
   return `
     ${bars}
-    <p class="poll-total">${final ? '最終' : '即時'}共 ${total} 票</p>
+    <p class="poll-total">${t(final ? 'poll.totalFinal' : 'poll.totalLive', { n: total })}</p>
     <p class="poll-summary">${escapeHtml(line)}</p>`;
 }
 
@@ -332,7 +333,7 @@ class WeeklyPoll {
     const voted = Number.isInteger(myVotes[week.weekId]);
     const badge = document.getElementById('poll-btn-badge');
     if (badge) {
-      badge.textContent = voted ? '✓ 已答' : '未答';
+      badge.textContent = voted ? tr('✓ 已答') : tr('未答');
       badge.classList.toggle('poll-badge-done', voted);
     }
     this.openBtn?.classList.toggle('poll-btn-pending', !voted);
@@ -348,6 +349,7 @@ class WeeklyPoll {
   }
 
   async render() {
+    window.__wellPoopPoll = this;
     const week = getPollWeek(0);
     const prevWeek = week.index > 0 ? getPollWeek(-1) : null;
     const myVotes = loadMyVotes();
@@ -355,11 +357,11 @@ class WeeklyPoll {
     const q = week.question;
 
     this.body.innerHTML = `
-      <p class="poll-week-label">🗓️ 今期：${week.startLabel} 至 ${week.endLabel}（星期五轉新題）</p>
+      <p class="poll-week-label">${t('poll.weekLabel', { start: week.startLabel, end: week.endLabel })}</p>
       <h3 class="poll-question">${escapeHtml(q.question)}</h3>
       <div id="poll-main"></div>
       <div id="poll-prev"></div>
-      <p class="poll-note">匿名投票，每個帳戶／裝置每星期只可以答一次，答咗唔可以改㗎。</p>`;
+      <p class="poll-note">${t('poll.anonNote')}</p>`;
 
     const mainEl = document.getElementById('poll-main');
     if (myChoice === null) {
@@ -372,16 +374,16 @@ class WeeklyPoll {
             )
             .join('')}
         </div>
-        <p class="poll-note">撳一個答案即刻睇到即時統計📊</p>`;
+        <p class="poll-note">${t('poll.tapNote')}</p>`;
       mainEl.querySelectorAll('.poll-option-btn').forEach((btn) => {
         btn.addEventListener('click', () => this.vote(Number(btn.dataset.choice)));
       });
     } else {
-      mainEl.innerHTML = '<p class="poll-note">載入緊即時統計…</p>';
+      mainEl.innerHTML = '<p class="poll-note">' + tr('載入緊即時統計…') + '</p>';
       const counts = await fetchWeekCounts(week.weekId);
       mainEl.innerHTML =
         renderResultsHtml(q, counts, myChoice) +
-        `<button id="poll-share-btn" class="secondary-btn poll-share-btn" type="button">📤 分享我嘅答案</button>`;
+        `<button id="poll-share-btn" class="secondary-btn poll-share-btn" type="button">${t('poll.shareAnswer')}</button>`;
       document
         .getElementById('poll-share-btn')
         ?.addEventListener('click', () => this.share(week, myChoice));
@@ -394,9 +396,9 @@ class WeeklyPoll {
         : null;
       prevEl.innerHTML = `
         <div class="poll-prev-box">
-          <h4 class="poll-prev-title">📊 上星期結果（${prevWeek.startLabel} 至 ${prevWeek.endLabel}）</h4>
+          <h4 class="poll-prev-title">${t('poll.prevTitle', { start: prevWeek.startLabel, end: prevWeek.endLabel })}</h4>
           <p class="poll-prev-question">${escapeHtml(prevWeek.question.question)}</p>
-          <div id="poll-prev-results"><p class="poll-note">載入緊…</p></div>
+          <div id="poll-prev-results"><p class="poll-note">${t('poll.loading')}</p></div>
         </div>`;
       const prevCounts = await fetchWeekCounts(prevWeek.weekId);
       const prevResultsEl = document.getElementById('poll-prev-results');
@@ -413,7 +415,7 @@ class WeeklyPoll {
     this.busy = true;
     const week = getPollWeek(0);
     const mainEl = document.getElementById('poll-main');
-    if (mainEl) mainEl.innerHTML = '<p class="poll-note">投票中…</p>';
+    if (mainEl) mainEl.innerHTML = '<p class="poll-note">' + t('poll.voting') + '</p>';
     const result = await submitVote(week.weekId, choice);
     // Always lock locally so the player sees results even if the backend is unreachable.
     saveMyVote(week.weekId, choice);
@@ -423,16 +425,16 @@ class WeeklyPoll {
     if (!result.ok && mainEl) {
       const note = document.createElement('p');
       note.className = 'poll-note poll-warn';
-      note.textContent = '你嘅答案已記低喺呢部機，統計同步暫時未成功，遲啲會再試🙏';
+      note.textContent = t('poll.syncWarn');
       mainEl.prepend(note);
     }
   }
 
   async share(week, myChoice) {
-    const text = `🗳️《順暢大師》每星期廁所小問卷\n今期問題：「${week.question.question}」\n我揀咗「${week.question.options[myChoice]}」！你呢？\n${GAME_URL}`;
+    const text = t('poll.shareText', { q: week.question.question, a: week.question.options[myChoice], url: GAME_URL });
     try {
       if (navigator.share) {
-        await navigator.share({ title: '每星期廁所小問卷', text, url: GAME_URL });
+        await navigator.share({ title: t('poll.title'), text, url: GAME_URL });
         return;
       }
       throw new Error('no-share');
@@ -440,7 +442,7 @@ class WeeklyPoll {
       try {
         await navigator.clipboard.writeText(text);
         const btn = document.getElementById('poll-share-btn');
-        if (btn) btn.textContent = '✅ 已複製，貼去 Threads 分享啦！';
+        if (btn) btn.textContent = t('poll.copied');
       } catch (_) {}
     }
   }
@@ -451,3 +453,14 @@ if (document.readyState === 'loading') {
 } else {
   new WeeklyPoll();
 }
+
+
+try {
+  onLocaleChange(() => {
+    try {
+      if (window.__wellPoopPoll && typeof window.__wellPoopPoll.render === 'function') {
+        window.__wellPoopPoll.render();
+      }
+    } catch (_) {}
+  });
+} catch (_) {}
