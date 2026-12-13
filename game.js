@@ -3,10 +3,10 @@
  */
 
 import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js';
-import { SoundEngine } from './audio.js';
+import { SoundEngine } from './audio.js?v=20261213share1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261212aq';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack } from './i18n.js';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261213share1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -47,6 +47,13 @@ class WellPoopGame {
           if (typeof this.renderChallengeCard === 'function') this.renderChallengeCard();
           if (typeof this.renderAccountUi === 'function') this.renderAccountUi();
           if (typeof this.updateTitlesProgressUi === 'function') this.updateTitlesProgressUi();
+          if (this.lastScoreResult && typeof this.refreshSharePayload === 'function') this.refreshSharePayload();
+          if (this.universalSharePayload && typeof this.buildUniversalShareText === 'function') {
+            this.universalShareText = this.buildUniversalShareText(this.universalSharePayload);
+            if (this.dom?.uSharePreview && !this.dom.uSharePreview.classList.contains('hidden')) {
+              this.dom.uSharePreview.textContent = this.universalShareText;
+            }
+          }
         } catch (e) { console.warn('i18n refresh', e); }
       });
     } catch (e) { console.warn('i18n init', e); }
@@ -862,7 +869,7 @@ class WellPoopGame {
     const shareGameBtn = document.getElementById('share-game-btn');
     if (shareGameBtn) {
       shareGameBtn.addEventListener('click', async () => {
-        const url = `${window.location.origin}${window.location.pathname}`;
+        const url = withShareLang(`${window.location.origin}${window.location.pathname}`);
         const shareData = {
           title: tr('順暢大師 Well Poop'),
           text: tr('整咗隻去廁所嘅遊戲，挑戰零水花🚽'),
@@ -3625,7 +3632,7 @@ class WellPoopGame {
       this.cloggedActive = false;
       if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
       if (this.dom.clogActionBtn) this.dom.clogActionBtn.classList.add('hidden');
-      this.sound.playFlushAndWin(this.computeScore().total >= 1350);
+      // Flush sound plays when the flush finishes, not when the clog clears.
       this.addFloatingText(pf.nozzleX, pf.rimY - 16,
         this.deterministicClog ? i18nT('hud.clogCleared', { n: this.clogPumpsDone, pts: this.clogPenalty }) : tr('🪠 通返晒！！緊急通渠救星 +95分！'),
         this.deterministicClog ? '#EA580C' : '#10B981');
@@ -3706,8 +3713,6 @@ class WellPoopGame {
         if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
         this.dom.hudTip.textContent = tr('🌊 海浪慢慢帶走作品，收工！');
         this.addFloatingText(pf.nozzleX, pf.waterY - 18, tr('🌊 海浪帶走啦，拜拜～'), '#0284C7');
-        const previewScore = this.computeScore();
-        this.sound.playFlushAndWin(previewScore.total >= 1350);
         return;
       }
       if (this.toilet.posture === 'squat' || this.toilet.needsBucketFlush) {
@@ -3873,8 +3878,6 @@ class WellPoopGame {
       }
     }
 
-    const previewScore = this.computeScore();
-    this.sound.playFlushAndWin(previewScore.total >= 1350);
   }
 
   /**
@@ -3993,6 +3996,7 @@ class WellPoopGame {
       this.updateFallingPieces(dt, pf);
       if (this.flushElapsed >= 1.2) {
         this.flushing = false;
+        this.sound.playWaveSound();
         this.showResults();
       }
       return;
@@ -4005,6 +4009,7 @@ class WellPoopGame {
       this.updateParticles(dt, pf);
       if (this.flushElapsed >= 0.85) {
         this.flushing = false;
+        this.sound.playFlushSound();
         this.showResults();
       }
       return;
@@ -4173,6 +4178,7 @@ class WellPoopGame {
 
     // Finish flush once all stool & toilet paper have physically exited the pipe (min 1.5s, max 4.2s)
     if ((!anyActiveRemaining && this.flushElapsed >= 1.5) || this.flushElapsed >= 4.2) {
+      this.sound.playFlushSound();
       this.showResults();
     }
   }
@@ -4971,6 +4977,28 @@ class WellPoopGame {
     return piece.diveResult;
   }
 
+  // 0..1 size of the piece that just touched the water. Bigger pieces sound louder and lower.
+  pieceDropSize(piece, node) {
+    const grams = piece && Number.isFinite(piece.grams) ? Math.max(0, piece.grams) : 0;
+    const count = piece && piece.nodes ? piece.nodes.length : 1;
+    const radius = node && Number.isFinite(node.r) ? node.r : 8;
+    const byGrams = grams / 72;
+    const byNodes = (count - 1) / 7;
+    const byRadius = (radius - 5.5) / 14;
+    return Math.max(0.02, Math.min(1, Math.max(byGrams, byNodes, byRadius)));
+  }
+
+  // 0 = short 壓水 sound, 1 = long sound when 壓水 completely fails.
+  dropSoundLength(dive) {
+    if (dive && dive.isRip) return 0;
+    const score = dive && Number.isFinite(dive.diveScore) ? dive.diveScore : 5.5;
+    // Below the rip threshold, worse dives stretch further. Cannonballs sit at the long end.
+    const fail = Math.max(0, Math.min(1, (7.6 - score) / 5.2));
+    let length = 0.55 + fail * 0.45;
+    if (dive && dive.isCannonball) length = Math.max(length, 0.92);
+    return Math.max(0, Math.min(1, length));
+  }
+
   handleNodeWaterEntry(node, entryVy, pf, piece) {
     if (this.toilet && this.toilet.isDryPit) return;
     if (node.splashed) return;
@@ -5015,6 +5043,7 @@ class WellPoopGame {
       piece.grams >= 48 || (isStillAttached && piece.nodes.length >= 6)
     );
 
+    const dropSize = this.pieceDropSize(piece, node);
     if (firstNodeOfPiece && dive.isRip && isSubstantialNow) {
       this.ripEntryCount++;
       if (isHeavyweightNow) this.heavyRipCount++;
@@ -5049,12 +5078,12 @@ class WellPoopGame {
         this.lastTinyTipAt = this.elapsed;
         this.addFloatingText(node.x, pf.waterY - 14, tr('🤏 細粒唔計壓水分'), '#78716C');
       }
-      if (impact > 0.06) this.sound.playPlop(Math.min(0.8, impact));
+      this.sound.playPlop(dropSize, this.dropSoundLength(dive));
     } else if (firstNodeOfPiece && dive.isCannonball) {
-      this.sound.playPlop(Math.min(1.5, impact + 0.3));
+      this.sound.playPlop(dropSize, this.dropSoundLength(dive));
       this.addFloatingText(node.x, pf.waterY - 16, tr('💥 炸彈拍水！'), '#EF4444');
-    } else if (impact > 0.08) {
-      this.sound.playPlop(Math.min(1.4, impact));
+    } else if (firstNodeOfPiece) {
+      this.sound.playPlop(dropSize, this.dropSoundLength(dive));
     }
 
     // Visual ripple ring
@@ -5282,8 +5311,6 @@ class WellPoopGame {
     this.flushProgress = 0;
     this.finishReason = reason;
 
-    const previewScore = this.computeScore();
-    this.sound.playFlushAndWin(previewScore.total >= 1350);
   }
 
   // ---- Scoring Engine (Skill-First: Heavy Splash Penalties + Big Zero-Splash Bonus + Rip Entry + 10ms Clean Tiebreaker!) ----
@@ -6061,7 +6088,37 @@ class WellPoopGame {
     if (window.location.protocol === 'https:' && window.location.hostname.endsWith('workers.dev')) {
       return window.location.origin;
     }
+    // GitHub Pages beta cannot serve /c/ or /p/, and production does not have languages yet.
+    if (window.location.hostname === 'kingsleykwan.github.io') {
+      return `${window.location.origin}${window.location.pathname.replace(/\/(?:c|p)\/[^/]+\/?$/, '/').replace(/\/index\.html$/, '')}`.replace(/\/$/, '');
+    }
     return 'https://well-poop.sley.workers.dev';
+  }
+
+  sharesStayOnThisSite() {
+    return window.location.hostname === 'kingsleykwan.github.io';
+  }
+
+  buildQueryChallengeShareUrl(sc) {
+    const payload = this.buildChallengePayload(sc);
+    const base = this.getShareBaseUrl();
+    const params = new URLSearchParams();
+    params.set('s', payload.stoolId);
+    params.set('t', payload.toiletId);
+    params.set('w', payload.waterDepth);
+    params.set('g', String(payload.targetGrams));
+    params.set('pt', String(payload.parTime));
+    params.set('tl', String(payload.timeLimit));
+    params.set('sc', String(payload.score));
+    params.set('rk', payload.rank || 'B');
+    params.set('tm', String(payload.elapsed));
+    params.set('vp', String(payload.volPct));
+    params.set('sh', String(payload.splashHits));
+    params.set('rp', String(payload.ripCount));
+    if (payload.badgeId) params.set('bd', payload.badgeId);
+    if (payload.challengerName) params.set('by', payload.challengerName);
+    if (payload.dateKey) params.set('dk', payload.dateKey);
+    return withShareLang(`${base}?${params.toString()}`);
   }
 
   buildChallengePayload(sc) {
@@ -6096,8 +6153,9 @@ class WellPoopGame {
       return this.shortShareCache.url;
     }
     // Instant compact /p/<packed> short URL fallback (works offline & before DB short code returns)
+    if (this.sharesStayOnThisSite()) return this.buildQueryChallengeShareUrl(sc);
     const packed = encodeCompactChallenge(payload);
-    return `${this.getShortLinkOrigin()}/p/${packed}`;
+    return withShareLang(`${this.getShortLinkOrigin()}/p/${packed}`);
   }
 
   exportCanvasOgJpegBase64(canvas) {
@@ -6935,7 +6993,7 @@ class WellPoopGame {
     const payload = this.buildChallengePayload(sc);
     const key = this.getChallengeShareKey(payload);
     if (this.shortShareCache && this.shortShareCache.key === key && this.shortShareCache.url) {
-      this.lastShareUrl = this.shortShareCache.url;
+      this.lastShareUrl = withShareLang(this.shortShareCache.url);
       this.updateChallengeShareCaption(sc);
       return this.lastShareUrl;
     }
@@ -6946,9 +7004,16 @@ class WellPoopGame {
       try {
         const canvas = this.renderScorecardImagePreview();
         const ogImageB64 = canvas ? this.exportCanvasOgJpegBase64(canvas) : null;
+        if (this.sharesStayOnThisSite()) {
+          const localUrl = this.buildQueryChallengeShareUrl(sc);
+          this.lastShareUrl = localUrl;
+          if (this.dom.resCopyLinkBtn) this.dom.resCopyLinkBtn.dataset.shareUrl = localUrl;
+          this.updateChallengeShareCaption(sc);
+          return localUrl;
+        }
         const res = await publishShortShare({ kind: 'challenge', payload, ogImageB64 });
         if (res && res.code) {
-          const shortUrl = `${this.getShortLinkOrigin()}/c/${res.code}`;
+          const shortUrl = withShareLang(`${this.getShortLinkOrigin()}/c/${res.code}`);
           this.shortShareCache = { key, code: res.code, url: shortUrl, hasImage: res.hasImage };
           // Ensure user hasn't started another round or changed name while uploading
           if (this.lastScoreResult && this.getChallengeShareKey(this.buildChallengePayload(this.lastScoreResult)) === key) {
@@ -6983,7 +7048,7 @@ class WellPoopGame {
       this.shortShareCache && this.shortShareCache.key === key && this.shortShareCache.hasImage
     );
 
-    this.lastShareUrl = this.buildChallengeShareUrl(sc);
+    this.lastShareUrl = withShareLang(this.buildChallengeShareUrl(sc));
     if (this.dom.resCopyLinkBtn) {
       this.dom.resCopyLinkBtn.dataset.shareUrl = this.lastShareUrl;
     }
@@ -7273,7 +7338,7 @@ class WellPoopGame {
   buildUniversalShareUrl(payload) {
     const rec = this.buildUniversalShareRecord(payload);
     if (this.uShortShareCache && this.uShortShareCache.key === rec.key && this.uShortShareCache.url) {
-      return this.uShortShareCache.url;
+      return withShareLang(this.uShortShareCache.url);
     }
 
     const base = this.getShareBaseUrl();
@@ -7301,7 +7366,7 @@ class WellPoopGame {
     }
     if (playerName) params.set('by', playerName);
     const qs = params.toString();
-    return qs ? `${base}?${qs}` : base;
+    return withShareLang(qs ? `${base}?${qs}` : base);
   }
 
   buildUniversalShareText(payload) {
@@ -7775,7 +7840,7 @@ class WellPoopGame {
     const rec = this.buildUniversalShareRecord(payload);
     if (this.uShortShareCache && this.uShortShareCache.key === rec.key && this.uShortShareCache.url) {
       this.universalShareText = this.buildUniversalShareText(payload);
-      return this.uShortShareCache.url;
+      return withShareLang(this.uShortShareCache.url);
     }
     if (this._uShortLinkPromise && this._uShortLinkPromise.key === rec.key) {
       return this._uShortLinkPromise.promise;
@@ -7785,9 +7850,13 @@ class WellPoopGame {
         let canvas = null;
         try { canvas = this.buildUniversalCardCanvas(payload); } catch (_) {}
         const ogImageB64 = canvas ? this.exportCanvasOgJpegBase64(canvas) : null;
+        if (this.sharesStayOnThisSite()) {
+          const localUrl = withShareLang(this.buildUniversalShareUrl(payload));
+          return localUrl;
+        }
         const res = await publishShortShare({ kind: rec.kind, payload: rec.data, ogImageB64 });
         if (res && res.code) {
-          const shortUrl = `${this.getShortLinkOrigin()}/c/${res.code}`;
+          const shortUrl = withShareLang(`${this.getShortLinkOrigin()}/c/${res.code}`);
           this.uShortShareCache = { key: rec.key, code: res.code, url: shortUrl, hasImage: res.hasImage };
           if (this.universalSharePayload && this.buildUniversalShareRecord(this.universalSharePayload).key === rec.key) {
             this.universalShareText = this.buildUniversalShareText(this.universalSharePayload);

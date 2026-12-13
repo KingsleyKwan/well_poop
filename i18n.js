@@ -61,19 +61,62 @@ export function readStoredLang() {
   }
 }
 
+const OPENED_KEY = 'well_poop_opened_v1';
+const SAVE_KEY = 'well_poop_save_v1';
+
+function hasOpenedBefore() {
+  try {
+    if (localStorage.getItem(OPENED_KEY)) return true;
+    if (localStorage.getItem(SAVE_KEY)) return true;
+  } catch (_) {}
+  return false;
+}
+
+function rememberVisit(locale) {
+  try {
+    localStorage.setItem(OPENED_KEY, '1');
+    if (!normalizeLocale(localStorage.getItem(LANG_STORAGE_KEY))) {
+      localStorage.setItem(LANG_STORAGE_KEY, locale);
+    }
+  } catch (_) {}
+}
+
 export function resolveInitialLocale() {
   const stored = readStoredLang();
   if (stored) {
     choiceSource = 'stored';
+    rememberVisit(stored);
     return stored;
+  }
+  // Already opened the game before language was saved: keep the previous
+  // Cantonese setting, and do not let a share-link language replace it.
+  if (hasOpenedBefore()) {
+    choiceSource = 'stored';
+    rememberVisit('zh-HK');
+    return 'zh-HK';
   }
   const fromUrl = readUrlLangDefault();
   if (fromUrl) {
     choiceSource = 'url';
+    rememberVisit(fromUrl);
     return fromUrl;
   }
   choiceSource = 'default';
+  rememberVisit('zh-HK');
   return 'zh-HK';
+}
+
+/** Put the language currently on screen into a share URL. */
+export function withShareLang(url) {
+  if (!url) return url;
+  try {
+    const parsed = new URL(url, window.location.href);
+    const locale = currentLocale || 'zh-HK';
+    parsed.searchParams.set('lang', locale);
+    return parsed.toString();
+  } catch (_) {
+    return url;
+  }
 }
 
 export function getLocale() {
