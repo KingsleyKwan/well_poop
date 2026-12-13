@@ -73,8 +73,9 @@ export class SoundEngine {
   }
 
   // Water plop for the first node of a piece.
-  // size 0..1: small pieces are quieter and higher; big pieces are louder and lower.
+  // size 0..1: small pieces are quieter and a bit higher; big pieces are louder and lower.
   // length 0..1: 0 is a short 壓水 tick; 1 is a longer sound when 壓水 completely fails.
+  // Pitched low overall, like a soft mass dropping into toilet water rather than a high droplet.
   playPlop(size = 0.4, length = 0.55) {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -82,94 +83,118 @@ export class SoundEngine {
     const L = Math.max(0, Math.min(1, length));
     const stretch = 0.42 + L * 1.35;
 
-    // Classic water droplet "bloop", pitched by piece size rather than impact.
+    const startFreq = 250 - s * 120; // small ~250 Hz, big ~130 Hz
+    const endFreq = 115 - s * 50;    // small ~115 Hz, big ~65 Hz
+    const body = (0.13 + s * 0.16) * stretch;
+    const peak = 0.05 + s * 0.28;
+
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
+    const tone = this.ctx.createBiquadFilter();
     osc.type = 'sine';
-    const startFreq = 820 - s * 620;
-    const endFreq = startFreq * (0.62 - s * 0.12);
-    osc.frequency.setValueAtTime(Math.max(90, startFreq), now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(70, endFreq), now + (0.08 + s * 0.08) * stretch);
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(55, endFreq), now + Math.min(body * 0.85, 0.08 + s * 0.06) * (0.7 + L * 0.6));
 
-    const peak = 0.045 + s * 0.30;
-    const body = (0.12 + s * 0.16) * stretch;
+    tone.type = 'lowpass';
+    tone.frequency.setValueAtTime(520 - s * 160, now);
+    tone.Q.value = 0.7;
+
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.008 + L * 0.01);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, now + body);
 
-    osc.connect(gain);
+    osc.connect(tone);
+    tone.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + body + 0.03);
 
-    // Add filtered splash noise; bigger pieces splash louder and lower.
-    // A failed 壓水 keeps this splash tail going longer.
-    if (s > 0.28 || L > 0.62) {
-      const dur = (0.10 + s * 0.22) * stretch;
-      const bufferSize = Math.floor(this.ctx.sampleRate * dur);
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
-      }
-      const noise = this.ctx.createBufferSource();
-      noise.buffer = buffer;
+    // Low, muffled water gulp. Bigger pieces are louder and deeper.
+    const dur = (0.09 + s * 0.18) * stretch;
+    const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.32));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(680 - s * 220, now);
+    filter.Q.value = 0.6;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.035 + s * 0.16 + L * 0.03, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.ctx.destination);
+    noise.start(now);
 
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1500 - s * 900, now);
-      filter.Q.value = 1.2;
-
-      const nGain = this.ctx.createGain();
-      nGain.gain.setValueAtTime(0.04 + s * 0.24, now);
-      nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-      noise.connect(filter);
-      filter.connect(nGain);
-      nGain.connect(this.ctx.destination);
-      noise.start(now);
+    // A short low bubble after the plop, stronger when 壓水 fails and the sound is longer.
+    if (L > 0.35) {
+      const bubble = this.ctx.createOscillator();
+      const bGain = this.ctx.createGain();
+      const bFilter = this.ctx.createBiquadFilter();
+      const at = now + 0.045 + L * 0.03;
+      bubble.type = 'sine';
+      bubble.frequency.setValueAtTime(150 - s * 55, at);
+      bubble.frequency.exponentialRampToValueAtTime(80 - s * 25, at + 0.07 + L * 0.08);
+      bFilter.type = 'lowpass';
+      bFilter.frequency.value = 420;
+      bGain.gain.setValueAtTime(0.001, at);
+      bGain.gain.linearRampToValueAtTime((0.03 + s * 0.08) * L, at + 0.012);
+      bGain.gain.exponentialRampToValueAtTime(0.001, at + 0.08 + L * 0.12);
+      bubble.connect(bFilter);
+      bFilter.connect(bGain);
+      bGain.connect(this.ctx.destination);
+      bubble.start(at);
+      bubble.stop(at + 0.1 + L * 0.14);
     }
   }
 
-  // Olympic diving "Rip Entry" (壓水花) muted deep suction-bubble sound + sparkling chime
+  // 壓水: short, low, muffled drop into water. No high sparkle.
   playRipEntry(score10 = 9.0) {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // 壓水 is a short tick. A cleaner rip is a touch shorter still.
     const clean = Math.max(0, Math.min(1, (score10 - 7.6) / 2.4));
     const stretch = 0.62 - clean * 0.16;
+    const body = 0.09 * stretch / 0.55;
 
-    // Soft deep underwater "thwip-bloop" (no loud surface slap!)
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
+    const tone = this.ctx.createBiquadFilter();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(340, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 0.035 * stretch / 0.5);
-    osc.frequency.exponentialRampToValueAtTime(290, now + 0.07 * stretch / 0.5);
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(85, now + body * 0.8);
+
+    tone.type = 'lowpass';
+    tone.frequency.value = 420;
+    tone.Q.value = 0.7;
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09 * stretch / 0.55);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + body);
 
-    osc.connect(gain);
+    osc.connect(tone);
+    tone.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.10 * stretch / 0.55);
+    osc.stop(now + body + 0.02);
 
-    // Subtle Olympic sparkle ping for 8.5+ rip entry, kept short with the 壓水 tick.
-    if (score10 >= 8.5) {
-      const ping = this.ctx.createOscillator();
-      const pGain = this.ctx.createGain();
-      ping.type = 'triangle';
-      ping.frequency.setValueAtTime(score10 >= 9.6 ? 1046.5 : 880, now + 0.025);
-      pGain.gain.setValueAtTime(0.001, now + 0.025);
-      pGain.gain.linearRampToValueAtTime(0.075, now + 0.034);
-      pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-      ping.connect(pGain);
-      pGain.connect(this.ctx.destination);
-      ping.start(now + 0.025);
-      ping.stop(now + 0.12);
-    }
+    // Soft low bubble instead of the old high ping.
+    const bubble = this.ctx.createOscillator();
+    const bGain = this.ctx.createGain();
+    bubble.type = 'sine';
+    bubble.frequency.setValueAtTime(130, now + 0.02);
+    bubble.frequency.exponentialRampToValueAtTime(70, now + 0.07);
+    bGain.gain.setValueAtTime(0.001, now + 0.02);
+    bGain.gain.linearRampToValueAtTime(0.045, now + 0.03);
+    bGain.gain.exponentialRampToValueAtTime(0.001, now + Math.min(0.1, body + 0.02));
+    bubble.connect(bGain);
+    bGain.connect(this.ctx.destination);
+    bubble.start(now + 0.02);
+    bubble.stop(now + 0.11);
   }
 
   // Poseidon's kiss alert! Comical cold shock zap
