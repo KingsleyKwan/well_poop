@@ -8,21 +8,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#FBF8F3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="順暢大師" />
-  <meta name="description" content="順暢大師 Well Poop — 專為手機設計嘅輕鬆搞笑雙手物理痾屎遊戲！左邊拉高拉低控開閂，右邊拉高拉低控力度，挑戰極速零水花完美入水！" />
+  <meta name="apple-mobile-web-app-title" content="順暢大師" data-i18n-content="doc.appTitle" />
+  <meta name="description" content="順暢大師 Well Poop — 專為手機設計嘅輕鬆搞笑雙手物理痾屎遊戲！左邊拉高拉低控開閂，右邊拉高拉低控力度，挑戰極速零水花完美入水！" data-i18n-content="doc.desc" />
 
   <!-- Social Share Preview (WhatsApp, iMessage, Telegram, Discord, Facebook, X) -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://well-poop.sley.workers.dev/" />
-  <meta property="og:title" content="順暢大師 Well Poop · 零水花如廁挑戰 🚽✨" />
-  <meta property="og:description" content="專為手機設計嘅雙手物理痾屎遊戲！左邊控開閂、右邊控力度，挑戰極速、排得乾淨又零水花！" />
+  <meta property="og:title" content="順暢大師 Well Poop · 零水花如廁挑戰 🚽✨" data-i18n-content="og.title" />
+  <meta property="og:description" content="專為手機設計嘅雙手物理痾屎遊戲！左邊控開閂、右邊控力度，挑戰極速、排得乾淨又零水花！" data-i18n-content="og.desc" />
   <meta property="og:image" content="https://well-poop.sley.workers.dev/assets/preview.jpg?v=2" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="順暢大師 Well Poop · 零水花如廁挑戰 🚽✨" />
-  <meta name="twitter:description" content="左邊控開閂、右邊控力度，挑戰極速零水花完美入水！" />
+  <meta name="twitter:title" content="順暢大師 Well Poop · 零水花如廁挑戰 🚽✨" data-i18n-content="og.title" />
+  <meta name="twitter:description" content="左邊控開閂、右邊控力度，挑戰極速零水花完美入水！" data-i18n-content="og.twitterDesc" />
   <meta name="twitter:image" content="https://well-poop.sley.workers.dev/assets/preview.jpg?v=2" />
 
   <!-- App Icons & Favicon -->
@@ -30,44 +30,44 @@
   <link rel="apple-touch-icon" sizes="512x512" href="./assets/icon.png" />
   <link rel="manifest" href="./manifest.json" />
 
-  <title>順暢大師 Well Poop · 零水花如廁挑戰</title>
+  <title data-i18n="doc.title">順暢大師 Well Poop · 零水花如廁挑戰</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261212aq" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css?v=20261213i18n5" />
 </head>
 <body>
   <main id="app-shell">
     <!-- Full-bleed Game Canvas -->
-    <canvas id="game-canvas" aria-label="順暢大師遊戲畫面"></canvas>
+    <canvas id="game-canvas" aria-label="順暢大師遊戲畫面" data-i18n-aria="canvas.gameAria"></canvas>
 
     <!-- In-Game Top HUD -->
     <header id="game-hud" class="hud hidden">
       <div class="hud-top-row">
-        <button id="btn-menu" class="icon-btn" type="button" title="返回選單" aria-label="返回選單">←</button>
+        <button id="btn-menu" class="icon-btn" type="button" title="返回選單" aria-label="返回選單" data-i18n-title="hud.menuTitle" data-i18n-aria="hud.menuTitle">←</button>
         <div class="hud-center-meta">
           <div id="hud-level-title" class="hud-title">第一關 · 晨早舒暢</div>
           <div class="hud-metrics-strip">
-            <span class="metric-chip timer-chip">⏱️<span class="hud-used-lbl">已用</span><strong id="hud-timer">0.00s</strong><span id="hud-par-time" class="hud-par-tag">目標16s</span></span>
+            <span class="metric-chip timer-chip">⏱️<span class="hud-used-lbl" data-i18n="hud.used">已用</span><strong id="hud-timer">0.00s</strong><span id="hud-par-time" class="hud-par-tag">目標16s</span></span>
             <span class="metric-chip mood-chip"><span id="hud-mood">😌</span></span>
-            <span class="metric-chip strain-chip" id="hud-strain-wrap" title="腹壓達 100% 會谷爆氣抽筋失控斷屎，記得適時放鬆">
-              <span>腹壓</span>
+            <span class="metric-chip strain-chip" id="hud-strain-wrap" title="腹壓達 100% 會谷爆氣抽筋失控斷屎，記得適時放鬆" data-i18n-title="hud.strainTitle">
+              <span data-i18n="hud.strain">腹壓</span>
               <span class="mini-bar"><span id="hud-strain-fill" class="mini-fill strain-fill"></span></span>
               <strong id="hud-strain-pct" class="strain-pct">0%</strong>
             </span>
           </div>
         </div>
         <div class="hud-right-actions">
-          <button id="btn-help" class="icon-btn" type="button" title="玩法教學" aria-label="玩法教學">❓</button>
-          <button id="btn-sound" class="icon-btn" type="button" title="音效開關" aria-label="音效開關">🔊</button>
-          <button id="btn-flush" class="flush-btn" type="button" title="完事準備抹紙沖廁">完事</button>
+          <button id="btn-help" class="icon-btn" type="button" title="玩法教學" aria-label="玩法教學" data-i18n-title="hud.helpTitle" data-i18n-aria="hud.helpTitle">❓</button>
+          <button id="btn-sound" class="icon-btn" type="button" title="音效開關" aria-label="音效開關" data-i18n-title="hud.soundTitle" data-i18n-aria="hud.soundTitle">🔊</button>
+          <button id="btn-flush" class="flush-btn" type="button" data-i18n="hud.finish" data-i18n-title="hud.finishTitle" title="完事準備抹紙沖廁">完事</button>
         </div>
       </div>
 
       <div class="hud-bars-row">
         <div class="stat-bar-group">
           <div class="stat-label">
-            <span>💩 排出量</span>
+            <span data-i18n="hud.volume">💩 排出量</span>
             <strong id="hud-grams">0/180g (0%)</strong>
           </div>
           <div class="bar-track">
@@ -77,7 +77,7 @@
 
         <div class="stat-bar-group">
           <div class="stat-label">
-            <span>💧 乾爽度</span>
+            <span data-i18n="hud.dryness">💧 乾爽度</span>
             <strong id="hud-dryness">100%</strong>
           </div>
           <div class="bar-track">
@@ -86,55 +86,55 @@
         </div>
       </div>
 
-      <div id="hud-tip" class="hud-tip">🙌 左手控開合 · 右手綠區慢慢落！</div>
+      <div id="hud-tip" class="hud-tip" data-i18n="hud.tip">🙌 左手控開合 · 右手綠區慢慢落！</div>
     </header>
 
     <!-- Airplane Severe Turbulence PA Alert Banner (Hidden Easter Egg!) -->
     <div id="turb-banner" class="turb-banner hidden" role="status">
-      <div class="turb-seatbelt-pill">🔴 FASTEN SEATBELT · 扣好安全帶</div>
-      <div class="turb-pa-text">✈️ 機長廣播：「航機突遇劇烈氣流！抓緊扶手，小心水花！」</div>
+      <div class="turb-seatbelt-pill" data-i18n="turb.pill">🔴 FASTEN SEATBELT · 扣好安全帶</div>
+      <div class="turb-pa-text" data-i18n="turb.text">✈️ 機長廣播：「航機突遇劇烈氣流！抓緊扶手，小心水花！」</div>
     </div>
 
     <!-- Earthquake Alert Banner (Hidden Easter Egg!) -->
     <div id="quake-banner" class="turb-banner quake-banner hidden" role="status">
-      <div class="turb-seatbelt-pill">🌋 緊急地震速報 · EARTHQUAKE!</div>
-      <div class="turb-pa-text">⚠️ 發生地震啦！全場劇烈搖晃！走定痾埋先？！</div>
+      <div class="turb-seatbelt-pill" data-i18n="quake.pill">🌋 緊急地震速報 · EARTHQUAKE!</div>
+      <div class="turb-pa-text" data-i18n="quake.text">⚠️ 發生地震啦！全場劇烈搖晃！走定痾埋先？！</div>
     </div>
 
     <!-- Phone Slip Quick-Save Button (Hidden Easter Egg!) -->
-    <button id="phone-catch-btn" class="phone-catch-btn hidden" type="button">
+    <button id="phone-catch-btn" class="phone-catch-btn hidden" type="button" data-i18n="egg.phoneBtn">
       🎁 額外彩蛋 +88分｜📱 電話滑出！撳我凌空救機
     </button>
 
     <!-- Door Open Quick-Kick Button (Hidden Easter Egg!) -->
-    <button id="door-kick-btn" class="phone-catch-btn door-kick-btn hidden" type="button">
+    <button id="door-kick-btn" class="phone-catch-btn door-kick-btn hidden" type="button" data-i18n="egg.doorBtn">
       🎁 額外彩蛋 +92分｜🚪🦵 有人開門！快伸腳頂住
     </button>
 
     <!-- Post-Poop Hygienic Finishing Ritual Bar (Optional Bidet -> Wipe -> Stand Up -> Close Lid -> Flush!) -->
     <div id="ritual-panel" class="ritual-panel hidden">
       <div class="ritual-steps">
-        <span id="step-bidet" class="ritual-step hidden">1.🫧 洗屁股</span>
+        <span id="step-bidet" class="ritual-step hidden" data-i18n="ritual.bidet">1.🫧 洗屁股</span>
         <span id="arrow-bidet" class="ritual-arrow hidden">›</span>
-        <span id="step-wipe" class="ritual-step active">1.🧻 抹紙</span>
+        <span id="step-wipe" class="ritual-step active" data-i18n="ritual.wipe">1.🧻 抹紙</span>
         <span class="ritual-arrow">›</span>
-        <span id="step-stand" class="ritual-step">2.🧍 企起身</span>
+        <span id="step-stand" class="ritual-step" data-i18n="ritual.stand">2.🧍 企起身</span>
         <span class="ritual-arrow">›</span>
-        <span id="step-lid" class="ritual-step">3.🚽 閂廁板</span>
+        <span id="step-lid" class="ritual-step" data-i18n="ritual.lid">3.🚽 閂廁板</span>
         <span class="ritual-arrow">›</span>
-        <span id="step-flush" class="ritual-step">4.🌀 沖廁</span>
+        <span id="step-flush" class="ritual-step" data-i18n="ritual.flush">4.🌀 沖廁</span>
       </div>
-      <div id="ritual-desc" class="ritual-desc">排完啦！逐張抹乾淨～</div>
-      <button id="ritual-action-btn" class="primary-cta ritual-action-btn" type="button">🧻 抹一張廁紙（0 / 2）</button>
-      <button id="ritual-fast-btn" class="ritual-fast-btn hidden" type="button">⏩ 快速完成並直接沖廁</button>
+      <div id="ritual-desc" class="ritual-desc" data-i18n="ritual.desc">排完啦！逐張抹乾淨～</div>
+      <button id="ritual-action-btn" class="primary-cta ritual-action-btn" type="button" data-i18n="ritual.action">🧻 抹一張廁紙（0 / 2）</button>
+      <button id="ritual-fast-btn" class="ritual-fast-btn hidden" type="button" data-i18n="ritual.fast">⏩ 快速完成並直接沖廁</button>
       <div id="no-paper-choices" class="no-paper-choices hidden">
-        <button id="nopaper-rescue-btn" class="nopaper-btn nopaper-rescue" type="button">🆘 叫隔離格拋卷新廁紙救命！</button>
-        <button id="nopaper-sock-btn" class="nopaper-btn nopaper-sock" type="button">🧦 忍痛犧牲左腳隻襪頂住先…</button>
-        <button id="nopaper-yolo-btn" class="nopaper-btn nopaper-yolo" type="button">💨 唔理咁多，當冇事企起身硬沖！</button>
+        <button id="nopaper-rescue-btn" class="nopaper-btn nopaper-rescue" type="button" data-i18n="nopaper.rescue">🆘 叫隔離格拋卷新廁紙救命！</button>
+        <button id="nopaper-sock-btn" class="nopaper-btn nopaper-sock" type="button" data-i18n="nopaper.sock">🧦 忍痛犧牲左腳隻襪頂住先…</button>
+        <button id="nopaper-yolo-btn" class="nopaper-btn nopaper-yolo" type="button" data-i18n="nopaper.yolo">💨 唔理咁多，當冇事企起身硬沖！</button>
       </div>
       <div id="no-water-choices" class="no-paper-choices hidden">
-        <button id="nowater-bucket-btn" class="nopaper-btn nopaper-rescue" type="button">🪣 去洗手盆裝桶水倒落去沖！</button>
-        <button id="nowater-flee-btn" class="nopaper-btn nopaper-yolo" type="button">🏃 扮冇事留低作品靜靜雞走人…</button>
+        <button id="nowater-bucket-btn" class="nopaper-btn nopaper-rescue" type="button" data-i18n="nowater.bucket">🪣 去洗手盆裝桶水倒落去沖！</button>
+        <button id="nowater-flee-btn" class="nopaper-btn nopaper-yolo" type="button" data-i18n="nowater.flee">🏃 扮冇事留低作品靜靜雞走人…</button>
       </div>
       <button id="clog-action-btn" class="primary-cta ritual-action-btn step-clog-btn hidden" type="button">
         🪠 塞咗廁所！狂撳泵通渠！！（0 / 3）
@@ -148,7 +148,7 @@
     <div id="tutorial-coach" class="tutorial-coach hidden" role="status">
       <div class="coach-top">
         <span id="coach-step-pill" class="coach-step-pill">🙌 雙手教學 1/3 · 計時暫停</span>
-        <button id="coach-skip-btn" class="coach-skip-btn" type="button">跳過</button>
+        <button id="coach-skip-btn" class="coach-skip-btn" type="button" data-i18n="coach.skip">跳過</button>
       </div>
       <div id="coach-title" class="coach-title">👈 左手拉高去綠區！</div>
       <div id="coach-desc" class="coach-desc">打開出口（放手會定住）</div>
@@ -163,34 +163,37 @@
               <img src="./assets/icon-192.png" alt="順暢大師 Well Poop App Icon" width="40" height="40" />
             </div>
             <div class="hero-brand-text">
-              <h1 class="hero-title">順暢大師</h1>
+              <h1 class="hero-title" data-i18n="brand.title">順暢大師</h1>
               <span class="hero-brand-en">Well Poop</span>
             </div>
           </div>
           <div class="hero-btn-row">
-            <button id="open-titles-btn" class="titles-trigger-btn" type="button" title="稱號圖鑑">
+            <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language">
+              <span class="lang-switcher-label" data-i18n="lang.label">語言 / Language</span>
+              <button type="button" class="lang-btn" data-set-lang="zh-HK" title="廣東話">粵</button>
+              <button type="button" class="lang-btn" data-set-lang="ja" title="日本語">日</button>
+              <button type="button" class="lang-btn" data-set-lang="en" title="English">EN</button>
+            </div>
+
+            <button id="open-titles-btn" class="titles-trigger-btn" type="button" title="稱號圖鑑" data-i18n-title="titles.aria">
               🏅<span id="titles-progress-pill" class="titles-progress-pill">0/52</span>
             </button>
-            <button id="open-guide-btn" class="titles-trigger-btn guide-trigger-btn" type="button" title="圖解玩法">
-              🖼️玩法
-            </button>
-            <button id="open-account-btn" class="titles-trigger-btn account-trigger-btn" type="button" title="雲端儲檔">
+            <button id="open-guide-btn" class="titles-trigger-btn guide-trigger-btn" type="button" data-i18n="menu.howtoBtn" data-i18n-title="menu.guideTitle" title="圖解玩法">🖼️玩法</button>
+            <button id="open-account-btn" class="titles-trigger-btn account-trigger-btn" type="button" title="雲端儲檔" data-i18n-title="acc.triggerTitle">
               <span id="account-btn-dot" class="account-dot"></span>
-              <span id="account-btn-label">☁️儲檔</span>
+              <span id="account-btn-label" data-i18n="menu.accountLabel">☁️儲檔</span>
             </button>
-            <button id="share-game-btn" class="titles-trigger-btn share-trigger-btn" type="button" title="分享遊戲連結">
-              🔗分享
-            </button>
+            <button id="share-game-btn" class="titles-trigger-btn share-trigger-btn" type="button" data-i18n="menu.shareBtn" data-i18n-title="menu.shareTitle" title="分享遊戲連結">🔗分享</button>
           </div>
         </div>
 
         <!-- Visual Two-Hand Control Diagram (Glanceable in 1 second!) -->
-        <div class="guide-strip two-hand-card" aria-label="雙手玩法圖解">
-          <div class="two-hand-banner">🙌 雙手大拇指一齊玩！</div>
+        <div class="guide-strip two-hand-card" aria-label="雙手玩法圖解" data-i18n-aria="menu.guideAria">
+          <div class="two-hand-banner" data-i18n="menu.guideStrip">🙌 雙手大拇指一齊玩！</div>
           <div class="two-hand-row">
             <div class="guide-item">
-              <span class="guide-key left-key">👈 左手 · 開合</span>
-              <span class="guide-desc">拉高打開<br />拉底 ✂️ 夾斷</span>
+              <span class="guide-key left-key" data-i18n="menu.leftHand">👈 左手 · 開合</span>
+              <span class="guide-desc" data-i18n-html="menu.leftDesc">拉高打開<br />拉底 ✂️ 夾斷</span>
             </div>
 
             <div class="two-hand-svg-wrap" aria-hidden="true">
@@ -223,16 +226,16 @@
             </div>
 
             <div class="guide-item">
-              <span class="guide-key right-key">右手 · 力度 👉</span>
-              <span class="guide-desc">綠區慢慢落<br />紅區 ⚠️ 易濺</span>
+              <span class="guide-key right-key" data-i18n="menu.rightHand">右手 · 力度 👉</span>
+              <span class="guide-desc" data-i18n-html="menu.rightDesc">綠區慢慢落<br />紅區 ⚠️ 易濺</span>
             </div>
           </div>
         </div>
 
         <!-- Weekly Toilet Poll -->
         <button id="open-poll-btn" class="poll-banner-btn" type="button">
-          <span class="poll-banner-text">🗳️ 每星期廁所小問卷！</span>
-          <span id="poll-btn-badge" class="poll-badge">未答</span>
+          <span class="poll-banner-text" data-i18n="menu.pollBanner">🗳️ 每星期廁所小問卷！</span>
+          <span id="poll-btn-badge" class="poll-badge" data-i18n="menu.pollBadge">未答</span>
         </button>
 
         <!-- Friend Challenge Panel (Shown automatically when opening a shared link!) -->
@@ -245,7 +248,7 @@
 
             <div class="challenge-score-banner">
               <div class="challenge-score-main">
-                <span class="challenge-score-label">對方分數</span>
+                <span class="challenge-score-label" data-i18n="challenge.oppScore">對方分數</span>
                 <strong id="challenge-target-score" class="challenge-score-num">860</strong>
               </div>
               <div id="challenge-stats-strip" class="challenge-stats-strip"></div>
@@ -254,29 +257,29 @@
             <div class="daily-combo-hero">
               <div id="challenge-icons" class="daily-icons">🍌<span>×</span>🚽</div>
               <div class="daily-combo-info">
-                <div class="challenge-lock-tag">🔒 鎖定同一配搭</div>
+                <div class="challenge-lock-tag" data-i18n="challenge.lockTag">🔒 鎖定同一配搭</div>
                 <div id="challenge-combo-title" class="daily-combo-title">黃金香蕉 × 家居標準坐廁</div>
                 <div id="challenge-combo-tags" class="daily-combo-tags"></div>
               </div>
             </div>
 
-            <button id="start-challenge-btn" class="primary-cta challenge-cta" type="button">⚔️ 接受挑戰！同場決戰</button>
-            <button id="dismiss-challenge-btn" class="text-link-btn challenge-dismiss-btn" type="button">改玩今日隨機 / 其他模式</button>
+            <button id="start-challenge-btn" class="primary-cta challenge-cta" type="button" data-i18n="challenge.accept">⚔️ 接受挑戰！同場決戰</button>
+            <button id="dismiss-challenge-btn" class="text-link-btn challenge-dismiss-btn" type="button" data-i18n="challenge.dismiss">改玩今日隨機 / 其他模式</button>
           </div>
         </div>
 
         <!-- Mode Switch Tabs (Default: Daily Random Challenge!) -->
         <div class="mode-tabs" role="tablist">
-          <button id="tab-daily" class="mode-tab active" type="button" role="tab" aria-selected="true">📅 每日隨機</button>
-          <button id="tab-campaign" class="mode-tab" type="button" role="tab" aria-selected="false">📖 故事模式</button>
-          <button id="tab-custom" class="mode-tab" type="button" role="tab" aria-selected="false">🧪 自由配搭</button>
+          <button id="tab-daily" class="mode-tab active" type="button" role="tab" aria-selected="true" data-i18n="menu.tabDaily">📅 每日隨機</button>
+          <button id="tab-campaign" class="mode-tab" type="button" role="tab" aria-selected="false" data-i18n="menu.tabStory">📖 故事模式</button>
+          <button id="tab-custom" class="mode-tab" type="button" role="tab" aria-selected="false" data-i18n="menu.tabCustom">🧪 自由配搭</button>
         </div>
 
         <!-- Daily Random Challenge Panel (Default Landing View) -->
         <div id="daily-panel" class="daily-panel">
           <div class="daily-card">
             <div class="daily-card-head">
-              <span id="daily-date-label" class="daily-date-pill">📅 今日挑戰</span>
+              <span id="daily-date-label" class="daily-date-pill"><span data-i18n="menu.dailyTitle">📅 今日挑戰</span></span>
               <span id="daily-best-badge" class="daily-best-badge hidden">今日最佳</span>
             </div>
             <div class="daily-combo-hero">
@@ -286,10 +289,10 @@
                 <div id="daily-combo-tags" class="daily-combo-tags"></div>
               </div>
             </div>
-            <p id="daily-combo-desc" class="daily-combo-desc">每日全球同題，挑戰零水花高分！</p>
-            <button id="start-daily-btn" class="primary-cta" type="button">🚀 開始今日挑戰！</button>
-            <button id="open-leaderboard-btn" class="secondary-btn daily-random-btn" type="button">🏆 今日排行榜（頭十名）</button>
-            <button id="start-random-btn" class="secondary-btn daily-random-btn" type="button">🎲 即場隨機抽一局</button>
+            <p id="daily-combo-desc" class="daily-combo-desc" data-i18n="menu.dailyBlurb">每日全球同題，挑戰零水花高分！</p>
+            <button id="start-daily-btn" class="primary-cta" type="button" data-i18n="menu.startDaily">🚀 開始今日挑戰！</button>
+            <button id="open-leaderboard-btn" class="secondary-btn daily-random-btn" type="button" data-i18n="menu.dailyLb">🏆 今日排行榜（頭十名）</button>
+            <button id="start-random-btn" class="secondary-btn daily-random-btn" type="button" data-i18n="menu.randomBtn">🎲 即場隨機抽一局</button>
           </div>
         </div>
 
@@ -299,25 +302,25 @@
         <!-- Custom Lab Panel -->
         <div id="custom-panel" class="custom-panel hidden">
           <div class="custom-section">
-            <div class="custom-label">1. 揀「屎」狀態</div>
+            <div class="custom-label"><span data-i18n="menu.custom1">1. 揀「屎」狀態</span></div>
             <div id="stool-options" class="choice-grid"></div>
           </div>
 
           <div class="custom-section">
-            <div class="custom-label">2. 揀馬桶</div>
+            <div class="custom-label"><span data-i18n="menu.custom2">2. 揀馬桶</span></div>
             <div id="toilet-options" class="choice-grid"></div>
           </div>
 
           <div class="custom-section">
-            <div class="custom-label">3. 水深</div>
+            <div class="custom-label"><span data-i18n="menu.custom3">3. 水深</span></div>
             <div id="depth-options" class="depth-row"></div>
           </div>
 
-          <button id="start-custom-btn" class="primary-cta" type="button">開坐！開始挑戰 🚽</button>
+          <button id="start-custom-btn" class="primary-cta" type="button" data-i18n="menu.customStart">開坐！開始挑戰 🚽</button>
         </div>
 
         <footer class="menu-footer">
-          🙌 手機雙手滑動 · 💻 電腦鍵盤 <code>W/S</code> + <code>↑/↓</code>（<code>Space</code> 夾斷）
+          <span data-i18n-html="footer.controlsHtml">🙌 手機雙手滑動 · 💻 電腦鍵盤 <code>W/S</code> + <code>↑/↓</code>（<code>Space</code> 夾斷）</span>
           <div id="game-version" class="game-version"></div>
         </footer>
       </div>
@@ -326,20 +329,20 @@
     <!-- Result Scorecard Modal -->
     <section id="result-modal" class="result-modal hidden" role="dialog" aria-modal="true">
       <div class="result-card">
-        <button id="res-back-btn" class="result-back-btn" type="button" title="返回主選單" aria-label="返回主選單">←</button>
+        <button id="res-back-btn" class="result-back-btn" type="button" title="返回主選單" aria-label="返回主選單" data-i18n-title="res.back" data-i18n-aria="res.back">←</button>
         <div class="result-top">
           <div id="res-rank" class="result-rank rank-S">S</div>
           <div class="result-headline">
             <h2 id="res-title">暢通無阻・完美完廁！</h2>
             <div class="result-badge-wrap">
               <div id="res-badge" class="result-badge">✨ 乾爽之神</div>
-              <span id="res-badge-new" class="badge-new-pill hidden">🆕 新稱號！</span>
+              <span id="res-badge-new" class="badge-new-pill hidden" data-i18n="res.newTitle">🆕 新稱號！</span>
             </div>
           </div>
         </div>
 
         <div class="result-total-box">
-          <span class="total-label">綜合評分</span>
+          <span class="total-label" data-i18n="res.scoreLabel">綜合評分</span>
           <strong id="res-total-score" class="total-num">920</strong>
         </div>
         <div id="res-next-rank" class="res-next-rank"></div>
@@ -350,13 +353,13 @@
           <div id="res-vs-verdict" class="res-vs-verdict">🏆 你贏咗朋友 +60 分！</div>
           <div class="res-vs-grid">
             <div class="res-vs-col res-vs-me">
-              <div class="res-vs-who">你（今局）</div>
+              <div class="res-vs-who" data-i18n="res.vsYou">你（今局）</div>
               <div id="res-vs-my-score" class="res-vs-score">920</div>
               <div id="res-vs-my-meta" class="res-vs-meta">14.2s · 100% · 0水花</div>
             </div>
             <div class="res-vs-mid">VS</div>
             <div class="res-vs-col res-vs-opp">
-              <div id="res-vs-opp-who" class="res-vs-who">朋友</div>
+              <div id="res-vs-opp-who" class="res-vs-who" data-i18n="res.vsFriend">朋友</div>
               <div id="res-vs-opp-score" class="res-vs-score">860</div>
               <div id="res-vs-opp-meta" class="res-vs-meta">15.4s · 100% · 1水花</div>
             </div>
@@ -366,7 +369,7 @@
         <div class="score-breakdown">
           <div class="score-row">
             <div>
-              <div class="row-title">⏱️ 達標時間分</div>
+              <div class="row-title" data-i18n="res.row.time">⏱️ 達標時間分</div>
               <div id="res-time-val" class="row-sub">14.20 秒</div>
             </div>
             <div id="res-time-pts" class="row-pts">+300</div>
@@ -374,7 +377,7 @@
 
           <div id="res-speed-bonus-row" class="score-row speed-bonus-row hidden">
             <div>
-              <div class="row-title">⚡ 快過達標額外加分</div>
+              <div class="row-title" data-i18n="res.row.speed">⚡ 快過達標額外加分</div>
               <div id="res-speed-bonus-val" class="row-sub">快咗 1.80 秒（每 10ms +1 分）</div>
             </div>
             <div id="res-speed-bonus-pts" class="row-pts">+180</div>
@@ -382,7 +385,7 @@
 
           <div class="score-row">
             <div>
-              <div class="row-title">💩 排出份量</div>
+              <div class="row-title" data-i18n="res.row.vol">💩 排出份量</div>
               <div id="res-vol-val" class="row-sub">180g / 180g (100%)</div>
             </div>
             <div id="res-vol-pts" class="row-pts">+400</div>
@@ -390,31 +393,31 @@
 
           <div class="score-row" id="res-splash-row">
             <div>
-              <div class="row-title">💧 防濺水花分</div>
-              <div id="res-splash-val" class="row-sub">零彈中！</div>
+              <div class="row-title" data-i18n="res.row.splash">💧 防濺水花分</div>
+              <div id="res-splash-val" class="row-sub" data-i18n="res.splashDefault">零彈中！</div>
             </div>
             <div id="res-splash-pts" class="row-pts">+300</div>
           </div>
 
           <div class="score-row rip-row" id="res-rip-row">
             <div>
-              <div id="res-rip-title" class="row-title">🏅 跳水壓水表現</div>
-              <div id="res-rip-val" class="row-sub">壓水成功 0 次</div>
+              <div id="res-rip-title" class="row-title" data-i18n="res.row.rip">🏅 跳水壓水表現</div>
+              <div id="res-rip-val" class="row-sub" data-i18n="res.row.ripDefault">壓水成功 0 次</div>
             </div>
             <div id="res-rip-pts" class="row-pts">+0</div>
           </div>
 
           <div id="res-bonus-row" class="score-row bonus-row hidden">
             <div>
-              <div class="row-title">✨ 零水花完美大師獎</div>
-              <div class="row-sub">一滴水花都冇彈到身體！超強控水技巧！</div>
+              <div class="row-title" data-i18n="res.row.bonus">✨ 零水花完美大師獎</div>
+              <div class="row-sub" data-i18n="res.row.bonusSub">一滴水花都冇彈到身體！超強控水技巧！</div>
             </div>
             <div id="res-bonus-pts" class="row-pts">+500</div>
           </div>
 
           <div id="res-egg-row" class="score-row egg-row hidden">
             <div>
-              <div id="res-egg-title" class="row-title">🍄 隱藏惡趣味彩蛋！</div>
+              <div id="res-egg-title" class="row-title" data-i18n="res.row.egg">🍄 隱藏惡趣味彩蛋！</div>
               <div id="res-egg-val" class="row-sub">發現消化唔到嘅傳說金菇「聽日見」！</div>
             </div>
             <div id="res-egg-pts" class="row-pts">+88</div>
@@ -422,16 +425,16 @@
 
           <div id="res-clog-row" class="score-row penalty-row hidden">
             <div>
-              <div class="row-title">🪠 塞喉通渠</div>
-              <div id="res-clog-val" class="row-sub">泵咗 0 下</div>
+              <div class="row-title" data-i18n="res.row.clogTitle">🪠 塞喉通渠</div>
+              <div id="res-clog-val" class="row-sub" data-i18n="res.clogDefault">泵咗 0 下</div>
             </div>
             <div id="res-clog-pts" class="row-pts negative">-0</div>
           </div>
 
           <div id="res-falsestart-row" class="score-row penalty-row falsestart-row hidden">
             <div>
-              <div id="res-falsestart-title" class="row-title">🚨 偷步搶跑・賴落條褲！</div>
-              <div id="res-falsestart-val" class="row-sub">未見「START!」就急住痾，重扣分（可扣至負分！）</div>
+              <div id="res-falsestart-title" class="row-title" data-i18n="res.row.false">🚨 偷步搶跑・賴落條褲！</div>
+              <div id="res-falsestart-val" class="row-sub" data-i18n="res.row.falseSub">未見「START!」就急住痾，重扣分（可扣至負分！）</div>
             </div>
             <div id="res-falsestart-pts" class="row-pts negative">-750</div>
           </div>
@@ -440,8 +443,8 @@
         <div id="res-next-tip" class="res-next-tip"></div>
 
         <div class="result-actions">
-          <button id="res-retry-btn" class="secondary-btn" type="button">再挑戰</button>
-          <button id="res-next-btn" class="primary-cta" type="button">下一關 →</button>
+          <button id="res-retry-btn" class="secondary-btn" type="button" data-i18n="res.retry">再挑戰</button>
+          <button id="res-next-btn" class="primary-cta" type="button" data-i18n="res.next">下一關 →</button>
         </div>
 
         <button id="res-story-finale-btn" class="primary-cta story-finale-cta hidden" type="button">
@@ -451,30 +454,30 @@
         <!-- Share Challenge Link Box -->
         <div class="share-box">
           <div class="share-card-preview-wrap">
-            <img id="res-share-card-img" class="share-card-preview-img" alt="戰績分享預覽圖" />
+            <img id="res-share-card-img" class="share-card-preview-img" alt="戰績分享預覽圖" data-i18n-alt="res.shareAlt" />
           </div>
           <div id="res-share-preview" class="share-preview-box"></div>
           <div class="share-name-row">
-            <label for="share-name-input" class="share-name-label">🏷️ 署名</label>
-            <input id="share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選，預設「朋友」）" autocomplete="nickname" />
+            <label for="share-name-input" class="share-name-label" data-i18n="res.sign">🏷️ 署名</label>
+            <input id="share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選，預設「朋友」）" data-i18n-placeholder="res.namePlaceholder" autocomplete="nickname" />
           </div>
-          <button id="res-share-img-btn" class="share-btn share-img-btn" type="button">🖼️ 分享戰績圖</button>
+          <button id="res-share-img-btn" class="share-btn share-img-btn" type="button" data-i18n="res.shareImg">🖼️ 分享戰績圖</button>
           <div class="share-btn-row">
-            <button id="res-share-btn" class="share-btn share-primary-btn" type="button">🔗 分享連結</button>
+            <button id="res-share-btn" class="share-btn share-primary-btn" type="button" data-i18n="res.shareLink">🔗 分享連結</button>
           </div>
           <div id="res-share-status" class="share-status hidden"></div>
         </div>
 
-        <button id="res-menu-btn" class="text-link-btn" type="button">返回主選單</button>
+        <button id="res-menu-btn" class="text-link-btn" type="button" data-i18n="res.menu">返回主選單</button>
       </div>
     </section>
 
     <!-- Story Mode Pre-Chapter Briefing Modal (故事背景) -->
-    <section id="story-modal" class="titles-modal story-modal hidden" role="dialog" aria-modal="true" aria-label="故事背景">
+    <section id="story-modal" class="titles-modal story-modal hidden" role="dialog" aria-modal="true" aria-label="故事背景" data-i18n-aria="story.aria">
       <div class="titles-card story-card">
         <div class="story-card-head">
           <span id="story-chapter-pill" class="story-chapter-pill">📖 第一章 · 第 1 關</span>
-          <button id="close-story-btn" class="titles-close-btn" type="button" aria-label="關閉故事">✕</button>
+          <button id="close-story-btn" class="titles-close-btn" type="button" aria-label="關閉故事" data-i18n-aria="story.close">✕</button>
         </div>
         <div id="story-time-place" class="story-time-place">⏰ 星期一 07:45 · 屋企標準坐廁</div>
         <h2 id="story-title" class="story-title">晨早出門黃金十分鐘</h2>
@@ -491,8 +494,8 @@
         </div>
         <div id="story-tip" class="story-tip"></div>
         <div id="story-best-row" class="story-best-row hidden"></div>
-        <button id="story-start-btn" class="primary-cta story-start-btn" type="button">🚽 開坐！開始今關</button>
-        <button id="story-back-btn" class="text-link-btn" type="button">返回關卡列表</button>
+        <button id="story-start-btn" class="primary-cta story-start-btn" type="button" data-i18n="story.start">🚽 開坐！開始今關</button>
+        <button id="story-back-btn" class="text-link-btn" type="button" data-i18n="story.back">返回關卡列表</button>
       </div>
     </section>
 
@@ -500,8 +503,8 @@
     <!-- Unit 2 Ch.1 Clog Warning Modal (塞喉提示) -->
     <section id="clog-warning-modal" class="titles-modal clog-warning-modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="clog-warning-title" aria-describedby="clog-warning-text">
       <div class="titles-card clog-warning-card">
-        <h2 id="clog-warning-title" class="clog-warning-title">🪠 小心塞喉！</h2>
-        <svg class="clog-diagram" viewBox="0 0 320 205" role="img" aria-label="圖示：一截太長太硬嘅屎卡住馬桶存水彎，沖唔走">
+        <h2 id="clog-warning-title" class="clog-warning-title" data-i18n="clog.warnTitle">🪠 小心塞喉！</h2>
+        <svg class="clog-diagram" viewBox="0 0 320 205" role="img" aria-label="圖示：一截太長太硬嘅屎卡住馬桶存水彎，沖唔走" data-i18n-aria="clog.warnAria">
           <!-- floor -->
           <line x1="28" y1="176" x2="292" y2="176" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
           <!-- water tank -->
@@ -523,80 +526,80 @@
           <circle cx="216" cy="160" r="15" fill="#FEF2F2" stroke="#DC2626" stroke-width="3.5"/>
           <path d="M208 152 L224 168 M224 152 L208 168" stroke="#DC2626" stroke-width="4" stroke-linecap="round"/>
           <!-- labels -->
-          <text x="222" y="52" font-size="13" font-weight="800" fill="#92400E">一截太長太硬</text>
+          <text id="clog-svg-long" x="222" y="52" font-size="13" font-weight="800" fill="#92400E" data-i18n="clog.warnLong">一截太長太硬</text>
           <path d="M232 60 Q196 84 162 104" fill="none" stroke="#D6A05A" stroke-width="2"/>
-          <text x="126" y="198" font-size="12" font-weight="800" fill="#475569">卡住存水彎</text>
+          <text x="126" y="198" font-size="12" font-weight="800" fill="#475569" data-i18n="clog.warnStuck">卡住存水彎</text>
         </svg>
-        <p id="clog-warning-text" class="clog-warning-text">一截屎太長太硬，會卡住存水彎沖唔走，要泵先通到（每泵 −400 分）。記得夾斷分段痾！</p>
-        <button id="clog-warning-confirm-btn" class="primary-cta clog-warning-confirm-btn" type="button">確定，開始今關</button>
-        <button id="clog-warning-back-btn" class="text-link-btn" type="button">返回</button>
+        <p id="clog-warning-text" class="clog-warning-text" data-i18n="clog.warnBody">一截屎太長太硬，會卡住存水彎沖唔走，要泵先通到（每泵 −400 分）。記得夾斷分段痾！</p>
+        <button id="clog-warning-confirm-btn" class="primary-cta clog-warning-confirm-btn" type="button" data-i18n="clog.warnConfirm">確定，開始今關</button>
+        <button id="clog-warning-back-btn" class="text-link-btn" type="button" data-i18n="clog.warnBack">返回</button>
       </div>
     </section>
 
     <!-- Title Collection Modal (稱號圖鑑) -->
-    <section id="titles-modal" class="titles-modal hidden" role="dialog" aria-modal="true" aria-label="稱號圖鑑">
+    <section id="titles-modal" class="titles-modal hidden" role="dialog" aria-modal="true" aria-label="稱號圖鑑" data-i18n-aria="titles.aria">
       <div class="titles-card">
         <div class="titles-head">
-          <h2>🏅 稱號圖鑑</h2>
-          <button id="close-titles-btn" class="titles-close-btn" type="button" aria-label="關閉圖鑑">✕</button>
+          <h2 data-i18n="titles.modalTitle">🏅 稱號圖鑑</h2>
+          <button id="close-titles-btn" class="titles-close-btn" type="button" aria-label="關閉圖鑑" data-i18n-aria="titles.close">✕</button>
         </div>
         <p id="titles-summary" class="titles-sub">已收集 0 / 52 個稱號 · 挑戰唔同馬桶、大便同操控手法解鎖全部稱號！</p>
         <div class="titles-share-bar">
-          <button id="titles-share-all-btn" class="share-btn share-img-btn titles-share-all-btn" type="button">🖼️ 分享整個稱號圖鑑</button>
-          <button id="titles-copy-all-btn" class="share-btn share-copy-btn titles-copy-all-btn" type="button">📋 複製進度</button>
+          <button id="titles-share-all-btn" class="share-btn share-img-btn titles-share-all-btn" type="button" data-i18n="titles.shareAll">🖼️ 分享整個稱號圖鑑</button>
+          <button id="titles-copy-all-btn" class="share-btn share-copy-btn titles-copy-all-btn" type="button" data-i18n="titles.copyAll">📋 複製進度</button>
         </div>
         <div id="titles-list" class="titles-list"></div>
       </div>
     </section>
 
     <!-- Universal Share Card Preview Modal (故事總分 / 整個圖鑑 / 單一成就分享) -->
-    <section id="universal-share-modal" class="titles-modal u-share-modal hidden" role="dialog" aria-modal="true" aria-label="分享戰績圖">
+    <section id="universal-share-modal" class="titles-modal u-share-modal hidden" role="dialog" aria-modal="true" aria-label="分享戰績圖" data-i18n-aria="ushare.aria">
       <div class="titles-card u-share-card">
         <div class="titles-head">
-          <h2 id="u-share-title">🖼️ 分享戰績預覽圖</h2>
-          <button id="close-u-share-btn" class="titles-close-btn" type="button" aria-label="關閉分享">✕</button>
+          <h2 id="u-share-title" data-i18n="ushare.titleDefault">🖼️ 分享戰績預覽圖</h2>
+          <button id="close-u-share-btn" class="titles-close-btn" type="button" aria-label="關閉分享" data-i18n-aria="ushare.close">✕</button>
         </div>
-        <p id="u-share-sub" class="titles-sub">長按或撳下方按鈕即可直接分享圖片＋連結！</p>
+        <p id="u-share-sub" class="titles-sub" data-i18n="ushare.subDefault">長按或撳下方按鈕即可直接分享圖片＋連結！</p>
         <div class="share-card-preview-wrap">
-          <img id="u-share-card-img" class="share-card-preview-img" alt="分享預覽圖" />
+          <img id="u-share-card-img" class="share-card-preview-img" alt="分享預覽圖" data-i18n-alt="ushare.alt" />
         </div>
         <div id="u-share-preview" class="share-preview-box"></div>
         <div class="share-name-row">
-          <label for="u-share-name-input" class="share-name-label">🏷️ 署名</label>
-          <input id="u-share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選）" autocomplete="nickname" />
+          <label for="u-share-name-input" class="share-name-label" data-i18n="res.sign">🏷️ 署名</label>
+          <input id="u-share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選）" data-i18n-placeholder="res.namePlaceholderShort" autocomplete="nickname" />
         </div>
-        <button id="u-share-img-btn" class="share-btn share-img-btn" type="button">🖼️ 分享預覽圖</button>
+        <button id="u-share-img-btn" class="share-btn share-img-btn" type="button" data-i18n="ushare.imgBtn">🖼️ 分享預覽圖</button>
         <div class="share-btn-row">
-          <button id="u-share-text-btn" class="share-btn share-primary-btn" type="button">🔗 分享連結</button>
+          <button id="u-share-text-btn" class="share-btn share-primary-btn" type="button" data-i18n="ushare.linkBtn">🔗 分享連結</button>
         </div>
         <div id="u-share-status" class="share-status hidden"></div>
       </div>
     </section>
 
     <!-- How-To-Play Illustrated Guide Modal (圖解玩法) -->
-    <section id="guide-modal" class="titles-modal guide-modal hidden" role="dialog" aria-modal="true" aria-label="圖解玩法">
+    <section id="guide-modal" class="titles-modal guide-modal hidden" role="dialog" aria-modal="true" aria-label="圖解玩法" data-i18n-aria="guide.aria">
       <div class="titles-card guide-card">
         <div class="titles-head">
-          <h2>🖼️ 圖解玩法 · 10 秒睇明</h2>
-          <button id="close-guide-btn" class="titles-close-btn" type="button" aria-label="關閉教學">✕</button>
+          <h2 data-i18n="guide.title">🖼️ 圖解玩法 · 10 秒睇明</h2>
+          <button id="close-guide-btn" class="titles-close-btn" type="button" aria-label="關閉教學" data-i18n-aria="guide.closeAria">✕</button>
         </div>
 
         <!-- Big Visual Two-Hand Diagram -->
         <div class="guide-hero-diagram">
-          <div class="guide-diagram-pill">🙌 用雙手大拇指一齊控制左右兩條桿！</div>
-          <svg class="guide-diagram-svg" viewBox="0 0 340 162" role="img" aria-label="雙手控制左邊開合、右邊力度示意圖">
+          <div class="guide-diagram-pill" data-i18n="guide.heroPill">🙌 用雙手大拇指一齊控制左右兩條桿！</div>
+          <svg class="guide-diagram-svg" viewBox="0 0 340 162" role="img" aria-label="雙手控制左邊開合、右邊力度示意圖" data-i18n-aria="guide.diagramAria">
             <!-- Soft backdrop -->
             <rect x="0" y="0" width="340" height="162" rx="16" fill="#FAF5EC"/>
 
             <!-- Left Callout Label -->
             <rect x="8" y="14" width="84" height="44" rx="11" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.6"/>
-            <text x="50" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#92400E">👈 左手</text>
-            <text x="50" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B45309">控「開合」</text>
+            <text x="50" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#92400E" data-i18n="guide.svg.leftHand">👈 左手</text>
+            <text id="guide-svg-left-role" x="50" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B45309" data-i18n="guide.svg.leftRole">控「開合」</text>
 
             <!-- Right Callout Label -->
             <rect x="248" y="14" width="84" height="44" rx="11" fill="#D1FAE5" stroke="#10B981" stroke-width="1.6"/>
-            <text x="290" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#065F46">右手 👉</text>
-            <text x="290" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857">控「力度」</text>
+            <text x="290" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#065F46" data-i18n="guide.svg.rightHand">右手 👉</text>
+            <text x="290" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857" data-i18n="guide.svg.rightRole">控「力度」</text>
 
             <!-- Left Thumb & Hand -->
             <path d="M18 148 C18 112, 46 92, 84 95 C96 96, 102 106, 95 117 C88 127, 68 131, 56 148 Z" fill="#FDE68A" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round"/>
@@ -614,16 +617,16 @@
             <rect x="115" y="30" width="16" height="102" rx="8" fill="#E7E5E4"/>
             <rect x="115" y="68" width="16" height="34" rx="5" fill="#86EFAC"/>
             <circle cx="123" cy="84" r="9.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2.2"/>
-            <text x="123" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#78716C">張大</text>
-            <text x="123" y="143" text-anchor="middle" font-size="8.5" font-weight="800" fill="#B45309">✂️夾斷</text>
+            <text x="123" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#78716C" data-i18n="guide.svg.open">張大</text>
+            <text id="guide-svg-pinch" x="121" y="144" text-anchor="middle" font-size="8" font-weight="800" fill="#B45309" data-i18n="guide.svg.pinch">✂️夾斷</text>
 
             <!-- Right Slider Track inside phone -->
             <rect x="209" y="30" width="16" height="102" rx="8" fill="#E7E5E4"/>
             <rect x="209" y="30" width="16" height="30" rx="8" fill="#FCA5A5"/>
             <rect x="209" y="72" width="16" height="32" rx="5" fill="#86EFAC"/>
             <circle cx="217" cy="88" r="9.5" fill="#10B981" stroke="#FFFFFF" stroke-width="2.2"/>
-            <text x="217" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#DC2626">⚠️易濺</text>
-            <text x="217" y="143" text-anchor="middle" font-size="8.5" font-weight="800" fill="#047857">放鬆</text>
+            <text x="217" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#DC2626" data-i18n="guide.svg.splashy">⚠️易濺</text>
+            <text id="guide-svg-relax" x="219" y="144" text-anchor="middle" font-size="8" font-weight="800" fill="#047857" data-i18n="guide.svg.relax">放鬆</text>
 
             <!-- Center Toilet + Calm Water + Stool -->
             <path d="M144 82 Q146 124 170 124 Q194 124 196 82 Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
@@ -631,7 +634,7 @@
             <rect x="140" y="76" width="60" height="7" rx="3.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8"/>
             <path d="M170 48 Q175 69 170 96" stroke="#854D0E" stroke-width="10" stroke-linecap="round" fill="none"/>
             <path d="M168 51 Q172 68 168 90" stroke="#B45309" stroke-width="3" stroke-linecap="round" fill="none"/>
-            <text x="170" y="139" text-anchor="middle" font-size="9.5" font-weight="900" fill="#047857">✨ 零水花 +500</text>
+            <text id="guide-svg-zero" x="170" y="158" text-anchor="middle" font-size="7.5" font-weight="900" fill="#047857" data-i18n="guide.svg.zeroSplash">✨ 零水花 +500</text>
           </svg>
         </div>
 
@@ -639,92 +642,92 @@
           <div class="guide-step-card">
             <div class="guide-step-num left-badge">1</div>
             <div class="guide-step-body">
-              <div class="guide-step-title">👈 左手「開合」</div>
-              <div class="guide-step-desc">拉上<strong>綠區打開</strong>（放手自動定住）· 拉底 <strong>✂️ 夾斷</strong></div>
+              <div class="guide-step-title" data-i18n="guide.step1Title">👈 左手「開合」</div>
+              <div class="guide-step-desc" data-i18n-html="guide.step1BodyHtml">拉上<strong>綠區打開</strong>（放手自動定住）· 拉底 <strong>✂️ 夾斷</strong></div>
             </div>
           </div>
 
           <div class="guide-step-card">
             <div class="guide-step-num right-badge">2</div>
             <div class="guide-step-body">
-              <div class="guide-step-title">👉 右手「力度」</div>
-              <div class="guide-step-desc">留喺<strong>綠區慢慢落</strong>＝零水花！拉入<strong>紅區⚠️易濺</strong>（腹壓爆 100% 會抽筋）</div>
+              <div class="guide-step-title" data-i18n="guide.step2Title">👉 右手「力度」</div>
+              <div class="guide-step-desc" data-i18n-html="guide.step2BodyHtml">留喺<strong>綠區慢慢落</strong>＝零水花！拉入<strong>紅區⚠️易濺</strong>（腹壓爆 100% 會抽筋）</div>
             </div>
           </div>
 
           <div class="guide-step-card">
             <div class="guide-step-num ritual-badge">3</div>
             <div class="guide-step-body">
-              <div class="guide-step-title">🧻 排完四步曲</div>
-              <div class="guide-step-desc">100% 鎖定秒數 → <strong>抹紙 → 起身 → 閂蓋 → 沖廁</strong>！</div>
+              <div class="guide-step-title" data-i18n="guide.step3Title">🧻 排完四步曲</div>
+              <div class="guide-step-desc" data-i18n-html="guide.step3BodyHtml">100% 鎖定秒數 → <strong>抹紙 → 起身 → 閂蓋 → 沖廁</strong>！</div>
             </div>
           </div>
         </div>
 
-        <div class="guide-onehand-note">💡 左手放手會固定，單手輪流撳都玩到！</div>
+        <div class="guide-onehand-note" data-i18n="guide.tip">💡 左手放手會固定，單手輪流撳都玩到！</div>
 
-        <button id="guide-practice-btn" class="primary-cta guide-practice-btn" type="button">
+        <button id="guide-practice-btn" class="primary-cta guide-practice-btn" type="button" data-i18n="guide.practice">
           🎓 立即開局試玩（附畫面指引）
         </button>
-        <button id="guide-ok-btn" class="text-link-btn" type="button">明白，返回</button>
+        <button id="guide-ok-btn" class="text-link-btn" type="button" data-i18n="guide.ok">明白，返回</button>
       </div>
     </section>
 
     <!-- Cloud Save & Account Login Modal (雲端帳號與儲檔同步) -->
     <!-- Weekly Toilet Poll Modal -->
-    <section id="poll-modal" class="titles-modal poll-modal hidden" role="dialog" aria-modal="true" aria-label="每星期廁所小問卷">
+    <section id="poll-modal" class="titles-modal poll-modal hidden" role="dialog" aria-modal="true" aria-label="每星期廁所小問卷" data-i18n-aria="poll.aria">
       <div class="titles-card poll-card">
         <div class="titles-head">
-          <h2>🗳️ 每星期廁所小問卷</h2>
-          <button id="close-poll-btn" class="titles-close-btn" type="button" aria-label="關閉問卷">✕</button>
+          <h2 data-i18n="poll.title">🗳️ 每星期廁所小問卷</h2>
+          <button id="close-poll-btn" class="titles-close-btn" type="button" aria-label="關閉問卷" data-i18n-aria="poll.close">✕</button>
         </div>
         <div id="poll-body"></div>
       </div>
     </section>
 
-    <section id="leaderboard-modal" class="titles-modal poll-modal hidden" role="dialog" aria-modal="true" aria-label="每日挑戰排行榜">
+    <section id="leaderboard-modal" class="titles-modal poll-modal hidden" role="dialog" aria-modal="true" aria-label="每日挑戰排行榜" data-i18n-aria="lb.aria">
       <div class="titles-card poll-card">
         <div class="titles-head">
-          <h2>🏆 每日挑戰排行榜</h2>
-          <button id="close-leaderboard-btn" class="titles-close-btn" type="button" aria-label="關閉排行榜">✕</button>
+          <h2 data-i18n="lb.title">🏆 每日挑戰排行榜</h2>
+          <button id="close-leaderboard-btn" class="titles-close-btn" type="button" aria-label="關閉排行榜" data-i18n-aria="lb.close">✕</button>
         </div>
         <div id="leaderboard-body"></div>
       </div>
     </section>
 
-    <section id="account-modal" class="titles-modal account-modal hidden" role="dialog" aria-modal="true" aria-label="雲端儲檔與帳號">
+    <section id="account-modal" class="titles-modal account-modal hidden" role="dialog" aria-modal="true" aria-label="雲端儲檔與帳號" data-i18n-aria="acc.aria">
       <div class="titles-card account-card">
         <div class="titles-head">
-          <h2>☁️ 雲端儲檔與帳號</h2>
-          <button id="close-account-btn" class="titles-close-btn" type="button" aria-label="關閉雲端儲檔">✕</button>
+          <h2 data-i18n="acc.title">☁️ 雲端儲檔與帳號</h2>
+          <button id="close-account-btn" class="titles-close-btn" type="button" aria-label="關閉雲端儲檔" data-i18n-aria="acc.closeAria">✕</button>
         </div>
 
         <!-- Local / Current Progress Summary Strip -->
         <div class="account-stats-strip">
           <div class="acc-stat-item">
-            <span class="acc-stat-lbl">📖 故事過關</span>
+            <span class="acc-stat-lbl" data-i18n="acc.statStory">📖 故事過關</span>
             <strong id="acc-stat-story" class="acc-stat-val">0 / 15 關</strong>
           </div>
           <div class="acc-stat-item">
-            <span class="acc-stat-lbl">🏅 稱號圖鑑</span>
+            <span class="acc-stat-lbl" data-i18n="acc.statTitles">🏅 稱號圖鑑</span>
             <strong id="acc-stat-titles" class="acc-stat-val">0 / 52</strong>
           </div>
           <div class="acc-stat-item">
-            <span class="acc-stat-lbl">📅 每日挑戰</span>
+            <span class="acc-stat-lbl" data-i18n="acc.statDaily">📅 每日挑戰</span>
             <strong id="acc-stat-daily" class="acc-stat-val">0 日</strong>
           </div>
         </div>
 
         <!-- Logged-Out / Guest View -->
         <div id="account-logged-out" class="account-section">
-          <p class="account-intro">
+          <p class="account-intro" data-i18n-html="acc.introHtml">
             免費登入帳號，無論轉用電話、電腦、舊網址（<code>github.io</code>）定新網址（<code>workers.dev</code>），所有高分、故事進度同稱號都會<strong>自動合併同步</strong>，唔會覆蓋舊紀錄！
           </p>
 
           <!-- Notice shown only while Supabase keys are not yet filled in cloud-config.js -->
           <div id="account-setup-notice" class="account-notice hidden">
-            <strong>🛠️ 雲端伺服器設定中</strong>
-            <span>管理者填妥 <code>cloud-config.js</code> 嘅 Supabase URL 同 Publishable Key 後，Google、Facebook 同 Email 登入就會即時啟用。目前本機儲檔仍會正常保存！</span>
+            <strong data-i18n="acc.setupTitle">🛠️ 雲端伺服器設定中</strong>
+            <span data-i18n-html="acc.setupBodyHtml">管理者填妥 <code>cloud-config.js</code> 嘅 Supabase URL 同 Publishable Key 後，Google、Facebook 同 Email 登入就會即時啟用。目前本機儲檔仍會正常保存！</span>
           </div>
 
           <div class="oauth-btn-stack">
@@ -735,30 +738,30 @@
                 <path fill="#FBBC05" d="M5.3 14.31A7.22 7.22 0 0 1 4.92 12c0-.8.14-1.58.38-2.31V6.6H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l4.02-3.09z"/>
                 <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.6l4.02 3.09C6.24 6.86 8.88 4.75 12 4.75z"/>
               </svg>
-              <span>使用 Google 帳號登入</span>
+              <span data-i18n="acc.google">使用 Google 帳號登入</span>
             </button>
 
             <button id="auth-facebook-btn" class="oauth-btn oauth-facebook" type="button">
               <svg class="oauth-svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                 <path fill="#FFFFFF" d="M22.68 0H1.32C.59 0 0 .59 0 1.32v21.36C0 23.41.59 24 1.32 24h11.5v-9.29H9.69v-3.62h3.13V8.41c0-3.1 1.89-4.79 4.66-4.79 1.32 0 2.46.1 2.79.14v3.24h-1.91c-1.5 0-1.79.71-1.79 1.76v2.31h3.59l-.47 3.62h-3.12V24h6.11c.73 0 1.32-.59 1.32-1.32V1.32C24 .59 23.41 0 22.68 0z"/>
               </svg>
-              <span>使用 Facebook 帳號登入</span>
+              <span data-i18n="acc.facebook">使用 Facebook 帳號登入</span>
             </button>
           </div>
 
-          <div id="auth-email-divider" class="account-divider"><span>或用 Email 登入（免記密碼）</span></div>
+          <div id="auth-email-divider" class="account-divider"><span data-i18n="acc.emailDivider">或用 Email 登入（免記密碼）</span></div>
 
           <div id="auth-email-box" class="email-auth-box">
             <div class="email-input-row">
-              <input id="auth-email-input" class="account-input" type="email" inputmode="email" autocomplete="email" placeholder="輸入你嘅 Email 地址" />
-              <button id="auth-send-otp-btn" class="email-send-btn" type="button">寄驗證碼</button>
+              <input id="auth-email-input" class="account-input" type="email" inputmode="email" autocomplete="email" placeholder="輸入你嘅 Email 地址" data-i18n-placeholder="acc.emailPlaceholder" />
+              <button id="auth-send-otp-btn" class="email-send-btn" type="button" data-i18n="acc.sendOtp">寄驗證碼</button>
             </div>
 
             <div id="auth-otp-step" class="otp-step hidden">
-              <div class="otp-hint">📬 已寄出登入連結＋6 位數字驗證碼至你嘅電郵（如未見可睇垃圾桶）：</div>
+              <div class="otp-hint" data-i18n="acc.otpHint">📬 已寄出登入連結＋6 位數字驗證碼至你嘅電郵（如未見可睇垃圾桶）：</div>
               <div class="email-input-row">
-                <input id="auth-otp-input" class="account-input otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="輸入 6 位驗證碼" />
-                <button id="auth-verify-otp-btn" class="email-verify-btn" type="button">驗證登入</button>
+                <input id="auth-otp-input" class="account-input otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="輸入 6 位驗證碼" data-i18n-placeholder="acc.otpPlaceholder" />
+                <button id="auth-verify-otp-btn" class="email-verify-btn" type="button" data-i18n="acc.verify">驗證登入</button>
               </div>
             </div>
           </div>
@@ -766,8 +769,8 @@
           <div id="account-auth-msg" class="account-msg hidden"></div>
 
           <div class="account-footer-links">
-            <span>免登入亦可照常遊玩（本機自動存檔）</span>
-            <a href="./privacy.html" target="_blank" rel="noopener">私隱政策與資料刪除</a>
+            <span data-i18n="acc.guestNote">免登入亦可照常遊玩（本機自動存檔）</span>
+            <a href="./privacy.html" target="_blank" rel="noopener" data-i18n="privacy.link">私隱政策與資料刪除</a>
           </div>
         </div>
 
@@ -785,20 +788,20 @@
           </div>
 
           <div id="acc-sync-banner" class="acc-sync-banner synced">
-            <span id="acc-sync-text">✅ 雲端儲檔已同步</span>
+            <span id="acc-sync-text" data-i18n="acc.syncOk">✅ 雲端儲檔已同步</span>
           </div>
 
           <div class="account-actions-stack">
-            <button id="acc-sync-now-btn" class="primary-cta acc-action-btn" type="button">🔄 立即雙向合併同步</button>
-            <button id="acc-signout-btn" class="secondary-btn acc-action-btn" type="button">🚪 登出帳號（保留本機進度）</button>
-            <button id="acc-delete-cloud-btn" class="acc-danger-btn" type="button">🗑️ 刪除雲端儲檔資料</button>
+            <button id="acc-sync-now-btn" class="primary-cta acc-action-btn" type="button" data-i18n="acc.syncNow">🔄 立即雙向合併同步</button>
+            <button id="acc-signout-btn" class="secondary-btn acc-action-btn" type="button" data-i18n="acc.logout">🚪 登出帳號（保留本機進度）</button>
+            <button id="acc-delete-cloud-btn" class="acc-danger-btn" type="button" data-i18n="acc.delete">🗑️ 刪除雲端儲檔資料</button>
           </div>
 
           <div id="account-signedin-msg" class="account-msg hidden"></div>
 
           <div class="account-footer-links">
-            <span>每局完結後會自動背景同步</span>
-            <a href="./privacy.html" target="_blank" rel="noopener">私隱政策與資料刪除</a>
+            <span data-i18n="acc.autoSync">每局完結後會自動背景同步</span>
+            <a href="./privacy.html" target="_blank" rel="noopener" data-i18n="privacy.link">私隱政策與資料刪除</a>
           </div>
         </div>
       </div>
@@ -807,10 +810,9 @@
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-
-  <script type="module" src="./stats.js?v=20261212aq"></script>
-  <script type="module" src="./game.js?v=20261212aq"></script>
-  <script type="module" src="./poll.js?v=20261212aq"></script>
-  <script type="module" src="./leaderboard.js?v=20261212aq"></script>
+  <script type="module" src="./stats.js?v=20261213i18n5"></script>
+  <script type="module" src="./game.js?v=20261213langfix1"></script>
+  <script type="module" src="./poll.js?v=20261213langfix1"></script>
+  <script type="module" src="./leaderboard.js?v=20261213langfix1"></script>
 </body>
 </html>
