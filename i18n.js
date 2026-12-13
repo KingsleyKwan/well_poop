@@ -140,6 +140,14 @@ function notify() {
 
 export function setLocale(locale, { persist = true, source = 'user' } = {}) {
   const next = normalizeLocale(locale) || 'zh-HK';
+  // Clicking the language that is already on screen must not rewrite dynamic text.
+  if (next === currentLocale) {
+    if (persist) {
+      try { localStorage.setItem(LANG_STORAGE_KEY, next); } catch (_) {}
+    }
+    updateLangSwitcherUI();
+    return currentLocale;
+  }
   const changed = next !== currentLocale;
   currentLocale = next;
   choiceSource = source;
