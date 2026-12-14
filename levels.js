@@ -775,9 +775,18 @@ export function getTodayDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-// 每日挑戰由呢日起：未玩過塞喉限制嘅玩家會睇到同第二章第 1 關一樣嘅塞喉提示。
+// 每日挑戰由呢日起：未玩過塞喉限制嘅玩家，只會喺嗰日有機會塞喉時，先睇到同第二章第 1 關一樣嘅塞喉提示。
 // 確定性塞喉機制喺每日模式本身一直都有（只有香蕉／巨蟒等硬屎先會塞）；呢個日期只驅動提示同旗標。
 export const DAILY_CLOG_START_DATE = '2026-12-15';
+
+// 同 game.js computeClogPumpsNeeded 一樣：軟屎唔塞；海邊、乾坑、臨時廁所唔塞。
+export function dailySetupCanClog(stoolId, toiletId) {
+  const stool = STOOL_TYPES[stoolId];
+  const toilet = TOILET_DESIGNS[toiletId];
+  if (!toilet || toilet.isOpenSea || toilet.isDryPit || toilet.isPortaPotty) return false;
+  if ((stool?.cohesion ?? 0.7) < 0.30) return false;
+  return (stool?.clogThresholdGrams || 0) > 0;
+}
 
 export function getDailyChallenge(date = new Date()) {
   const dateKey = getTodayDateKey(date);
@@ -793,7 +802,8 @@ export function getDailyChallenge(date = new Date()) {
   const parTime = Math.round(10 + (targetGrams - 160) * 0.06);
   const timeLimit = parTime + 32;
   // 只加旗標，唔改呢日抽中嘅屎／廁／水深／克數／時間。
-  const clogRestriction = dateKey >= DAILY_CLOG_START_DATE;
+  // 提示只喺呢日真係有機會塞喉先開。
+  const clogRestriction = dateKey >= DAILY_CLOG_START_DATE && dailySetupCanClog(stool, toilet);
 
   return {
     dateKey,
