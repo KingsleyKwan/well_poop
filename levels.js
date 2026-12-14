@@ -775,6 +775,10 @@ export function getTodayDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+// 每日挑戰由呢日起：未玩過塞喉限制嘅玩家會睇到同第二章第 1 關一樣嘅塞喉提示。
+// 確定性塞喉機制喺每日模式本身一直都有（只有香蕉／巨蟒等硬屎先會塞）；呢個日期只驅動提示同旗標。
+export const DAILY_CLOG_START_DATE = '2026-12-15';
+
 export function getDailyChallenge(date = new Date()) {
   const dateKey = getTodayDateKey(date);
   const rand = mulberry32(hashSeed(`well-poop-daily-${dateKey}`));
@@ -788,6 +792,8 @@ export function getDailyChallenge(date = new Date()) {
   const targetGrams = 170 + Math.floor(rand() * 11) * 10; // 170g..270g
   const parTime = Math.round(10 + (targetGrams - 160) * 0.06);
   const timeLimit = parTime + 32;
+  // 只加旗標，唔改呢日抽中嘅屎／廁／水深／克數／時間。
+  const clogRestriction = dateKey >= DAILY_CLOG_START_DATE;
 
   return {
     dateKey,
@@ -798,6 +804,7 @@ export function getDailyChallenge(date = new Date()) {
     targetGrams,
     parTime,
     timeLimit,
+    clogRestriction,
   };
 }
 
