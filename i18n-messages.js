@@ -91,7 +91,7 @@ export const MESSAGES = {
 
     "clog.warnBody": "一截屎太長太硬，會卡住存水彎沖唔走，要泵先通到（每泵 −400 分）。記得夾斷分段痾！",
 
-    "clog.warnStuck": "卡住存水彎",
+    "clog.warnStuck": "卡住U型去水喉",
 
     "clog.warnLong": "一截太長太硬",
 
@@ -939,7 +939,7 @@ export const MESSAGES = {
 
     "clog.warnBody": "長すぎて硬いと排水トラップに詰まって流れません。ポンプで通す必要があります。切断して分割して出しましょう！",
 
-    "clog.warnStuck": "排水トラップに詰まる",
+    "clog.warnStuck": "U型排水管に詰まる",
 
     "clog.warnLong": "長すぎて硬い",
 
@@ -2484,7 +2484,7 @@ export const MESSAGES = {
 
     "clog.warnBody": "A piece that’s too long and hard can jam the trap and won’t flush—you’ll need to plunge. Pinch and go in segments!",
 
-    "clog.warnStuck": "Stuck in the trap",
+    "clog.warnStuck": "Stuck in the U-shaped drain",
 
     "clog.warnLong": "Too long & hard",
 
