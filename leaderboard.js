@@ -110,12 +110,31 @@ async function submitDaily({ day, score, rank, name }) {
 }
 
 async function fetchTop(day) {
+  // Load the whole day so a tie on the 10th rank can still include everyone
+  // who shares that score. The board then keeps every row whose competition
+  // rank is 10 or better, which can be more than 10 names.
   const res = await fetch(
-    `${restBase()}?select=name,score,rank,player_key&day=eq.${encodeURIComponent(day)}&order=score.desc,created_at.asc&limit=10`,
+    `${restBase()}?select=name,score,rank,player_key&day=eq.${encodeURIComponent(day)}&order=score.desc,created_at.asc`,
     { headers: restHeaders() },
   );
   if (!res.ok) throw new Error(`leaderboard fetch ${res.status}`);
-  return res.json();
+  return topTiedRows(await res.json());
+}
+
+/** Same score shares the same place; the next different score skips ahead. */
+function competitionPlace(rows, index) {
+  const score = Number(rows[index].score);
+  let place = index + 1;
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (Number(rows[i].score) !== score) break;
+    place = i + 1;
+  }
+  return place;
+}
+
+function topTiedRows(rows) {
+  const ranked = rows.map((row, i) => ({ ...row, place: competitionPlace(rows, i) }));
+  return ranked.filter((row) => row.place <= 10);
 }
 
 async function fetchMyStanding(day) {
@@ -186,7 +205,8 @@ async function renderLeaderboard() {
     } else {
       rows.forEach((row, i) => {
         const line = el('div', `lb-row${row.player_key === key ? ' lb-row-me' : ''}`);
-        line.appendChild(el('span', 'lb-pos', MEDALS[i] || `${i + 1}`));
+        const place = Number(row.place) || i + 1;
+        line.appendChild(el('span', 'lb-pos', MEDALS[place - 1] || `${place}`));
         line.appendChild(el('span', 'lb-name', row.name || DEFAULT_NAME()));
         line.appendChild(el('span', 'lb-score', t('lb.scorePts', { score: Number(row.score).toLocaleString() })));
         listWrap.appendChild(line);
