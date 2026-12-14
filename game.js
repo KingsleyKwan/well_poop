@@ -6,7 +6,7 @@ import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATAL
 import { SoundEngine } from './audio.js?v=20261213plop2';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261214shareimg1';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261214sharesingle1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -574,7 +574,6 @@ class WellPoopGame {
       resShareCardImg: document.getElementById('res-share-card-img'),
       resShareImgBtn: document.getElementById('res-share-img-btn'),
       shareNameInput: document.getElementById('share-name-input'),
-      resShareBtn: document.getElementById('res-share-btn'),
       resCopyLinkBtn: document.getElementById('res-copy-link-btn'),
       resShareStatus: document.getElementById('res-share-status'),
       resMenuBtn: document.getElementById('res-menu-btn'),
@@ -617,7 +616,6 @@ class WellPoopGame {
       uSharePreview: document.getElementById('u-share-preview'),
       uShareNameInput: document.getElementById('u-share-name-input'),
       uShareImgBtn: document.getElementById('u-share-img-btn'),
-      uShareTextBtn: document.getElementById('u-share-text-btn'),
       uShareCopyBtn: document.getElementById('u-share-copy-btn'),
       uShareStatus: document.getElementById('u-share-status'),
 
@@ -858,10 +856,6 @@ class WellPoopGame {
       });
     }
 
-    this.dom.resShareBtn.addEventListener('click', () => {
-      this.shareChallengeLink();
-    });
-
     this.dom.resMenuBtn.addEventListener('click', () => {
       this.openMenu();
     });
@@ -1017,9 +1011,6 @@ class WellPoopGame {
     }
     if (this.dom.uShareImgBtn) {
       this.dom.uShareImgBtn.addEventListener('click', () => this.shareUniversalImage());
-    }
-    if (this.dom.uShareTextBtn) {
-      this.dom.uShareTextBtn.addEventListener('click', () => this.shareUniversalText());
     }
     // How-To-Play Guide Modal & Live Interactive Tutorial Coach
     if (this.dom.openGuideBtn) {
@@ -6073,12 +6064,6 @@ class WellPoopGame {
       this.dom.resShareImgBtn.textContent = tr('🖼️ 分享戰績圖');
       this.dom.resShareImgBtn.classList.remove('copied');
     }
-    if (this.dom.resShareBtn) {
-      this.dom.resShareBtn.textContent = this.mode === 'challenge'
-        ? tr('🔗 分享反挑機連結')
-        : tr('🔗 分享短連結');
-      this.dom.resShareBtn.classList.remove('copied');
-    }
     if (this.dom.resCopyLinkBtn) {
       this.dom.resCopyLinkBtn.textContent = tr('📋 複製短連結');
       this.dom.resCopyLinkBtn.classList.remove('copied');
@@ -7339,7 +7324,9 @@ class WellPoopGame {
     let file = null;
     try { file = this.prepareScorecardShareFile(); } catch (_) { file = null; }
     if (!file) {
-      this.showShareStatus(tr('未能產生戰績圖，請試用下方短連結分享'));
+      try { Promise.resolve(this.ensureChallengeShortLink()).catch(() => {}); } catch (_) {}
+      this.showImageShareAlt('result', { file: null, text: this.lastResultSummary });
+      this.showShareStatus(tr('未能產生戰績圖，可以改用連結分享'));
       return;
     }
 
@@ -7404,40 +7391,6 @@ class WellPoopGame {
     this.dom.resShareStatus.classList.remove('hidden');
   }
 
-  async shareChallengeLink() {
-    this.refreshSharePayload();
-    const sc = this.lastScoreResult;
-    if (!this.lastShareUrl || !this.lastResultSummary || !sc) return;
-    this.trackShareClick();
-    this.showShareStatus(tr('⏳ 生成緊短連結…'));
-    await this.ensureChallengeShortLink();
-
-    // Put the URL INSIDE `text` (without passing a separate `url` field) so iOS Safari/Chrome
-    // never drops the short Name + Score + Scene line!
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: i18nT('share.cardTitleScene', { score: sc.total, rank: sc.rank, stool: this.stool.name, toilet: this.toilet.name }),
-          text: this.lastResultSummary,
-        });
-        this.showShareStatus(tr('✅ 已開啟分享（文字＋同場挑機連結）！'));
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-
-    // Desktop / non-WebShare fallback: copy short 2-line message + link
-    const copied = await this.copyTextToClipboard(this.lastResultSummary);
-    if (copied) {
-      this.dom.resShareBtn.textContent = tr('✅ 已複製連結！');
-      this.dom.resShareBtn.classList.add('copied');
-      this.showShareStatus(tr('✅ 已複製簡短戰績同連結！直接貼俾朋友即可同場對決'));
-    } else {
-      this.showShareStatus(tr('請複製網址列或用上方「戰績圖」分享俾朋友'));
-    }
-  }
-
   async copyChallengeLinkOnly() {
     this.refreshSharePayload();
     if (!this.lastResultSummary) return;
@@ -7486,10 +7439,6 @@ class WellPoopGame {
     if (this.dom.uShareImgBtn) {
       this.dom.uShareImgBtn.textContent = tr('🖼️ 分享預覽圖');
       this.dom.uShareImgBtn.classList.remove('copied');
-    }
-    if (this.dom.uShareTextBtn) {
-      this.dom.uShareTextBtn.textContent = tr('🔗 分享短文字');
-      this.dom.uShareTextBtn.classList.remove('copied');
     }
     if (this.dom.uShareCopyBtn) {
       this.dom.uShareCopyBtn.textContent = tr('📋 複製短文字');
@@ -8153,7 +8102,9 @@ class WellPoopGame {
     let file = null;
     try { file = this.prepareUniversalShareFile(); } catch (_) { file = null; }
     if (!file) {
-      this.showUniversalShareStatus(tr('未能產生圖片，請試用下方文字分享'));
+      try { Promise.resolve(this.ensureUniversalShortLink()).catch(() => {}); } catch (_) {}
+      this.showImageShareAlt('universal', { file: null, text: this.universalShareText });
+      this.showUniversalShareStatus(tr('未能產生圖片，可以改用連結分享'));
       return;
     }
     const publish = () => { try { Promise.resolve(this.ensureUniversalShortLink()).catch(() => {}); } catch (_) {} };
@@ -8178,39 +8129,6 @@ class WellPoopGame {
       if (err && err.name === 'AbortError') return;
       this.showImageShareAlt('universal', { file, text: this.universalShareText, reason: 'failed' });
     });
-  }
-
-  async shareUniversalText() {
-    const payload = this.universalSharePayload;
-    if (!payload) return;
-    this.refreshUniversalShare();
-    this.trackShareClick();
-    this.showUniversalShareStatus(tr('⏳ 生成緊短連結…'));
-    await this.ensureUniversalShortLink();
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: this.buildUniversalShareHeadline(payload),
-          text: this.universalShareText,
-        });
-        this.showUniversalShareStatus(tr('✅ 已開啟分享！'));
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-
-    const copied = await this.copyTextToClipboard(this.universalShareText);
-    if (copied) {
-      if (this.dom.uShareTextBtn) {
-        this.dom.uShareTextBtn.textContent = tr('✅ 已複製連結！');
-        this.dom.uShareTextBtn.classList.add('copied');
-      }
-      this.showUniversalShareStatus(tr('✅ 已複製簡短戰績同連結！直接貼俾朋友即可'));
-    } else {
-      this.showUniversalShareStatus(tr('複製失敗，請試用上方分享預覽圖'));
-    }
   }
 
   async copyUniversalText() {
