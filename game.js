@@ -6,7 +6,7 @@ import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATAL
 import { SoundEngine } from './audio.js?v=20261213plop2';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261213langfix1';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261214shareimg1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -6066,9 +6066,11 @@ class WellPoopGame {
 
     // Build shareable challenge URL + ultra-short 2-line caption + live Scorecard preview PNG!
     this.refreshSharePayload();
+    this.hideImageShareAlt('result');
+    this.scheduleScorecardShareFilePrep();
 
     if (this.dom.resShareImgBtn) {
-      this.dom.resShareImgBtn.textContent = tr('🖼️ 分享／儲存戰績預覽圖');
+      this.dom.resShareImgBtn.textContent = tr('🖼️ 分享戰績圖');
       this.dom.resShareImgBtn.classList.remove('copied');
     }
     if (this.dom.resShareBtn) {
@@ -7103,71 +7105,273 @@ class WellPoopGame {
     // ensureChallengeShortLink) to avoid storing an OG image per round.
   }
 
-  async shareScorecardImage() {
+
+  // ---- Direct image sharing (no automatic download) ----
+  // navigator.share() needs the click's transient user activation. The old flow
+  // awaited the short-link publish (network) and canvas.toBlob() before calling
+  // share(), so a slow network could expire the activation; share() then threw
+  // NotAllowedError and the code silently downloaded the PNG instead.
+  // Now the PNG File is prepared ahead of the tap and share() is called
+  // synchronously inside the click handler.
+
+  canShareImageFiles() {
+    try {
+      if (typeof navigator.share !== 'function') return false;
+      if (typeof navigator.canShare !== 'function') return false; // no way to know files are accepted
+      if (!this._shareProbeFile) {
+        this._shareProbeFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'well-poop.png', { type: 'image/png' });
+      }
+      return Boolean(navigator.canShare({ files: [this._shareProbeFile] }));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  canCopyImageToClipboard() {
+    try {
+      return Boolean(
+        navigator.clipboard && typeof navigator.clipboard.write === 'function' &&
+        typeof window.ClipboardItem === 'function' && window.isSecureContext !== false
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  canvasToPngFileSync(canvas, fileName) {
+    // Synchronous so it can run inside the click handler without losing activation.
+    const dataUrl = canvas.toDataURL('image/png');
+    const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new File([bytes], fileName, { type: 'image/png' });
+  }
+
+  prepareScorecardShareFile() {
+    const sc = this.lastScoreResult;
+    if (!sc) return null;
+    let key;
+    try { key = this.getChallengeShareKey(this.buildChallengePayload(sc)) + '|' + getLocale(); } catch (_) { key = null; }
+    if (this._scorecardShareFile && key && this._scorecardShareFileKey === key) return this._scorecardShareFile;
+    try {
+      const canvas = this.buildScorecardCanvas(sc);
+      const fileName = `well-poop-${Math.round(sc.total)}pts.png`;
+      const file = this.canvasToPngFileSync(canvas, fileName);
+      this._scorecardShareFile = file;
+      this._scorecardShareFileKey = key;
+      return file;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  scheduleScorecardShareFilePrep() {
+    // Prepare shortly after the results screen paints, off the click path.
+    clearTimeout(this._scorecardPrepTimer);
+    this._scorecardPrepTimer = setTimeout(() => {
+      try { this.prepareScorecardShareFile(); } catch (_) {}
+    }, 60);
+  }
+
+  universalShareFileName(payload) {
+    return payload.type === 'story'
+      ? 'well-poop-story-total.png'
+      : payload.type === 'collection'
+        ? 'well-poop-collection.png'
+        : `well-poop-title-${payload.titleObj?.id || 'badge'}.png`;
+  }
+
+  prepareUniversalShareFile() {
+    const payload = this.universalSharePayload;
+    if (!payload) return null;
+    let key;
+    try { key = this.buildUniversalShareRecord(payload).key + '|' + getLocale() + '|' + (this.saveData.playerName || ''); } catch (_) { key = null; }
+    if (this._uShareFile && key && this._uShareFileKey === key) return this._uShareFile;
+    try {
+      const canvas = this.buildUniversalCardCanvas(payload);
+      const file = this.canvasToPngFileSync(canvas, this.universalShareFileName(payload));
+      this._uShareFile = file;
+      this._uShareFileKey = key;
+      return file;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  hideImageShareAlt(kind) {
+    const el = document.getElementById(kind === 'universal' ? 'u-share-alt' : 'res-share-alt');
+    if (el) { el.classList.add('hidden'); el.textContent = ''; }
+  }
+
+  // Shown only when this browser cannot hand the image file to the system share sheet
+  // (or the share sheet refused). Never downloads by itself.
+  showImageShareAlt(kind, opts = {}) {
+    const el = document.getElementById(kind === 'universal' ? 'u-share-alt' : 'res-share-alt');
+    if (!el) return;
+    const isU = kind === 'universal';
+    const file = opts.file || null;
+    const text = opts.text || '';
+    const canCopyImg = Boolean(file) && this.canCopyImageToClipboard();
+    const canLinkShare = typeof navigator.share === 'function';
+    const coarse = (() => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (_) { return false; } })();
+
+    el.textContent = '';
+    const lines = [];
+    if (opts.reason === 'failed') {
+      lines.push(tr('分享選單未能開啟。'));
+    }
+    lines.push(tr('呢個瀏覽器未能直接將圖片交俾其他 App（例如 Instagram、Facebook、Threads）。'));
+    if (canCopyImg) {
+      lines.push(tr('可以先「複製圖片」，再貼去支援貼上圖片嘅地方。'));
+    }
+    lines.push(coarse
+      ? tr('或者長按上面張預覽圖，揀「分享」或「儲存影像」。')
+      : tr('或者喺上面張預覽圖撳右鍵，揀「複製圖片」，再貼去想分享嘅地方。'));
+    lines.push(isU
+      ? tr('亦可以用「分享連結」：對方打開連結時會見到預覽圖，但收到嘅係連結，唔係圖片檔案。')
+      : tr('亦可以用下面「分享連結」：對方打開連結時會見到戰績圖預覽，但收到嘅係連結，唔係圖片檔案。'));
+    for (const line of lines) {
+      const p = document.createElement('p');
+      p.className = 'share-alt-text';
+      p.textContent = line;
+      el.appendChild(p);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'share-alt-actions';
+    const mkBtn = (label, cls, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'share-alt-btn' + (cls ? ' ' + cls : '');
+      b.textContent = label;
+      b.addEventListener('click', onClick);
+      actions.appendChild(b);
+      return b;
+    };
+    const status = (msg) => (isU ? this.showUniversalShareStatus(msg) : this.showShareStatus(msg));
+
+    if (canCopyImg) {
+      mkBtn(tr('📋 複製圖片'), 'share-alt-primary', async () => {
+        try {
+          // Pass a Promise so Safari keeps the write inside this click.
+          const blobPromise = Promise.resolve(file);
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+          status(tr('✅ 已複製圖片！可以貼去支援貼上圖片嘅地方'));
+        } catch (_) {
+          status(coarse
+            ? tr('複製圖片失敗，請長按上面張預覽圖分享或儲存')
+            : tr('複製圖片失敗，請喺上面張預覽圖撳右鍵複製圖片'));
+        }
+      });
+    }
+    if (canLinkShare && text) {
+      mkBtn(tr('🔗 分享連結'), '', async () => {
+        // Share straight away (keeps the click activation); publish short link in background.
+        try {
+          Promise.resolve(isU ? this.ensureUniversalShortLink() : this.ensureChallengeShortLink()).catch(() => {});
+        } catch (_) {}
+        const fresh = isU ? (this.universalShareText || text) : (this.lastResultSummary || text);
+        try {
+          await navigator.share({ text: fresh });
+          status(tr('✅ 已開啟分享（連結）！'));
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          const copied = await this.copyTextToClipboard(fresh);
+          status(copied ? tr('✅ 已複製連結！') : tr('複製失敗，請長按連結手動複製'));
+        }
+      });
+    } else if (text) {
+      mkBtn(tr('🔗 複製連結'), '', async () => {
+        try {
+          if (isU) await this.ensureUniversalShortLink(); else await this.ensureChallengeShortLink();
+        } catch (_) {}
+        const fresh = isU ? (this.universalShareText || text) : (this.lastResultSummary || text);
+        const copied = await this.copyTextToClipboard(fresh);
+        status(copied ? tr('✅ 已複製連結！') : tr('複製失敗，請長按連結手動複製'));
+      });
+    }
+    if (file) {
+      mkBtn(tr('⬇️ 儲存圖片（可選）'), 'share-alt-minor', () => {
+        try {
+          const url = URL.createObjectURL(file);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = file.name || 'well-poop.png';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          status(tr('✅ 已儲存圖片（PNG）'));
+        } catch (_) {}
+      });
+    }
+    el.appendChild(actions);
+    el.classList.remove('hidden');
+    try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+  }
+
+  // Try the system share sheet with the image file, synchronously from the click.
+  // Returns 'started' with a promise, or 'unavailable'.
+  startImageFileShare(file, title, text) {
+    if (!file || !this.canShareImageFiles()) return null;
+    const attempts = [];
+    let withText = false;
+    try { withText = Boolean(text) && navigator.canShare({ files: [file], text }); } catch (_) { withText = false; }
+    if (withText) attempts.push({ files: [file], title, text });
+    attempts.push({ files: [file], title });
+    attempts.push({ files: [file] });
+    let first = null;
+    try {
+      first = navigator.share(attempts[0]);
+    } catch (err) {
+      first = Promise.reject(err);
+    }
+    return { promise: first, withText };
+  }
+  shareScorecardImage() {
     this.refreshSharePayload();
     const sc = this.lastScoreResult;
     if (!sc) return;
     this.trackShareClick();
-    await this.ensureChallengeShortLink();
+    this.hideImageShareAlt('result');
 
-    try {
-      const canvas = this.buildScorecardCanvas(sc);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) {
-        this.showShareStatus(tr('未能產生戰績圖，請試用下方短連結分享'));
-        return;
-      }
-
-      const fileName = `well-poop-${Math.round(sc.total)}pts.png`;
-      const file = new File([blob], fileName, { type: 'image/png' });
-
-      // Native mobile share sheet with image file (+ short 2-line caption & challenge URL!)
-      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: i18nT('share.cardTitle', { score: sc.total, rank: sc.rank }),
-            text: this.lastResultSummary,
-          });
-          this.showShareStatus(tr('✅ 已分享戰績圖＋短連結！'));
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-          // Some browsers disallow combining `files` + `text`: retry image-only share & copy short link
-          try {
-            await this.copyTextToClipboard(this.lastResultSummary);
-            await navigator.share({ files: [file] });
-            this.showShareStatus(tr('✅ 已分享戰績圖！（短連結亦已複製，可直接貼上）'));
-            return;
-          } catch (err2) {
-            if (err2 && err2.name === 'AbortError') return;
-          }
-        }
-      }
-
-      // Desktop / fallback: download PNG image + copy ultra-short 2-line link
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-
-      const copied = await this.copyTextToClipboard(this.lastResultSummary);
-      if (this.dom.resShareImgBtn) {
-        this.dom.resShareImgBtn.textContent = tr('✅ 已下載戰績圖！');
-        this.dom.resShareImgBtn.classList.add('copied');
-      }
-      this.showShareStatus(
-        copied
-          ? tr('✅ 已儲存戰績圖並複製短連結！一齊貼去 WhatsApp／Signal 即可')
-          : tr('✅ 已儲存戰績圖（PNG）！直接傳送俾朋友即可')
-      );
-    } catch (_) {
+    let file = null;
+    try { file = this.prepareScorecardShareFile(); } catch (_) { file = null; }
+    if (!file) {
       this.showShareStatus(tr('未能產生戰績圖，請試用下方短連結分享'));
+      return;
     }
+
+    // Publish the short link in the background (lazy publish stays the same);
+    // never await it before navigator.share().
+    const publish = () => { try { Promise.resolve(this.ensureChallengeShortLink()).catch(() => {}); } catch (_) {} };
+
+    const started = this.startImageFileShare(
+      file,
+      i18nT('share.cardTitle', { score: sc.total, rank: sc.rank }),
+      this.lastResultSummary
+    );
+    if (!started) {
+      publish();
+      this.showImageShareAlt('result', { file, text: this.lastResultSummary });
+      return;
+    }
+    publish();
+    started.promise.then(() => {
+      this.showShareStatus(started.withText
+        ? tr('✅ 已分享戰績圖＋短連結！')
+        : tr('✅ 已分享戰績圖！'));
+      if (!started.withText && this.lastResultSummary) {
+        this.copyTextToClipboard(this.lastResultSummary).then((copied) => {
+          if (copied) this.showShareStatus(tr('✅ 已分享戰績圖！（短連結亦已複製，可直接貼上）'));
+        });
+      }
+    }).catch((err) => {
+      if (err && err.name === 'AbortError') return; // user closed the share sheet
+      // Do not silently download: offer direct alternatives instead.
+      this.showImageShareAlt('result', { file, text: this.lastResultSummary, reason: 'failed' });
+    });
   }
 
   async copyTextToClipboard(text) {
@@ -7280,7 +7484,7 @@ class WellPoopGame {
       this.dom.uShareStatus.textContent = '';
     }
     if (this.dom.uShareImgBtn) {
-      this.dom.uShareImgBtn.textContent = tr('🖼️ 分享／儲存預覽圖');
+      this.dom.uShareImgBtn.textContent = tr('🖼️ 分享預覽圖');
       this.dom.uShareImgBtn.classList.remove('copied');
     }
     if (this.dom.uShareTextBtn) {
@@ -7308,6 +7512,7 @@ class WellPoopGame {
     }
 
     this.refreshUniversalShare();
+    this.hideImageShareAlt('universal');
     this.dom.uShareModal.classList.remove('hidden');
     this.dom.uShareModal.scrollTop = 0;
   }
@@ -7938,73 +8143,41 @@ class WellPoopGame {
     this.dom.uShareStatus.classList.remove('hidden');
   }
 
-  async shareUniversalImage() {
+  shareUniversalImage() {
     const payload = this.universalSharePayload;
     if (!payload) return;
     this.refreshUniversalShare();
     this.trackShareClick();
-    await this.ensureUniversalShortLink();
+    this.hideImageShareAlt('universal');
 
-    try {
-      const canvas = this.buildUniversalCardCanvas(payload);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) {
-        this.showUniversalShareStatus(tr('未能產生圖片，請試用下方文字分享'));
-        return;
-      }
-
-      const fileName = payload.type === 'story'
-        ? 'well-poop-story-total.png'
-        : payload.type === 'collection'
-          ? 'well-poop-collection.png'
-          : `well-poop-title-${payload.titleObj?.id || 'badge'}.png`;
-      const file = new File([blob], fileName, { type: 'image/png' });
-
-      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: this.buildUniversalShareHeadline(payload),
-            text: this.universalShareText,
-          });
-          this.showUniversalShareStatus(tr('✅ 已分享戰績圖＋短文字！'));
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-          try {
-            await this.copyTextToClipboard(this.universalShareText);
-            await navigator.share({ files: [file] });
-            this.showUniversalShareStatus(tr('✅ 已分享戰績圖！（短文字亦已複製）'));
-            return;
-          } catch (err2) {
-            if (err2 && err2.name === 'AbortError') return;
-          }
-        }
-      }
-
-      // Desktop / fallback: download PNG + copy short 2-line caption
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-
-      const copied = await this.copyTextToClipboard(this.universalShareText);
-      if (this.dom.uShareImgBtn) {
-        this.dom.uShareImgBtn.textContent = tr('✅ 已下載預覽圖！');
-        this.dom.uShareImgBtn.classList.add('copied');
-      }
-      this.showUniversalShareStatus(
-        copied
-          ? tr('✅ 已儲存 PNG 戰績圖並複製短文字！一齊貼去 WhatsApp／Signal 即可')
-          : tr('✅ 已儲存 PNG 戰績圖！直接傳送俾朋友即可')
-      );
-    } catch (_) {
+    let file = null;
+    try { file = this.prepareUniversalShareFile(); } catch (_) { file = null; }
+    if (!file) {
       this.showUniversalShareStatus(tr('未能產生圖片，請試用下方文字分享'));
+      return;
     }
+    const publish = () => { try { Promise.resolve(this.ensureUniversalShortLink()).catch(() => {}); } catch (_) {} };
+
+    const started = this.startImageFileShare(file, this.buildUniversalShareHeadline(payload), this.universalShareText);
+    if (!started) {
+      publish();
+      this.showImageShareAlt('universal', { file, text: this.universalShareText });
+      return;
+    }
+    publish();
+    started.promise.then(() => {
+      this.showUniversalShareStatus(started.withText
+        ? tr('✅ 已分享戰績圖＋短文字！')
+        : tr('✅ 已分享戰績圖！'));
+      if (!started.withText && this.universalShareText) {
+        this.copyTextToClipboard(this.universalShareText).then((copied) => {
+          if (copied) this.showUniversalShareStatus(tr('✅ 已分享戰績圖！（短文字亦已複製）'));
+        });
+      }
+    }).catch((err) => {
+      if (err && err.name === 'AbortError') return;
+      this.showImageShareAlt('universal', { file, text: this.universalShareText, reason: 'failed' });
+    });
   }
 
   async shareUniversalText() {

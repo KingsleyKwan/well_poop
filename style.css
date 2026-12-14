@@ -3547,3 +3547,48 @@ html[lang="ja"] .level-sub,
 html[lang="ja"] .hud-title {
   word-break: auto-phrase;
 }
+
+/* Direct image share fallback panel (no automatic download) */
+.share-alt {
+  margin-top: 7px;
+  padding: 8px;
+  border: 1.5px solid #E5DDD2;
+  border-radius: 10px;
+  background: #FFFBF5;
+  text-align: left;
+}
+.share-alt.hidden { display: none; }
+.share-alt-text {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #44403C;
+}
+.share-alt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.share-alt-btn {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1.5px solid #BAE6FD;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #0369A1;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.share-alt-btn.share-alt-primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  color: #FFFFFF;
+}
+.share-alt-btn.share-alt-minor {
+  border-color: #E5DDD2;
+  color: #78716C;
+  font-weight: 700;
+}
