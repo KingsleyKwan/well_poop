@@ -11,7 +11,7 @@
 import { CLOUD_CONFIG } from './cloud-config.js';
 // Same module instance (same query string) that game.js / poll.js / leaderboard.js use,
 // so in-game language switches are visible here.
-import { getLocale } from './i18n.js?v=20261213langfix1';
+import { getLocale } from './i18n.js?v=20261214shareimg1';
 
 const VOTER_ID_KEY = 'well_poop_poll_voter_id';
 const AUTH_STORAGE_KEY = 'well_poop_supabase_auth';
