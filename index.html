@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261215bmc1" />
+  <link rel="stylesheet" href="./style.css?v=20261215vs1" />
 </head>
 <body>
   <main id="app-shell">
@@ -365,6 +365,11 @@
               <div id="res-vs-opp-meta" class="res-vs-meta">15.4s · 100% · 1水花</div>
             </div>
           </div>
+          <div class="res-vs-actions">
+            <button id="res-vs-share-img-btn" class="res-vs-btn res-vs-btn-img" type="button" data-i18n="res.vsShareImg">🖼️ 分享對比圖</button>
+            <button id="res-vs-copy-link-btn" class="res-vs-btn res-vs-btn-link" type="button" data-i18n="res.vsCopyLink">⚔️ 複製挑戰連結</button>
+          </div>
+          <div id="res-vs-share-status" class="res-vs-share-status hidden"></div>
         </div>
 
         <div class="score-breakdown">
@@ -469,7 +474,10 @@
             <label for="share-name-input" class="share-name-label" data-i18n="res.sign">🏷️ 署名</label>
             <input id="share-name-input" class="share-name-input" type="text" maxlength="12" placeholder="輸入你個名（可選，預設「朋友」）" data-i18n-placeholder="res.namePlaceholder" autocomplete="nickname" />
           </div>
-          <button id="res-share-img-btn" class="share-btn share-img-btn" type="button" data-i18n="res.shareImg">🖼️ 分享戰績圖</button>
+          <div class="share-btn-row">
+            <button id="res-share-img-btn" class="share-btn share-img-btn" type="button" data-i18n="res.shareImg">🖼️ 分享戰績圖</button>
+            <button id="res-copy-link-btn" class="share-btn share-copy-btn" type="button" data-i18n="res.copyChallengeLink">🔗 複製挑戰連結</button>
+          </div>
           <div id="res-share-status" class="share-status hidden"></div>
           <div id="res-share-alt" class="share-alt hidden"></div>
         </div>
@@ -813,9 +821,9 @@
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="./stats.js?v=20261215bmc1"></script>
-  <script type="module" src="./game.js?v=20261215bmc1"></script>
-  <script type="module" src="./poll.js?v=20261215bmc1"></script>
-  <script type="module" src="./leaderboard.js?v=20261215bmc1"></script>
+  <script type="module" src="./stats.js?v=20261215vs1"></script>
+  <script type="module" src="./game.js?v=20261215vs1"></script>
+  <script type="module" src="./poll.js?v=20261215vs1"></script>
+  <script type="module" src="./leaderboard.js?v=20261215vs1"></script>
 </body>
 </html>

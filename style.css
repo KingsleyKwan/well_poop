@@ -1536,6 +1536,77 @@ body {
   justify-content: center;
 }
 
+.res-vs-actions {
+  margin-top: 9px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.res-vs-btn {
+  border-radius: 10px;
+  padding: 8px 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.res-vs-btn:active {
+  transform: scale(0.97);
+}
+
+.res-vs-btn-img {
+  background: linear-gradient(135deg, #0EA5E9, #2563EB);
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+}
+
+.res-vs-btn-link {
+  background: #FFFFFF;
+  border-color: #93C5FD;
+  color: #0369A1;
+}
+
+.res-vs-card.vs-win .res-vs-btn-img {
+  background: linear-gradient(135deg, #10B981, #059669);
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.24);
+}
+
+.res-vs-card.vs-win .res-vs-btn-link {
+  border-color: #6EE7B7;
+  color: #047857;
+}
+
+.res-vs-card.vs-lose .res-vs-btn-img {
+  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.22);
+}
+
+.res-vs-card.vs-lose .res-vs-btn-link {
+  border-color: #FDBA74;
+  color: #C2410C;
+}
+
+.res-vs-btn.copied {
+  background: #DCFCE7;
+  border-color: #4ADE80;
+  color: #166534;
+}
+
+.res-vs-share-status {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #047857;
+}
+
 /* Share Challenge Link Box */
 .share-box {
   margin-top: 10px;
