@@ -411,6 +411,24 @@ body {
   flex: 1 1 100%;
 }
 
+/* Phone-width menu header: the English ("How to" / "Save" / "Share") and Japanese
+   (「遊び方」/「セーブ」/「シェア」) pills are wider than the Cantonese ones, so on
+   ~360-390px phones the Share pill wrapped alone onto a second line, stuck to the
+   right. Use the empty space beside the title instead: the language switcher moves
+   up to the top-right of the title row, and the four action pills share the row
+   below. Same arrangement in every language, and it still fits when a signed-in
+   player name replaces "Save". */
+@media (max-width: 480px) {
+  .hero-header {
+    position: relative;
+  }
+  .hero-header .hero-btn-row .lang-switcher {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
+}
+
 .hero-brand {
   display: flex;
   align-items: center;
