@@ -6,7 +6,7 @@ import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATAL
 import { SoundEngine } from './audio.js?v=20261213plop2';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261215clogleft1';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261215sharelink1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -6149,7 +6149,7 @@ class WellPoopGame {
       this.dom.resShareImgBtn.classList.remove('copied');
     }
     if (this.dom.resCopyLinkBtn) {
-      this.dom.resCopyLinkBtn.textContent = tr('📋 複製短連結');
+      this.dom.resCopyLinkBtn.textContent = tr('📋 複製連結');
       this.dom.resCopyLinkBtn.classList.remove('copied');
     }
     if (this.dom.resShareStatus) {
@@ -7431,11 +7431,11 @@ class WellPoopGame {
     publish();
     started.promise.then(() => {
       this.showShareStatus(started.withText
-        ? tr('✅ 已分享戰績圖＋短連結！')
+        ? tr('✅ 已分享戰績圖＋連結！')
         : tr('✅ 已分享戰績圖！'));
       if (!started.withText && this.lastResultSummary) {
         this.copyTextToClipboard(this.lastResultSummary).then((copied) => {
-          if (copied) this.showShareStatus(tr('✅ 已分享戰績圖！（短連結亦已複製，可直接貼上）'));
+          if (copied) this.showShareStatus(tr('✅ 已分享戰績圖！（連結亦已複製，可直接貼上）'));
         });
       }
     }).catch((err) => {
@@ -7479,7 +7479,7 @@ class WellPoopGame {
     this.refreshSharePayload();
     if (!this.lastResultSummary) return;
     this.trackShareClick();
-    this.showShareStatus(tr('⏳ 生成緊短連結…'));
+    this.showShareStatus(tr('⏳ 生成緊連結…'));
     await this.ensureChallengeShortLink();
     const copied = await this.copyTextToClipboard(this.lastResultSummary);
     if (copied) {
@@ -8341,7 +8341,7 @@ class WellPoopGame {
     if (!payload) return;
     this.refreshUniversalShare();
     this.trackShareClick();
-    this.showUniversalShareStatus(tr('⏳ 生成緊短連結…'));
+    this.showUniversalShareStatus(tr('⏳ 生成緊連結…'));
     await this.ensureUniversalShortLink();
     const copied = await this.copyTextToClipboard(this.universalShareText);
     if (copied) {
