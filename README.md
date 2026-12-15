@@ -15,8 +15,8 @@
 
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.8.1`** | 2026-12-12 | 術語改名：單元→章、章→關（第一章第一關…）正式上線 |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.9.0-beta.2`** | 2026-12-15 | 頂部 VS 卡獨立分享 1200×630 分數對比圖＋反擊連結；底部回復純自己分數戰績圖 |
+| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.9.0`** | 2026-12-15 | 挑機後頂部 VS 卡獨立分享 1200×630 分數對比圖＋反擊連結；底部保持純個人分數戰績圖 |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.9.0`** | 2026-12-15 | 同正式版同步 |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
