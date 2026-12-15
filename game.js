@@ -6,7 +6,7 @@ import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATAL
 import { SoundEngine } from './audio.js?v=20261213plop2';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261215bmc1';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261215vs1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -25,8 +25,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.8.1';
-const GAME_BUILD = '20261212aq';
+const GAME_VERSION = 'v1.9.0-beta.2';
+const GAME_BUILD = '20261215vs2';
 
 class WellPoopGame {
   constructor() {
@@ -541,6 +541,9 @@ class WellPoopGame {
       resVsOppWho: document.getElementById('res-vs-opp-who'),
       resVsOppScore: document.getElementById('res-vs-opp-score'),
       resVsOppMeta: document.getElementById('res-vs-opp-meta'),
+      resVsShareImgBtn: document.getElementById('res-vs-share-img-btn'),
+      resVsCopyLinkBtn: document.getElementById('res-vs-copy-link-btn'),
+      resVsShareStatus: document.getElementById('res-vs-share-status'),
       resTimeVal: document.getElementById('res-time-val'),
       resTimePts: document.getElementById('res-time-pts'),
       resSpeedBonusRow: document.getElementById('res-speed-bonus-row'),
@@ -858,7 +861,25 @@ class WellPoopGame {
 
     if (this.dom.resShareImgBtn) {
       this.dom.resShareImgBtn.addEventListener('click', () => {
-        this.shareScorecardImage();
+        this.shareScorecardImage({ vs: false });
+      });
+    }
+
+    if (this.dom.resCopyLinkBtn) {
+      this.dom.resCopyLinkBtn.addEventListener('click', () => {
+        this.copyChallengeLinkOnly({ vs: false });
+      });
+    }
+
+    if (this.dom.resVsShareImgBtn) {
+      this.dom.resVsShareImgBtn.addEventListener('click', () => {
+        this.shareScorecardImage({ vs: true });
+      });
+    }
+
+    if (this.dom.resVsCopyLinkBtn) {
+      this.dom.resVsCopyLinkBtn.addEventListener('click', () => {
+        this.copyChallengeLinkOnly({ vs: true });
       });
     }
 
@@ -6142,6 +6163,7 @@ class WellPoopGame {
     // Build shareable challenge URL + ultra-short 2-line caption + live Scorecard preview PNG!
     this.refreshSharePayload();
     this.hideImageShareAlt('result');
+    this.hideImageShareAlt('vs');
     this.scheduleScorecardShareFilePrep();
 
     if (this.dom.resShareImgBtn) {
@@ -6149,8 +6171,20 @@ class WellPoopGame {
       this.dom.resShareImgBtn.classList.remove('copied');
     }
     if (this.dom.resCopyLinkBtn) {
-      this.dom.resCopyLinkBtn.textContent = tr('📋 複製連結');
+      this.dom.resCopyLinkBtn.textContent = i18nT('res.copyChallengeLink');
       this.dom.resCopyLinkBtn.classList.remove('copied');
+    }
+    if (this.dom.resVsShareImgBtn) {
+      this.dom.resVsShareImgBtn.textContent = i18nT('res.vsShareImg');
+      this.dom.resVsShareImgBtn.classList.remove('copied');
+    }
+    if (this.dom.resVsCopyLinkBtn) {
+      this.dom.resVsCopyLinkBtn.textContent = i18nT('res.vsCopyLink');
+      this.dom.resVsCopyLinkBtn.classList.remove('copied');
+    }
+    if (this.dom.resVsShareStatus) {
+      this.dom.resVsShareStatus.classList.add('hidden');
+      this.dom.resVsShareStatus.textContent = '';
     }
     if (this.dom.resShareStatus) {
       this.dom.resShareStatus.classList.add('hidden');
@@ -6728,7 +6762,7 @@ class WellPoopGame {
     ctx.stroke();
   }
 
-  buildScorecardCanvas(sc) {
+  buildScorecardCanvas(sc, { vs = false } = {}) {
     const W = 1200;
     const H = 630;
     const canvas = document.createElement('canvas');
@@ -6855,6 +6889,195 @@ class WellPoopGame {
     ctx.lineWidth = 2;
     ctx.stroke();
 
+    // 3b. Dedicated Head-to-Head VS Comparison Scorecard (only when requested from the VS card!)
+    if (vs && this.mode === 'challenge' && this.incomingChallenge) {
+      const ch = this.incomingChallenge;
+      const diff = sc.total - ch.score;
+      const customName = (this.saveData.playerName || '').trim();
+      const myName = customName || i18nT('res.vsYou');
+      const oppName = ch.challengerName || i18nT('res.vsFriend');
+
+      const vsTheme = diff > 0
+        ? {
+          bg: '#ECFDF5',
+          border: '#6EE7B7',
+          verdictCol: '#047857',
+          verdict: customName
+            ? i18nT('res.vsWinNamed', { me: customName, name: oppName, diff })
+            : i18nT('res.vsWin', { name: oppName, diff }),
+        }
+        : diff === 0
+          ? {
+            bg: '#F0F9FF',
+            border: '#7DD3FC',
+            verdictCol: '#0369A1',
+            verdict: customName
+              ? i18nT('res.vsDrawNamed', { me: customName, name: oppName, score: sc.total })
+              : i18nT('res.vsDraw', { name: oppName, score: sc.total }),
+          }
+          : {
+            bg: '#FFF7ED',
+            border: '#FDBA74',
+            verdictCol: '#C2410C',
+            verdict: customName
+              ? i18nT('res.vsLoseNamed', { me: customName, name: oppName, diff: Math.abs(diff) })
+              : i18nT('res.vsLose', { name: oppName, diff: Math.abs(diff) }),
+          };
+
+      // Main VS card box (faithful to in-game #res-vs-card!)
+      const boxX = 68;
+      const boxY = 128;
+      const boxW = W - 136;
+      const boxH = 318;
+      rr(boxX, boxY, boxW, boxH, 24);
+      ctx.fillStyle = vsTheme.bg;
+      ctx.fill();
+      ctx.strokeStyle = vsTheme.border;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Verdict headline centered across top of VS box
+      const vFit = fitText(vsTheme.verdict, boxW - 56, 33, 21, '900');
+      ctx.fillStyle = vsTheme.verdictCol;
+      drawCentered(vFit.text, W / 2, boxY + 42);
+
+      // Left & Right Player White Sub-Cards
+      const colW = 456;
+      const colH = 220;
+      const colY = boxY + 78;
+      const leftX = boxX + 26;
+      const rightX = boxX + boxW - 26 - colW;
+
+      const myVolPct = Math.round(sc.volRatio * 100);
+      const mySplashStr = this.splashHits === 0 ? tr('零水花') : i18nT('meta.splashCount', { n: this.splashHits });
+      const myRipStr = this.ripEntryCount > 0
+        ? (getLocale() === 'en' && this.ripEntryCount === 1 ? i18nT('meta.ripShortOne') : i18nT('meta.ripShort', { n: this.ripEntryCount }))
+        : '';
+      const oppSplashStr = ch.splashHits === 0 ? tr('零水花') : i18nT('meta.splashCount', { n: ch.splashHits });
+      const oppRipStr = ch.ripCount > 0
+        ? (getLocale() === 'en' && ch.ripCount === 1 ? i18nT('meta.ripShortOne') : i18nT('meta.ripShort', { n: ch.ripCount }))
+        : '';
+
+      const drawPlayerCard = (cx, cfg) => {
+        ctx.save();
+        ctx.shadowColor = 'rgba(28, 25, 23, 0.08)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 4;
+        rr(cx, colY, colW, colH, 20);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.restore();
+
+        rr(cx, colY, colW, colH, 20);
+        ctx.strokeStyle = cfg.winner ? cfg.winBorder : 'rgba(15, 23, 42, 0.08)';
+        ctx.lineWidth = cfg.winner ? 2.6 : 1.5;
+        ctx.stroke();
+
+        const midX = cx + colW / 2;
+        const nameText = `${cfg.winner ? '👑 ' : ''}${cfg.name}`;
+        const nFit = fitText(nameText, colW - 36, 25, 18, '800');
+        ctx.fillStyle = '#57534E';
+        drawCentered(nFit.text, midX, colY + 34);
+
+        const scoreLabel = `${Math.round(cfg.score)} (${cfg.rank})`;
+        const sFit = fitText(scoreLabel, colW - 28, 56, 36, '900');
+        ctx.fillStyle = cfg.score < 0 ? '#DC2626' : cfg.scoreColor;
+        drawCentered(sFit.text, midX, colY + 94);
+
+        const metaLine1 = `${cfg.elapsedStr}s  ·  ${cfg.volPct}%`;
+        const m1Fit = fitText(metaLine1, colW - 32, 23, 17, '700');
+        ctx.fillStyle = '#57534E';
+        drawCentered(m1Fit.text, midX, colY + 144);
+
+        const metaLine2 = `${cfg.splashStr}${cfg.ripStr}`;
+        const m2Fit = fitText(metaLine2, colW - 32, 21, 16, '800');
+        ctx.fillStyle = cfg.splashHits === 0 ? '#047857' : '#B91C1C';
+        drawCentered(m2Fit.text, midX, colY + 174);
+
+        if (cfg.badge) {
+          const bFit = fitText(cfg.badge, colW - 44, 16, 13, '700');
+          const bW = Math.min(colW - 24, ctx.measureText(bFit.text).width + 24);
+          rr(midX - bW / 2, colY + 190, bW, 24, 12);
+          ctx.fillStyle = '#FFF7ED';
+          ctx.fill();
+          ctx.fillStyle = '#C2410C';
+          drawCentered(bFit.text, midX, colY + 202);
+        }
+      };
+
+      drawPlayerCard(leftX, {
+        name: myName,
+        score: sc.total,
+        rank: sc.rank,
+        scoreColor: '#0284C7',
+        winBorder: '#34D399',
+        winner: diff > 0,
+        elapsedStr: (sc.elapsedCs / 100).toFixed(2),
+        volPct: myVolPct,
+        splashHits: this.splashHits,
+        splashStr: mySplashStr,
+        ripStr: myRipStr,
+        badge: sc.badge || '',
+      });
+
+      drawPlayerCard(rightX, {
+        name: oppName,
+        score: ch.score,
+        rank: ch.rank,
+        scoreColor: '#D97706',
+        winBorder: '#F59E0B',
+        winner: diff < 0,
+        elapsedStr: ch.elapsed.toFixed(2),
+        volPct: ch.volPct,
+        splashHits: ch.splashHits,
+        splashStr: oppSplashStr,
+        ripStr: oppRipStr,
+        badge: ch.badgeLabel || i18nT('vs.origRecord'),
+      });
+
+      // Center VS Medallion
+      const vsCx = W / 2;
+      const vsCy = colY + colH / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(vsCx, vsCy, 34, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFEDD5';
+      ctx.fill();
+      ctx.strokeStyle = '#FDBA74';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.font = '900 26px ' + canvasFontStack() + ', -apple-system, sans-serif';
+      ctx.fillStyle = '#9A3412';
+      drawCentered('VS', vsCx, vsCy + 1);
+      ctx.restore();
+
+      // Scene Strip below VS Box
+      const depthPart = this.toilet.isDryPit ? '' : ` · ${this.waterDepth.name}`;
+      const sceneText = `📍 ${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}（${Math.round(this.targetGrams)}g${depthPart}）`;
+      rr(boxX, 462, boxW, 54, 16);
+      ctx.fillStyle = '#F7F3EC';
+      ctx.fill();
+      ctx.strokeStyle = '#E6DACB';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      const sceneFit = fitText(sceneText, boxW - 44, 24, 17, '800');
+      ctx.fillStyle = '#292524';
+      drawCentered(sceneFit.text, W / 2, 489);
+
+      // Footer Rematch CTA + Host
+      ctx.textAlign = 'left';
+      ctx.font = '800 24px ' + canvasFontStack() + ', -apple-system, sans-serif';
+      ctx.fillStyle = '#0F766E';
+      ctx.fillText(i18nT('vs.rematchCta'), boxX, 556);
+
+      ctx.textAlign = 'right';
+      ctx.font = '600 20px ' + canvasFontStack() + ', -apple-system, sans-serif';
+      ctx.fillStyle = '#78716C';
+      ctx.fillText(this.getDisplayHostLabel(), W - boxX, 556);
+
+      return canvas;
+    }
+
     // 4. Hero Rank Box + Giant Score + Title Pill (Left & Center) + Scene Diorama (Right!)
     const rankPalette = {
       'S+': ['#F59E0B', '#EA580C'],
@@ -6885,33 +7108,15 @@ class WellPoopGame {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
     drawCentered(tr('綜 合 評 級'), 144, 258);
 
-    // Center Score Column (x = 244 .. 756)
+    // Center Score Column (x = 244 .. 756) — pure single-player scorecard (own score only!)
     const heroX = 244;
     const centerRightX = 756;
     const playerName = (this.saveData.playerName || '').trim() || tr('順暢挑戰者');
-    const hasVs = this.mode === 'challenge' && Boolean(this.incomingChallenge);
 
     ctx.textAlign = 'left';
-    const nameFit = fitText(`👤 ${playerName}`, hasVs ? 255 : 500, 27, 20, '800');
+    const nameFit = fitText(`👤 ${playerName}`, 500, 27, 20, '800');
     ctx.fillStyle = '#57534E';
     ctx.fillText(nameFit.text, heroX, 156);
-
-    if (hasVs) {
-      const diff = sc.total - this.incomingChallenge.score;
-      const vsLabel = diff > 0
-        ? i18nT('vs.winShort', { name: this.incomingChallenge.challengerName, diff })
-        : diff === 0
-          ? i18nT('vs.drawShort', { name: this.incomingChallenge.challengerName })
-          : i18nT('vs.oppScore', { score: this.incomingChallenge.score });
-      const vsFit = fitText(vsLabel, 224, 18, 14, '700');
-      const vsW = ctx.measureText(vsFit.text).width + 26;
-      rr(centerRightX - vsW, 138, vsW, 36, 18);
-      ctx.fillStyle = diff > 0 ? '#DCFCE7' : diff === 0 ? '#FEF3C7' : '#FEE2E2';
-      ctx.fill();
-      ctx.fillStyle = diff > 0 ? '#166534' : diff === 0 ? '#92400E' : '#991B1B';
-      drawCentered(vsFit.text, centerRightX - vsW / 2, 156);
-      ctx.textAlign = 'left';
-    }
 
     // Giant Score (extra large for instant readability on WhatsApp/iMessage previews!)
     ctx.font = '900 84px ' + canvasFontStack() + ', -apple-system, sans-serif';
@@ -7088,10 +7293,24 @@ class WellPoopGame {
 
   updateChallengeShareCaption(sc) {
     const who = (this.saveData.playerName || '').trim() || i18nT('share.me');
-    const line = i18nT('share.challengeLine', { who, score: sc.total, rank: sc.rank });
-    this.lastResultSummary = `${line}\n${this.lastShareUrl}`;
+    const normalLine = i18nT('share.challengeLine', { who, score: sc.total, rank: sc.rank });
+    this.lastResultSummary = `${normalLine}\n${this.lastShareUrl}`;
     if (this.dom.resSharePreview) {
-      this.dom.resSharePreview.textContent = `${line}\n${this.lastShareUrl}`;
+      this.dom.resSharePreview.textContent = this.lastResultSummary;
+    }
+
+    if (this.mode === 'challenge' && this.incomingChallenge) {
+      const ch = this.incomingChallenge;
+      const opp = ch.challengerName || i18nT('res.vsFriend');
+      const diff = sc.total - ch.score;
+      const vsLine = diff > 0
+        ? i18nT('share.vsWinLine', { who, opp, diff, score: sc.total, rank: sc.rank })
+        : diff === 0
+          ? i18nT('share.vsDrawLine', { who, opp, score: sc.total, rank: sc.rank })
+          : i18nT('share.vsLoseLine', { who, opp, oppScore: ch.score, score: sc.total, rank: sc.rank });
+      this.lastVsResultSummary = `${vsLine}\n${this.lastShareUrl}`;
+    } else {
+      this.lastVsResultSummary = this.lastResultSummary;
     }
   }
 
@@ -7217,18 +7436,32 @@ class WellPoopGame {
     return new File([bytes], fileName, { type: 'image/png' });
   }
 
-  prepareScorecardShareFile() {
+  prepareScorecardShareFile({ vs = false } = {}) {
     const sc = this.lastScoreResult;
     if (!sc) return null;
+    const isVs = Boolean(vs && this.mode === 'challenge' && this.incomingChallenge);
+    const vsPart = isVs ? `|vs:${this.incomingChallenge.challengerName}:${this.incomingChallenge.score}` : '';
     let key;
-    try { key = this.getChallengeShareKey(this.buildChallengePayload(sc)) + '|' + getLocale(); } catch (_) { key = null; }
-    if (this._scorecardShareFile && key && this._scorecardShareFileKey === key) return this._scorecardShareFile;
+    try { key = this.getChallengeShareKey(this.buildChallengePayload(sc)) + '|' + getLocale() + vsPart; } catch (_) { key = null; }
+    if (isVs) {
+      if (this._vsScorecardShareFile && key && this._vsScorecardShareFileKey === key) return this._vsScorecardShareFile;
+    } else if (this._scorecardShareFile && key && this._scorecardShareFileKey === key) {
+      return this._scorecardShareFile;
+    }
     try {
-      const canvas = this.buildScorecardCanvas(sc);
-      const fileName = `well-poop-${Math.round(sc.total)}pts.png`;
+      const canvas = this.buildScorecardCanvas(sc, { vs: isVs });
+      const fileName = isVs
+        ? `well-poop-vs-${Math.round(sc.total)}pts.png`
+        : `well-poop-${Math.round(sc.total)}pts.png`;
       const file = this.canvasToPngFileSync(canvas, fileName);
-      this._scorecardShareFile = file;
-      this._scorecardShareFileKey = key;
+      if (isVs) {
+        this._vsScorecardShareFile = file;
+        this._vsScorecardShareFileKey = key;
+        this._vsScorecardPreviewUrl = canvas.toDataURL('image/png');
+      } else {
+        this._scorecardShareFile = file;
+        this._scorecardShareFileKey = key;
+      }
       return file;
     } catch (_) {
       return null;
@@ -7239,7 +7472,10 @@ class WellPoopGame {
     // Prepare shortly after the results screen paints, off the click path.
     clearTimeout(this._scorecardPrepTimer);
     this._scorecardPrepTimer = setTimeout(() => {
-      try { this.prepareScorecardShareFile(); } catch (_) {}
+      try { this.prepareScorecardShareFile({ vs: false }); } catch (_) {}
+      if (this.mode === 'challenge' && this.incomingChallenge) {
+        try { this.prepareScorecardShareFile({ vs: true }); } catch (_) {}
+      }
     }, 60);
   }
 
@@ -7269,16 +7505,19 @@ class WellPoopGame {
   }
 
   hideImageShareAlt(kind) {
-    const el = document.getElementById(kind === 'universal' ? 'u-share-alt' : 'res-share-alt');
+    const id = kind === 'universal' ? 'u-share-alt' : kind === 'vs' ? 'res-vs-share-alt' : 'res-share-alt';
+    const el = document.getElementById(id);
     if (el) { el.classList.add('hidden'); el.textContent = ''; }
   }
 
   // Shown only when this browser cannot hand the image file to the system share sheet
   // (or the share sheet refused). Never downloads by itself.
   showImageShareAlt(kind, opts = {}) {
-    const el = document.getElementById(kind === 'universal' ? 'u-share-alt' : 'res-share-alt');
+    const id = kind === 'universal' ? 'u-share-alt' : kind === 'vs' ? 'res-vs-share-alt' : 'res-share-alt';
+    const el = document.getElementById(id);
     if (!el) return;
     const isU = kind === 'universal';
+    const isVs = kind === 'vs';
     const file = opts.file || null;
     const text = opts.text || '';
     const canCopyImg = Boolean(file) && this.canCopyImageToClipboard();
@@ -7286,6 +7525,13 @@ class WellPoopGame {
     const coarse = (() => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (_) { return false; } })();
 
     el.textContent = '';
+    if (isVs && opts.previewUrl) {
+      const img = document.createElement('img');
+      img.className = 'res-vs-alt-preview';
+      img.src = opts.previewUrl;
+      img.alt = i18nT('res.vsShareImg');
+      el.appendChild(img);
+    }
     const lines = [];
     if (opts.reason === 'failed') {
       lines.push(tr('分享選單未能開啟。'));
@@ -7318,7 +7564,7 @@ class WellPoopGame {
       actions.appendChild(b);
       return b;
     };
-    const status = (msg) => (isU ? this.showUniversalShareStatus(msg) : this.showShareStatus(msg));
+    const status = (msg) => (isU ? this.showUniversalShareStatus(msg) : this.showShareStatus(msg, { vs: isVs }));
 
     if (canCopyImg) {
       mkBtn(tr('📋 複製圖片'), 'share-alt-primary', async () => {
@@ -7340,7 +7586,11 @@ class WellPoopGame {
         try {
           Promise.resolve(isU ? this.ensureUniversalShortLink() : this.ensureChallengeShortLink()).catch(() => {});
         } catch (_) {}
-        const fresh = isU ? (this.universalShareText || text) : (this.lastResultSummary || text);
+        const fresh = isU
+          ? (this.universalShareText || text)
+          : isVs
+            ? (this.lastVsResultSummary || text)
+            : (this.lastResultSummary || text);
         try {
           await navigator.share({ text: fresh });
           status(tr('✅ 已開啟分享（連結）！'));
@@ -7355,7 +7605,11 @@ class WellPoopGame {
         try {
           if (isU) await this.ensureUniversalShortLink(); else await this.ensureChallengeShortLink();
         } catch (_) {}
-        const fresh = isU ? (this.universalShareText || text) : (this.lastResultSummary || text);
+        const fresh = isU
+          ? (this.universalShareText || text)
+          : isVs
+            ? (this.lastVsResultSummary || text)
+            : (this.lastResultSummary || text);
         const copied = await this.copyTextToClipboard(fresh);
         status(copied ? tr('✅ 已複製連結！') : tr('複製失敗，請長按連結手動複製'));
       });
@@ -7398,19 +7652,23 @@ class WellPoopGame {
     }
     return { promise: first, withText };
   }
-  shareScorecardImage() {
+  shareScorecardImage({ vs = false } = {}) {
     this.refreshSharePayload();
     const sc = this.lastScoreResult;
     if (!sc) return;
+    const isVs = Boolean(vs && this.mode === 'challenge' && this.incomingChallenge);
+    const altKind = isVs ? 'vs' : 'result';
+    const summaryText = isVs ? (this.lastVsResultSummary || this.lastResultSummary) : this.lastResultSummary;
     this.trackShareClick();
-    this.hideImageShareAlt('result');
+    this.hideImageShareAlt(altKind);
 
     let file = null;
-    try { file = this.prepareScorecardShareFile(); } catch (_) { file = null; }
+    try { file = this.prepareScorecardShareFile({ vs: isVs }); } catch (_) { file = null; }
+    const previewUrl = isVs ? this._vsScorecardPreviewUrl : null;
     if (!file) {
       try { Promise.resolve(this.ensureChallengeShortLink()).catch(() => {}); } catch (_) {}
-      this.showImageShareAlt('result', { file: null, text: this.lastResultSummary });
-      this.showShareStatus(tr('未能產生戰績圖，可以改用連結分享'));
+      this.showImageShareAlt(altKind, { file: null, text: summaryText, previewUrl });
+      this.showShareStatus(tr('未能產生戰績圖，可以改用連結分享'), { vs: isVs });
       return;
     }
 
@@ -7421,27 +7679,27 @@ class WellPoopGame {
     const started = this.startImageFileShare(
       file,
       i18nT('share.cardTitle', { score: sc.total, rank: sc.rank }),
-      this.lastResultSummary
+      summaryText
     );
     if (!started) {
       publish();
-      this.showImageShareAlt('result', { file, text: this.lastResultSummary });
+      this.showImageShareAlt(altKind, { file, text: summaryText, previewUrl });
       return;
     }
     publish();
     started.promise.then(() => {
       this.showShareStatus(started.withText
         ? tr('✅ 已分享戰績圖＋連結！')
-        : tr('✅ 已分享戰績圖！'));
-      if (!started.withText && this.lastResultSummary) {
-        this.copyTextToClipboard(this.lastResultSummary).then((copied) => {
-          if (copied) this.showShareStatus(tr('✅ 已分享戰績圖！（連結亦已複製，可直接貼上）'));
+        : tr('✅ 已分享戰績圖！'), { vs: isVs });
+      if (!started.withText && summaryText) {
+        this.copyTextToClipboard(summaryText).then((copied) => {
+          if (copied) this.showShareStatus(tr('✅ 已分享戰績圖！（連結亦已複製，可直接貼上）'), { vs: isVs });
         });
       }
     }).catch((err) => {
       if (err && err.name === 'AbortError') return; // user closed the share sheet
       // Do not silently download: offer direct alternatives instead.
-      this.showImageShareAlt('result', { file, text: this.lastResultSummary, reason: 'failed' });
+      this.showImageShareAlt(altKind, { file, text: summaryText, previewUrl, reason: 'failed' });
     });
   }
 
@@ -7469,25 +7727,32 @@ class WellPoopGame {
     }
   }
 
-  showShareStatus(msg) {
-    if (!this.dom.resShareStatus) return;
-    this.dom.resShareStatus.textContent = msg;
-    this.dom.resShareStatus.classList.remove('hidden');
+  showShareStatus(msg, { vs = false } = {}) {
+    const el = vs ? this.dom.resVsShareStatus : this.dom.resShareStatus;
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
   }
 
-  async copyChallengeLinkOnly() {
+  async copyChallengeLinkOnly({ vs = false } = {}) {
     this.refreshSharePayload();
-    if (!this.lastResultSummary) return;
+    const isVs = Boolean(vs && this.mode === 'challenge' && this.incomingChallenge);
+    if (!this.lastResultSummary && !this.lastVsResultSummary) return;
     this.trackShareClick();
-    this.showShareStatus(tr('⏳ 生成緊連結…'));
+    this.showShareStatus(tr('⏳ 生成緊連結…'), { vs: isVs });
     await this.ensureChallengeShortLink();
-    const copied = await this.copyTextToClipboard(this.lastResultSummary);
+    const textToCopy = isVs ? (this.lastVsResultSummary || this.lastResultSummary) : this.lastResultSummary;
+    const copied = await this.copyTextToClipboard(textToCopy);
     if (copied) {
-      this.dom.resCopyLinkBtn.textContent = tr('✅ 已複製！');
-      this.dom.resCopyLinkBtn.classList.add('copied');
-      this.showShareStatus(tr('✅ 已複製簡短分數、場景同連結！直接貼去 WhatsApp／Signal 即可'));
+      const btn = isVs ? this.dom.resVsCopyLinkBtn : this.dom.resCopyLinkBtn;
+      if (btn) {
+        btn.textContent = tr('✅ 已複製！');
+        btn.classList.add('copied');
+      }
+      this.showShareStatus(tr('✅ 已複製簡短分數、場景同連結！直接貼去 WhatsApp／Signal 即可'), { vs: isVs });
     } else {
-      this.showShareStatus(tr('複製失敗，請長按連結手動複製'));
+      this.showShareStatus(tr('複製失敗，請長按連結手動複製'), { vs: isVs });
     }
   }
 
