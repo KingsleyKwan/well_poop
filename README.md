@@ -15,8 +15,8 @@
 
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.9.1`** | 2026-12-16 | 均速浮動起跑條（`1.35s–1.55s`）＋地震前小強走鬼預警（`+128`/`+99`/`+69`）＋ iPhone 友善 `/analytics.html` |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.9.2-beta.2`** | 2026-12-17 | 未改名玩家自動配隨機搞笑名上榜（連同私密瀏覽與競態修正）＋海外時區統一香港時間換日 |
+| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.9.2`** | 2026-12-17 | 海外時區統一香港時間換日＋未改名玩家自動配隨機搞笑名上榜（連同私密瀏覽修正） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.9.2`** | 2026-12-17 | 同正式版同步 |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
