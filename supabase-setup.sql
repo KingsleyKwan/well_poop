@@ -144,7 +144,7 @@ create table if not exists public.well_poop_stats_events (
   device_key text not null check (char_length(device_key) between 8 and 80),
   event_type text not null check (event_type in ('session_start', 'round_start', 'round_complete', 'share_click')),
   mode text check (mode is null or mode in ('daily', 'random', 'campaign', 'custom', 'challenge')),
-  chapter smallint check (chapter is null or chapter between 1 and 10),
+  chapter smallint check (chapter is null or chapter between 1 and 20),
   score integer check (score is null or score between -10000 and 100000),
   rank text check (rank is null or rank in ('F', 'D', 'C', 'B', 'A', 'S', 'S+')),
   splash_hits smallint check (splash_hits is null or splash_hits between 0 and 99),

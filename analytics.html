@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="順暢分析" />
+<meta name="theme-color" content="#1f3b33" />
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+<link rel="apple-touch-icon" sizes="512x512" href="./assets/icon.png" />
+<title>順暢大師數據分析中心</title>
+<style>
+  :root {
+    --bg: #f6f3ec;
+    --card: #fffdf8;
+    --ink: #23201b;
+    --muted: #6d665b;
+    --line: #e2dccf;
+    --accent: #2f6f5e;
+    --accent2: #c8702a;
+    --accent3: #3b6ea8;
+    --warn: #8a4b12;
+    --warnbg: #fbf0df;
+    --bad: #a12b2b;
+    --badbg: #fbe6e6;
+    --hard: #fbeee4;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif;
+    line-height: 1.55;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #1f3b33;
+    color: #fff;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+  }
+  header h1 { font-size: 19px; margin: 0; font-weight: 700; }
+  header .sub { font-size: 12.5px; opacity: .82; }
+  .status {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px 14px;
+    flex-wrap: wrap;
+  }
+  #updated { font-size: 13.5px; }
+  #updated b { font-size: 15px; }
+  button#refresh {
+    background: #f2c14e;
+    color: #1f1a10;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button#refresh:disabled { opacity: .6; cursor: progress; }
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 14px max(14px, env(safe-area-inset-right)) max(60px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 4px 0 12px;
+  }
+  nav.toc a {
+    font-size: 13px;
+    color: var(--accent);
+    text-decoration: none;
+    border: 1px solid var(--line);
+    background: var(--card);
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px;
+    margin: 12px 0;
+    scroll-margin-top: 84px;
+  }
+  section h2 { margin: 0 0 4px; font-size: 17.5px; }
+  .cap { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .grid { display: grid; gap: 10px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .kpi { border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: #fff; }
+  .kpi .v { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+  .kpi .l { font-size: 12.5px; color: var(--muted); }
+  .kpi .d { font-size: 12.5px; margin-top: 2px; }
+  .two { grid-template-columns: 1fr 1fr; }
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -2px;
+  }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.hard td { background: var(--hard); font-weight: 600; }
+  .up { color: #1d7a4a; }
+  .down { color: #b3402f; }
+  .flat { color: var(--muted); }
+  .callout {
+    border-left: 4px solid var(--accent2);
+    background: var(--warnbg);
+    padding: 10px 13px;
+    border-radius: 8px;
+    margin: 8px 0 12px;
+    font-size: 13.5px;
+  }
+  .callout.info { border-color: var(--accent3); background: #e9f0f8; }
+  .callout.bad { border-color: var(--bad); background: var(--badbg); }
+  .callout .lead { font-weight: 700; }
+  .bars { display: grid; gap: 6px; }
+  .bar {
+    display: grid;
+    grid-template-columns: 126px 1fr 144px;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+  }
+  .bar .track { background: #eee8dc; border-radius: 6px; height: 18px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); border-radius: 6px; }
+  .bar.hl .fill { background: var(--accent2); }
+  .bar .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .bar .val b { color: var(--ink); }
+  .unavailable { color: var(--bad); font-weight: 600; padding: 8px 0; font-size: 13.5px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  code { background: #efeadd; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; word-break: break-all; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px 16px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; }
+  svg text { font-family: inherit; }
+  ul { padding-left: 20px; margin: 6px 0; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 16px; }
+
+  @media (max-width: 820px) {
+    .two { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    header { padding-bottom: 10px; gap: 8px; }
+    header h1 { font-size: 16.5px; }
+    .status { margin-left: 0; width: 100%; justify-content: space-between; }
+    #updated { font-size: 12.5px; }
+    #updated b { font-size: 13.5px; }
+    button#refresh { padding: 8px 13px; font-size: 13.5px; }
+    section { padding: 14px 13px; border-radius: 12px; scroll-margin-top: 112px; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .kpi .v { font-size: 22px; }
+    .bar { grid-template-columns: 98px 1fr 112px; font-size: 12.5px; gap: 6px; }
+    table { font-size: 12.5px; }
+    th, td { padding: 6px 7px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>順暢大師 Well Poop · 數據分析中心</h1>
+    <div class="sub">唯讀即時分析 · 全部用香港時間 · 唔顯示玩家名</div>
+  </div>
+  <div class="status">
+    <div id="updated">數據更新時間：<b id="updatedAt">未讀取</b><span id="updatedNote" class="small"></span></div>
+    <button id="refresh" type="button">刷新最新數據</button>
+  </div>
+</header>
+<main>
+  <div id="alerts"></div>
+  <nav class="toc">
+    <a href="#status">數據狀態</a>
+    <a href="#langs">語言</a>
+    <a href="#posts">post 後人流</a>
+    <a href="#today">今日概覽</a>
+    <a href="#trend">近四日走勢</a>
+    <a href="#hardest">邊關最難</a>
+    <a href="#ch1">第一章</a>
+    <a href="#ch2">第二章</a>
+    <a href="#ch3">第三章</a>
+    <a href="#modes">模式分佈</a>
+    <a href="#ranks">評級同分數帶</a>
+    <a href="#share">分享成效</a>
+    <a href="#poll">問卷</a>
+    <a href="#lb">每日挑戰頭位</a>
+    <a href="#defs">計數定義</a>
+  </nav>
+
+  <section id="status">
+    <h2>數據狀態</h2>
+    <p class="cap">打開頁面同撳「刷新最新數據」都會即時由 Supabase 唯讀（GET）分頁讀晒五張表，再重新計數。瀏覽器直接讀取，iPhone Safari 一撳即開，亦可「分享 → 加入主畫面」。</p>
+    <div id="statusBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="langs">
+    <h2>語言：總體、粵、日、Eng</h2>
+    <p class="cap" id="langsCap"></p>
+    <div id="langsBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="posts">
+    <h2>日文／英文 post 後人流</h2>
+    <p class="cap" id="postsCap"></p>
+    <div id="postsBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="today">
+    <h2>今日概覽 vs 尋日</h2>
+    <p class="cap" id="todayCap"></p>
+    <div id="todayBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="trend">
+    <h2>近四日走勢</h2>
+    <p class="cap" id="trendCap"></p>
+    <div id="trendBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="hardest">
+    <h2>邊關最難</h2>
+    <div id="hardestBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="ch1">
+    <h2>第一章《普通香港人嘅如廁日常》每關明細</h2>
+    <p class="cap">範圍：raw events 保留期內所有有 chapter 嘅局（chapter 1–10）。過關 = 完成分 ≥ 1,350。</p>
+    <div id="ch1Body" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="ch2">
+    <h2>第二章《旅行唔好痾塞酒店廁所》</h2>
+    <p class="cap">第二章第 1–5 關，數據入面 chapter 係 11–15。</p>
+    <div id="ch2Body" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="ch3">
+    <h2>第三章《偷懶時去痾屎》</h2>
+    <p class="cap">第三章第 1–5 關（無時限偷懶局），數據入面 chapter 係 16–20。</p>
+    <div id="ch3Body" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="modes">
+    <h2>模式分佈</h2>
+    <p class="cap">以 round_start 計（raw events 保留期）。</p>
+    <div id="modesBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="ranks">
+    <h2>評級同分數帶</h2>
+    <p class="cap">round_complete 有評級嘅局（raw events 保留期）。</p>
+    <div id="ranksBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="share">
+    <h2>分享成效</h2>
+    <div id="shareBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="poll">
+    <h2>今期廁所小問卷</h2>
+    <div id="pollBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="lb">
+    <h2>每日挑戰排行榜頭位分數</h2>
+    <p class="cap">只顯示分數同名次，唔讀亦唔顯示玩家名。</p>
+    <div id="lbBody" class="muted">讀緊數據…</div>
+  </section>
+
+  <section id="defs">
+    <h2>計數定義</h2>
+    <ul class="small">
+      <li>裝置數：distinct device_key，唔係 session_start 次數</li>
+      <li>開局／完成：event_type = round_start ／ round_complete</li>
+      <li>完成率：完成 ÷ 開局</li>
+      <li>過關率：完成分 ≥ 1,350 ÷ 完成局數</li>
+      <li>故事模式關卡編號：第一章＝1–10；第二章＝11–15；第三章＝16–20</li>
+      <li>真分享：stats 入面嘅 share_click；真分享率 = share_click ÷ 完成局數（生成分享連結唔當分享）</li>
+      <li>今日：raw events 即時計；已完結日子優先用 well_poop_stats_daily（share_click 仍由 raw 補）</li>
+      <li>所有日期時間：香港時間（Asia/Hong_Kong）</li>
+      <li>語言：總體＝全部事件；粵＝language zh-HK；日＝ja；Eng＝en；未記錄語言＝language 空。某種語言如果一單都冇，顯示「未有記錄」，唔係 0</li>
+      <li>post 後人流：用固定時間錨點同「今日至今 vs 尋日同一時段」比較活躍裝置；數據冇 referrer，唔會話訪客係由 post 入嚟</li>
+      <li>唔讀 well_poop_saves；全部 GET 唯讀</li>
+    </ul>
+  </section>
+
+  <footer>順暢大師 Well Poop 數據分析中心 · 唯讀 GET 即時分析</footer>
+</main>
+<script src="./analytics.js?v=20261216a1" defer></script>
+</body>
+</html>
