@@ -82,13 +82,13 @@ function stageLabel(ch) {
   if (ch <= 10) return "第一章第 " + ch + " 關";
   if (ch <= 15) return "第二章第 " + (ch - 10) + " 關";
   if (ch <= 20) return "第三章第 " + (ch - 15) + " 關";
-  return "第 " + ch + " 關";
+  return "第 " + (Math.floor((ch - 11) / 5) + 2) + " 章第 " + (((ch - 11) % 5) + 1) + " 關";
 }
 function stageShort(ch) {
   if (ch <= 10) return "第 " + ch + " 關";
   if (ch <= 15) return "第二章第 " + (ch - 10) + " 關";
   if (ch <= 20) return "第三章第 " + (ch - 15) + " 關";
-  return "第 " + ch + " 關";
+  return "第 " + (Math.floor((ch - 11) / 5) + 2) + " 章第 " + (((ch - 11) % 5) + 1) + " 關";
 }
 const isNum = (x) => typeof x === "number" && isFinite(x);
 
@@ -250,12 +250,18 @@ function compute(data, today) {
         }
       }
     }
+    const extraChs = [...new Set(Object.keys(st).concat(Object.keys(cp)).map(Number))]
+      .filter((c) => isFinite(c) && c > 20)
+      .sort((a, b) => a - b);
+    const allChs = [];
+    for (let ch = 1; ch <= 20; ch++) allChs.push(ch);
+    for (const ch of extraChs) allChs.push(ch);
     out.stages = [];
-    for (let ch = 1; ch <= 20; ch++) {
+    for (const ch of allChs) {
       const s = st[ch] || 0, c = cp[ch] || 0, arr = sc[ch] || [];
       out.stages.push({
         chapter: ch,
-        title: STAGE_TITLES[ch] || ("第 " + ch + " 關"),
+        title: STAGE_TITLES[ch] || ("chapter " + ch),
         starts: s,
         completes: c,
         completion_rate: s ? c / s : null,
@@ -264,7 +270,7 @@ function compute(data, today) {
         pass_rate: c ? (ps[ch] || 0) / c : null,
       });
     }
-    out.otherChapters = Object.keys(st).concat(Object.keys(cp)).map(Number).filter((c, i, a) => a.indexOf(c) === i && (c < 1 || c > 20));
+    out.otherChapters = extraChs;
     out.hardest = out.stages.filter((s) => s.completes >= 5 && s.pass_rate !== null).sort((a, b) => (a.pass_rate - b.pass_rate) || ((a.avg_score || 0) - (b.avg_score || 0)));
     const campaignStarts = events.filter((e) => e.event_type === "round_start" && e.mode === "campaign");
     out.campaignStarts = campaignStarts.length;
@@ -736,9 +742,20 @@ function render(res, c) {
     const ch3 = c.stages.filter((s) => s.chapter >= 16 && s.chapter <= 20);
     const ch3Events = ch3.reduce((a, s) => a + s.starts + s.completes, 0);
     if (ch3Events === 0) {
-      $("ch3Body").innerHTML = '<div class="callout"><span class="lead">第三章暫時未有記錄</span><br>數據本身讀得到，唔係讀取失敗。遊戲記錄故事模式時，會將第三章第 1–5 關寫成 chapter 16–20；目前統計表入面呢五個編號暫時未有事件（故事模式開局共 ' + fmtInt(c.campaignStarts) + " 次：第一章 " + fmtInt(c.campaignStartsCh1) + "、第二章 " + fmtInt(c.campaignStartsCh2) + "；出現過嘅 chapter：" + esc(c.chaptersSeen.join("、") || "冇") + "）。<br>💡 提提你：如果之前 Supabase 嘅 <code>well_poop_stats_events</code> 表只放寬咗 chapter 限制到 1–15，記得喺 Supabase SQL Editor 將 <code>chapter</code> CHECK 放寬到 <code>1–20</code>，第三章事件先寫得入資料庫！</div>" + stageTable(ch3, null);
+      $("ch3Body").innerHTML = '<div class="callout"><span class="lead">第三章暫時未有記錄</span><br>數據本身讀得到，唔係讀取失敗。遊戲記錄故事模式時，會將第三章第 1–5 關寫成 chapter 16–20；目前統計表入面呢五個編號暫時未有事件（故事模式開局共 ' + fmtInt(c.campaignStarts) + " 次：第一章 " + fmtInt(c.campaignStartsCh1) + "、第二章 " + fmtInt(c.campaignStartsCh2) + "；出現過嘅 chapter：" + esc(c.chaptersSeen.join("、") || "冇") + "）。<br>💡 提提你：如果之前 Supabase 嘅 <code>well_poop_stats_events</code> 表只放寬咗 chapter 限制到 1–15，記得喺 Supabase SQL Editor 改為 <code>chapter &gt;= 1</code>（取消上限），第三章及將來第 4、5 章都會自動寫得入！</div>" + stageTable(ch3, null);
     } else {
       $("ch3Body").innerHTML = stageTable(ch3, hardestCh);
+    }
+
+    const chExtraSec = $("chExtra");
+    const chExtra = c.stages.filter((s) => s.chapter > 20);
+    if (chExtraSec) {
+      if (chExtra.length > 0) {
+        chExtraSec.style.display = "";
+        $("chExtraBody").innerHTML = stageTable(chExtra, hardestCh);
+      } else {
+        chExtraSec.style.display = "none";
+      }
     }
   }
 

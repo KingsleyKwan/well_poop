@@ -259,6 +259,12 @@
     <div id="ch3Body" class="muted">讀緊數據…</div>
   </section>
 
+  <section id="chExtra" style="display:none">
+    <h2>後續新章節（chapter 21+）</h2>
+    <p class="cap">自動偵測第 4 章、第 5 章等將來新增關卡，唔使再改網頁。</p>
+    <div id="chExtraBody" class="muted"></div>
+  </section>
+
   <section id="modes">
     <h2>模式分佈</h2>
     <p class="cap">以 round_start 計（raw events 保留期）。</p>
@@ -294,7 +300,7 @@
       <li>開局／完成：event_type = round_start ／ round_complete</li>
       <li>完成率：完成 ÷ 開局</li>
       <li>過關率：完成分 ≥ 1,350 ÷ 完成局數</li>
-      <li>故事模式關卡編號：第一章＝1–10；第二章＝11–15；第三章＝16–20</li>
+      <li>故事模式關卡編號：第一章＝1–10；第二章＝11–15；第三章＝16–20；之後新章節（21+）會自動顯示</li>
       <li>真分享：stats 入面嘅 share_click；真分享率 = share_click ÷ 完成局數（生成分享連結唔當分享）</li>
       <li>今日：raw events 即時計；已完結日子優先用 well_poop_stats_daily（share_click 仍由 raw 補）</li>
       <li>所有日期時間：香港時間（Asia/Hong_Kong）</li>
@@ -306,6 +312,6 @@
 
   <footer>順暢大師 Well Poop 數據分析中心 · 唯讀 GET 即時分析</footer>
 </main>
-<script src="./analytics.js?v=20261216a1" defer></script>
+<script src="./analytics.js?v=20261216a2" defer></script>
 </body>
 </html>

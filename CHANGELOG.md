@@ -8,7 +8,8 @@
 
 | 日期 | 環境 | 版本變化 | 分支 | 更新摘要 |
 | :--- | :--- | :--- | :--- | :--- |
-| 2026-12-16 | 🧪 GitHub Beta | `v1.9.0` → **`v1.9.1-beta.1`** | `beta` | 新增獨立分析頁 `/analytics.html`（不連入主頁、加 `noindex`、外部 `analytics.js` 符合嚴格 CSP），補齊第三章《偷懶時去痾屎》（chapter 16–20）明細，並改用 iPhone Safari 友善分頁與響應式排版 |
+| 2026-12-16 | 🧪 GitHub Beta | `v1.9.1-beta.1` → **`v1.9.1-beta.2`** | `beta` | 取消 `chapter` 上限（`supabase-setup.sql` 改為 `chapter >= 1`），`/analytics.html` 同步自動偵測第 4、5 章等後續新章節（chapter 21+），日後加新章唔使再改 |
+| 2026-12-16 | 🧪 GitHub Beta | `v1.9.0` → `v1.9.1-beta.1` | `beta` | 新增獨立分析頁 `/analytics.html`（不連入主頁、加 `noindex`、外部 `analytics.js` 符合嚴格 CSP），補齊第三章《偷懶時去痾屎》（chapter 16–20）明細，並改用 iPhone Safari 友善分頁與響應式排版 |
 | 2026-12-15 | 🚀 Cloudflare 正式版 | `v1.8.1` → **`v1.9.0`** | `main` | 接受朋友挑機後，頂部 VS 對比卡可獨立分享專屬 1200×630「你 VS 對手」分數對比圖＋一撳複製反擊挑戰連結（支援粵／日／英三語）；底部分享區維持純個人分數戰績圖 |
 | 2026-12-15 | 🧪 GitHub Beta | `v1.9.0-beta.1` → `v1.9.0-beta.2` | `beta` | 底部結算分享區回復純個人分數戰績圖（同平時一樣），只有頂部 VS 對比卡獨立分享「你 VS 對手」1200×630 分數對比圖同反擊連結 |
 | 2026-12-15 | 🧪 GitHub Beta | `v1.8.1` → `v1.9.0-beta.1` | `beta` | 接受挑戰後可分享專屬 1200×630「你 VS 對手」分數對比圖＋一撳複製反擊挑戰連結（對比卡同分享區雙入口，支援粵／日／英三語） |
@@ -72,6 +73,13 @@
 | 2026-12-11 | 🚀 Cloudflare / GitHub | `v1.1.0` → **`v1.2.0`** | `main` | 雲端儲檔（Supabase）、6 位數短連結＋動態場景分數 OG 預覽圖、零捲動 App Bar 首頁、雙手圖解 |
 | 2026-12-10 | 🚀 Cloudflare / GitHub | `v1.0.0` → **`v1.1.0`** | `main` | 故事模式 B 級（1,350+）過關門檻、視覺質感升級、計分公平性與港式廣東話口語校對 |
 | 2026-12-09 | 🚀 Cloudflare / GitHub | 初版 → **`v1.0.0`** | `main` | 正式推出核心雙手物理玩法、10 章故事模式、49 個稱號、13 個隱藏彩蛋與朋友挑機 |
+
+---
+
+## v1.9.1-beta.2（2026-12-16）— 取消 `chapter` 上限＋自動支援日後新章節（Beta）
+
+- 🔓 **取消 `chapter` 上限**：`supabase-setup.sql` 嘅 `well_poop_stats_events` 約束改為 `chapter is null or chapter >= 1`（唔再設上限，日後加第 4、5、6 章都唔使再改資料庫）。
+- 📈 **分析頁自動支援未來章節**：`/analytics.html` 同 `analytics.js` 自動偵測並顯示 `chapter 21+` 嘅所有後續新章節（同時納入最難關卡排名），將來出新章唔使再手動改分析頁。
 
 ---
 
