@@ -25,8 +25,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.9.1-beta.4';
-const GAME_BUILD = '20261216prep2';
+const GAME_VERSION = 'v1.9.1-beta.5';
+const GAME_BUILD = '20261216omen';
 
 class WellPoopGame {
   constructor() {
@@ -208,6 +208,12 @@ class WellPoopGame {
     this.quakeTriggered = false;
     this.quakeTimer = 0;
     this.quakeTriggerPct = 0.42;
+    this.roachIsQuakeOmen = false;
+    this.quakeOmenRoll = false;
+    this.quakeOmenTriggered = false;
+    this.quakeOmenSquashed = false;
+    this.quakeOmenCountdown = 0;
+    this.quakeOmenTriggerPct = 0.28;
     this.cloggedRoll = false;
     this.cloggedTriggered = false;
     this.cloggedActive = false;
@@ -2521,6 +2527,13 @@ class WellPoopGame {
     this.quakeTriggered = false;
     this.quakeTimer = 0;
     this.quakeTriggerPct = 0.28 + Math.random() * 0.30;
+    // Pre-quake omen cockroach (panics & darts across floor ~1.35s before quake on non-seaside ground toilets!)
+    this.roachIsQuakeOmen = false;
+    this.quakeOmenRoll = Boolean(this.quakeRoll && this.toilet.id !== 'seaside');
+    this.quakeOmenTriggered = false;
+    this.quakeOmenSquashed = false;
+    this.quakeOmenCountdown = 0;
+    this.quakeOmenTriggerPct = Math.max(0.14, this.quakeTriggerPct - 0.14);
 
     // 12 & 13. Flush-phase Easter eggs: Clogged Toilet (4.5%) & No Water (4%)
     // 隨機塞廁事件只保留喺第一章；其他模式改用確定性塞喉規則。
@@ -3262,8 +3275,30 @@ class WellPoopGame {
       }
     }
 
-    // 7. Sudden Earthquake (tr("突發地震！"))
-    if (this.quakeRoll && !this.quakeTriggered && progress >= this.quakeTriggerPct) {
+    // 7. Sudden Earthquake (tr("突發地震！")) with Pre-Quake Omen Cockroach!
+    if (this.quakeOmenRoll && !this.quakeOmenTriggered && progress >= this.quakeOmenTriggerPct) {
+      this.quakeOmenTriggered = true;
+      this.quakeOmenCountdown = 1.35;
+      this.roachIsQuakeOmen = true;
+      this.roachActive = true;
+      this.roachState = 'entering';
+      this.roachOutcome = 'none';
+      this.roachX = this.width + 18;
+      this.roachStopX = pf.toX(0.79);
+      this.roachDir = -1;
+      this.roachPauseTimer = 0;
+      this.roachFleeElapsed = 0;
+      this.sound.playEasterEgg();
+      this.triggerShake(0.26, 2.2);
+      this.addFloatingText(pf.toX(0.74), pf.floorY - 36, tr('🪳⚠️ 小強突然走鬼？！好似就快地震…'), '#EA580C');
+    }
+    if (this.quakeOmenTriggered && !this.quakeTriggered) {
+      this.quakeOmenCountdown = Math.max(0, this.quakeOmenCountdown - dt);
+    }
+    const shouldFireQuake = this.quakeOmenRoll
+      ? (this.quakeOmenTriggered && this.quakeOmenCountdown <= 0)
+      : (progress >= this.quakeTriggerPct);
+    if (this.quakeRoll && !this.quakeTriggered && shouldFireQuake) {
       this.quakeTriggered = true;
       this.quakeTimer = 3.3;
       this.sound.playEarthquake();
@@ -3409,7 +3444,12 @@ class WellPoopGame {
       this.roachSquashFade = 4.2;
       this.sound.playRoachSlap(true);
       this.triggerShake(0.22, 6.5);
-      this.addFloatingText(this.roachX - 10, pf.floorY - 52, tr('💥🩴 啪！極速一拍 KO 小強！+128分！'), '#10B981');
+      if (this.roachIsQuakeOmen) {
+        this.quakeOmenSquashed = true;
+        this.addFloatingText(this.roachX - 10, pf.floorY - 52, tr('💥🩴 地震前順手拍死走鬼小強！+29分！'), '#10B981');
+      } else {
+        this.addFloatingText(this.roachX - 10, pf.floorY - 52, tr('💥🩴 啪！極速一拍 KO 小強！+128分！'), '#10B981');
+      }
       return true;
     }
 
@@ -3422,6 +3462,12 @@ class WellPoopGame {
     this.roachSwatHit = false;
     this.sound.playRoachSlap(false);
     this.triggerShake(0.18, 4.5);
+
+    if (this.roachIsQuakeOmen) {
+      // Pre-quake omen warning roach never causes unfair balance-loss punishment
+      this.addFloatingText(this.roachSwatX - 10, pf.floorY - 48, tr('💨 走鬼小強跑太快！小心地震！'), '#D97706');
+      return true;
+    }
 
     // 60% chance of losing balance on the toilet when whiffing a frantic slap/stomp!
     if (Math.random() < 0.60) {
@@ -5578,12 +5624,13 @@ class WellPoopGame {
     const doorOpenBonus = this.doorOpenState === 'kicked' ? 92 : (this.doorOpenState === 'escaped' ? 50 : 0);
     const knockBonus = this.knockTriggered ? 66 : 0;
     const quakeBonus = this.quakeTriggered ? 99 : 0;
+    const quakeOmenBonus = this.quakeOmenSquashed ? 29 : 0; // Quake (+99) + quick-swat omen roach (+29) caps at +128!
     const cloggedBonus = (this.cloggedTriggered && !this.deterministicClog) ? 95 : 0;
     const clogPenalty = this.deterministicClog ? (this.clogPumpsDone || 0) * 400 : 0;
     const noWaterBonus = this.noWaterTriggered ? 75 : 0;
     const eggBonusPts = enokiBonus + cornBonus + dragonfruitBonus + noPaperBonus +
       turbulenceBonus + phoneBonus + roachBonus + blackoutBonus + doorOpenBonus +
-      knockBonus + quakeBonus + cloggedBonus + noWaterBonus;
+      knockBonus + quakeBonus + quakeOmenBonus + cloggedBonus + noWaterBonus;
 
     const rawTotal = volPts + timePts + splashPts + ripPts + perfectDryBonus + techBonusPts + eggBonusPts - falseStartPenalty - clogPenalty;
     // Normal runs floor at 0, whereas premature false-start disasters CAN push total score negative!
@@ -6073,7 +6120,10 @@ class WellPoopGame {
         if (this.doorOpenState === 'kicked') eggParts.push(tr('🦵 有人開門・神腿頂住 (+92)'));
         else if (this.doorOpenState === 'escaped') eggParts.push(tr('🚪😳 有人誤開門 (+50)'));
         if (this.knockTriggered) eggParts.push(tr('✊ 門外瘋狂敲門催命 (+66)'));
-        if (this.quakeTriggered) eggParts.push(tr('🌋 突發地震唔起身 (+99)'));
+        if (this.quakeTriggered && this.quakeOmenSquashed) eggParts.push(tr('🪳🌋 小強預警＋地震順手 KO (+128)'));
+        else if (this.quakeTriggered && this.quakeOmenTriggered) eggParts.push(tr('🪳🌋 小強走鬼預警・突發地震 (+99)'));
+        else if (this.quakeTriggered) eggParts.push(tr('🌋 突發地震唔起身 (+99)'));
+        else if (this.quakeOmenSquashed) eggParts.push(tr('💥🩴 地震前順手拍死走鬼小強 (+29)'));
         if (this.cloggedTriggered && !this.deterministicClog) eggParts.push(tr('🪠 塞廁所・通渠救星 (+95)'));
         if (this.noWaterTriggered) eggParts.push(tr('🚱 停水冇廁所水 (+75)'));
         if (this.phoneState === 'caught') eggParts.push(tr('📱🙌 凌空救機神手 (+88)'));
@@ -9523,11 +9573,11 @@ class WellPoopGame {
           ctx.fill();
           ctx.stroke();
 
-          // Bold tr("?! 拍!") label
-          ctx.fillStyle = urgent ? '#DC2626' : '#B45309';
-          ctx.font = '800 12px ' + canvasFontStack() + ', sans-serif';
+          // Bold tr("?! 拍!") or pre-quake tr("⚠️ 走鬼！") label
+          ctx.fillStyle = (urgent || this.roachIsQuakeOmen) ? '#DC2626' : '#B45309';
+          ctx.font = '800 11.5px ' + canvasFontStack() + ', sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(i18nT('canvas.swat'), 0, 0);
+          ctx.fillText(this.roachIsQuakeOmen ? i18nT('canvas.quakeOmen') : i18nT('canvas.swat'), 0, 0);
 
           // Shrinking reaction-window bar inside bottom of bubble
           ctx.fillStyle = 'rgba(0,0,0,0.12)';

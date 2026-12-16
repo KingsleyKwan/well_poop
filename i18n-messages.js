@@ -102,6 +102,7 @@ export const MESSAGES = {
     "canvas.germanShelf": "德式緩衝平台 ↘",
 
     "canvas.swat": "?! 拍！",
+    "canvas.quakeOmen": "⚠️ 走鬼！",
 
     "canvas.redBucket": "紅膠桶",
 
@@ -964,6 +965,7 @@ export const MESSAGES = {
     "canvas.germanShelf": "ドイツ式緩衝棚 ↘",
 
     "canvas.swat": "?! 叩け！",
+    "canvas.quakeOmen": "⚠️ 逃げろ！",
 
     "canvas.redBucket": "赤バケツ",
 
@@ -2169,6 +2171,12 @@ export const MESSAGES = {
       "🌋 地震停咗！臨危不亂硬漢 +99分！": "🌋 地震おさまった！動じない漢 +99点！",
       "🌋 突發地震": "🌋 突発地震",
       "🌋 突發地震唔起身 (+99)": "🌋 地震でも立たず (+99)",
+      "🪳⚠️ 小強突然走鬼？！好似就快地震…": "🪳⚠️ ゴキブリが急に逃げ出した？！地震が来るかも…",
+      "💥🩴 地震前順手拍死走鬼小強！+29分！": "💥🩴 地震前に逃げるゴキブリを撃破！+29点！",
+      "💨 走鬼小強跑太快！小心地震！": "💨 速すぎて空振り！地震に注意！",
+      "🪳🌋 小強預警＋地震順手 KO (+128)": "🪳🌋 ゴキブリ予兆＋地震ついでの撃破 (+128)",
+      "🪳🌋 小強走鬼預警・突發地震 (+99)": "🪳🌋 ゴキブリ予兆・突然の地震 (+99)",
+      "💥🩴 地震前順手拍死走鬼小強 (+29)": "💥🩴 地震前に逃げるゴキブリを撃破 (+29)",
       "🌋 突發地震！走定痾埋先？！": "🌋 突発地震！逃げる？先に出す？！",
       "🌟 手法完美！已經完全掌握「貼水緩降」零水花秘訣，快啲分享戰績挑機或者試其他馬桶！": "🌟 完璧！水面スレスレ零しぶきの極意をマスター。戦績シェアか他の便器へ！",
       "🌽 尋晚粒粒粟米 (+77)": "🌽 昨夜の粒コーン (+77)",
@@ -2523,6 +2531,7 @@ export const MESSAGES = {
     "canvas.germanShelf": "German shelf ↘",
 
     "canvas.swat": "?! Slap!",
+    "canvas.quakeOmen": "⚠️ Flee!",
 
     "canvas.redBucket": "Red bucket",
 
@@ -3729,6 +3738,12 @@ export const MESSAGES = {
       "🌋 地震停咗！臨危不亂硬漢 +99分！": "🌋 Quake over! Unshaken tough guy +99!",
       "🌋 突發地震": "🌋 Sudden quake",
       "🌋 突發地震唔起身 (+99)": "🌋 Quake but did not stand (+99)",
+      "🪳⚠️ 小強突然走鬼？！好似就快地震…": "🪳⚠️ Roach bolting in panic?! Quake incoming…",
+      "💥🩴 地震前順手拍死走鬼小強！+29分！": "💥🩴 Swatted the fleeing roach before the quake! +29 pts!",
+      "💨 走鬼小強跑太快！小心地震！": "💨 Too fast to swat! Brace for the quake!",
+      "🪳🌋 小強預警＋地震順手 KO (+128)": "🪳🌋 Roach Omen + Quake Bonus KO (+128)",
+      "🪳🌋 小強走鬼預警・突發地震 (+99)": "🪳🌋 Roach Omen · Sudden Quake (+99)",
+      "💥🩴 地震前順手拍死走鬼小強 (+29)": "💥🩴 Swatted pre-quake omen roach (+29)",
       "🌋 突發地震！走定痾埋先？！": "🌋 Earthquake! Run or finish first?!",
       "🌟 手法完美！已經完全掌握「貼水緩降」零水花秘訣，快啲分享戰績挑機或者試其他馬桶！": "🌟 Perfect form! You mastered skim-entry zero splash—share or try another toilet!",
       "🌽 尋晚粒粒粟米 (+77)": "🌽 Last night corn kernels (+77)",
