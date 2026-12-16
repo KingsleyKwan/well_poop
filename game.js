@@ -25,8 +25,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.9.1-beta.5';
-const GAME_BUILD = '20261216omen';
+const GAME_VERSION = 'v1.9.1-beta.6';
+const GAME_BUILD = '20261216prep3';
 
 class WellPoopGame {
   constructor() {
@@ -2613,27 +2613,13 @@ class WellPoopGame {
     this.rightTapHoldTimer = 0;
 
     // Opening Ready -> Start sequence (pull trousers down + sit/squat down before timer begins!)
-    // Fixed 0.70s READY + variable 0.45s–1.25s SET... suspense window (total 1.15s–1.95s) like a real sprint start!
+    // Uniform 1.35s–1.55s randomized duration with a constant-speed progress bar reaching 100% right at START!
     this.prepPhase = 'ready';
     this.prepTimer = 0;
-    this.prepReadyDuration = 0.70;
-    this.prepSetDuration = 0.45 + Math.random() * 0.80;
-    this.prepDuration = this.prepReadyDuration + this.prepSetDuration;
+    this.prepDuration = 1.35 + Math.random() * 0.20;
+    this.prepReadyDuration = this.prepDuration * 0.52;
+    this.prepSetDuration = this.prepDuration - this.prepReadyDuration;
     this.prepSetChimed = false;
-    // Irregular variable-speed monotonic curve for SET... bar (never reverses; hits 100% right at START!)
-    const segWeights = [0.12, 0.30, 0.95, 2.1, 3.0].map((w) => w * (0.75 + Math.random() * 0.5));
-    for (let i = segWeights.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [segWeights[i], segWeights[j]] = [segWeights[j], segWeights[i]];
-    }
-    const segSum = segWeights.reduce((a, b) => a + b, 0) || 1;
-    const knots = [0];
-    let acc = 0;
-    for (let i = 0; i < segWeights.length; i++) {
-      acc += segWeights[i] / segSum;
-      knots.push(i === segWeights.length - 1 ? 1 : acc);
-    }
-    this.prepBarKnots = knots;
     this.goBannerTimer = 0;
     this.falseStartType = null;
     this.falseStartHitPants = false;
@@ -8970,29 +8956,14 @@ class WellPoopGame {
           : i18nT('hud.pantsPrep');
       ctx.fillText(subLabel, 0, 17);
 
-      // Monotonic irregular-speed progress bar: fills 0->45% during READY, then advances forward at random variable speed 45%->100% during SET... (never reverses; START! fires at 100%)
+      // Constant-speed progress bar across randomized 1.35s–1.55s duration (reaches finish tick -> START!)
       const barW = boxW - 32;
       const barH = 5;
       const barY = 33;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
       this.roundRect(ctx, -barW * 0.5, barY, barW, barH, 3);
       ctx.fill();
-      let fillFrac;
-      if (!isSetPhase) {
-        fillFrac = Math.max(0.03, 0.45 * Math.min(1, this.prepTimer / readyDur));
-      } else {
-        const setDur = Math.max(0.1, (this.prepDuration || 1.45) - readyDur);
-        const u = Math.max(0, Math.min(1, (this.prepTimer - readyDur) / setDur));
-        const knots = this.prepBarKnots && this.prepBarKnots.length >= 2 ? this.prepBarKnots : [0, 1];
-        const segCount = knots.length - 1;
-        const scaled = u * segCount;
-        const idx = Math.min(segCount - 1, Math.floor(scaled));
-        const localT = scaled - idx;
-        // Strictly monotonic blend (derivative >= 0.65 everywhere) for smooth speed transitions
-        const smoothT = 0.65 * localT + 0.35 * (localT * localT * (3 - 2 * localT));
-        const setP = knots[idx] + (knots[idx + 1] - knots[idx]) * smoothT;
-        fillFrac = 0.45 + 0.55 * Math.max(0, Math.min(1, setP));
-      }
+      const fillFrac = Math.max(0.03, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)));
       ctx.fillStyle = isFalse ? '#EF4444' : (isSetPhase ? '#FB923C' : '#FACC15');
       this.roundRect(ctx, -barW * 0.5, barY, Math.max(6, barW * fillFrac), barH, 3);
       ctx.fill();
@@ -10883,9 +10854,9 @@ class WellPoopGame {
     }
 
     // 4. Clean diagrammatic Aperture Gauge right at the exit nozzle (pooping phase only!)
-    // Hidden until the figure has actually sat/squatted down (completes at ~1.10s before random START!).
+    // Hidden until the figure has actually sat/squatted down right before START!.
     const gaugePrepRaw = (this.prepPhase === 'ready' && this.ritualPhase === 'poop')
-      ? Math.max(0, Math.min(1, this.prepTimer / 1.10))
+      ? Math.max(0, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)))
       : 1;
     const gaugeAlpha = Math.max(0, Math.min(1, (gaugePrepRaw - 0.88) / 0.12));
     if (this.ritualPhase === 'poop' && gaugeAlpha > 0) {
@@ -11071,15 +11042,15 @@ class WellPoopGame {
     const stand = this.standProgress || 0;
     const isDarkScene = Boolean(t.hasDarkInterior || this.blackoutTimer > 0);
 
-    // Opening READY -> START animation curves (pull trousers down 0..0.66s, sit/squat down 0.42..1.10s, then poised waiting for random START!)
+    // Opening READY -> START animation curves (pull trousers down 0..0.54, sit/squat down 0.34..1.0 across randomized 1.35s–1.55s)
     const prepRaw = (this.prepPhase === 'ready' && this.ritualPhase === 'poop')
-      ? Math.max(0, Math.min(1, this.prepTimer / 1.10))
+      ? Math.max(0, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)))
       : 1;
     const easeInOut = (v) => (v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2);
     const easeOut = (v) => 1 - Math.pow(1 - v, 3);
-    const pantsDropP = easeInOut(Math.max(0, Math.min(1, prepRaw / 0.60)));
-    const sitDownP = easeOut(Math.max(0, Math.min(1, (prepRaw - 0.38) / 0.62)));
-    const armSettleP = easeInOut(Math.max(0, Math.min(1, (prepRaw - 0.60) / 0.40)));
+    const pantsDropP = easeInOut(Math.max(0, Math.min(1, prepRaw / 0.54)));
+    const sitDownP = easeOut(Math.max(0, Math.min(1, (prepRaw - 0.34) / 0.66)));
+    const armSettleP = easeInOut(Math.max(0, Math.min(1, (prepRaw - 0.54) / 0.42)));
 
     // High-contrast luminous slate silhouette on dark Marathon/Blackout interiors so the person never disappears!
     const baseR = isDarkScene ? 92 : 40;
