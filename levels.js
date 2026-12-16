@@ -861,11 +861,31 @@ function mulberry32(seed) {
   };
 }
 
+function getHktDateParts(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Hong_Kong',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    if (map.year && map.month && map.day) {
+      return { y: Number(map.year), m: Number(map.month), d: Number(map.day) };
+    }
+  } catch (_) {}
+  // Guaranteed UTC+8 fallback (Hong Kong observes no DST)
+  const hkt = new Date(date.getTime() + 8 * 3600000);
+  return {
+    y: hkt.getUTCFullYear(),
+    m: hkt.getUTCMonth() + 1,
+    d: hkt.getUTCDate(),
+  };
+}
+
 export function getTodayDateKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  const { y, m, d } = getHktDateParts(date);
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
 // 每日挑戰由呢日起：未玩過塞喉限制嘅玩家，只會喺嗰日有機會塞喉時，先睇到同第二章第 1 關一樣嘅塞喉提示。
@@ -882,7 +902,8 @@ export function dailySetupCanClog(stoolId, toiletId) {
 }
 
 export function getDailyChallenge(date = new Date()) {
-  const dateKey = getTodayDateKey(date);
+  const { y, m, d } = getHktDateParts(date);
+  const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   const rand = mulberry32(hashSeed(`well-poop-daily-${dateKey}`));
   const stoolKeys = Object.keys(STOOL_TYPES);
   const toiletKeys = Object.keys(TOILET_DESIGNS);
@@ -900,7 +921,7 @@ export function getDailyChallenge(date = new Date()) {
 
   return {
     dateKey,
-    displayDate: `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`,
+    displayDate: `${y}年${m}月${d}日`,
     stool,
     toilet,
     waterDepth,

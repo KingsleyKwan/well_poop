@@ -2,7 +2,7 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getDailyChallenge, getRandomChallenge } from './levels.js?v=20261214chapter3b';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge } from './levels.js?v=20261217hkt';
 import { SoundEngine } from './audio.js?v=20261213plop2';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
@@ -17,16 +17,14 @@ function formatDailyDateLabel(date = new Date()) {
       return new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Hong_Kong' }).format(date);
     }
   } catch (_) {}
-  const y = date.getFullYear();
-  const m = date.getMonth() + 1;
-  const d = date.getDate();
+  const [y, m, d] = getTodayDateKey(date).split('-').map(Number);
   return i18nT('date.ymd', { y, m, d });
 }
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.9.1';
-const GAME_BUILD = '20261216v191';
+const GAME_VERSION = 'v1.9.2-beta.1';
+const GAME_BUILD = '20261217hkt';
 
 class WellPoopGame {
   constructor() {
@@ -702,6 +700,11 @@ class WellPoopGame {
 
   bindEvents() {
     window.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.state === 'menu' && this.dailyChallenge?.dateKey !== getTodayDateKey()) {
+        this.renderDailyCard();
+      }
+    });
     // Leaderboard name editor (leaderboard.js) sets the shared display name
     window.addEventListener('wp-set-player-name', (e) => {
       const name = (e.detail?.name || '').trim().slice(0, 12);
