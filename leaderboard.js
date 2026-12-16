@@ -1,4 +1,4 @@
-import { t, tr, onLocaleChange } from './i18n.js?v=20261215vs1';
+import { t, tr, getLocale, onLocaleChange } from './i18n.js?v=20261215vs1';
 /**
  * Well Poop (順暢大師) - 每日挑戰排行榜 (Daily Challenge Leaderboard)
  * Top 10 by score for each HKT day's daily challenge. One row per player per
@@ -12,7 +12,55 @@ import { CLOUD_CONFIG } from './cloud-config.js';
 const VOTER_ID_KEY = 'well_poop_poll_voter_id';
 const AUTH_STORAGE_KEY = 'well_poop_supabase_auth';
 const SAVE_KEY = 'well_poop_save_v1';
-const DEFAULT_NAME = () => tr('無名大師');
+const AUTO_NAME_KEY = 'well_poop_auto_name_v1';
+
+const RANDOM_NICK_BANKS = {
+  'zh-HK': {
+    adj: ['順暢', '零水花', '黃金', '極速', '深蹲', '佛系', '淡定', '偷懶', '帶薪', '絲滑', '秘技', '壓水', '清脆', '閃電'],
+    noun: ['俠', '大師', '戰士', '高手', '神人', '達人', '勇士', '貓', '薯仔', '香蕉', '特工', '隊長'],
+  },
+  ja: {
+    adj: ['快腸', '無水滴', '黄金', '爆速', '和式', '悟り', '余裕', 'サボり', '有給', '優雅', '伝説'],
+    noun: ['職人', '番長', '侍', '猫', '達人', '王', '忍者', '隊長', '先生'],
+  },
+  en: {
+    adj: ['Smooth', 'Golden', 'Turbo', 'Zen', 'Swift', 'Calm', 'Pro', 'Lucky', 'Hyper', 'Epic'],
+    noun: ['Cat', 'Ninja', 'Boss', 'Hero', 'Ace', 'King', 'Star', 'Pro', 'Fox'],
+  },
+};
+
+let sessionAutoName = null;
+let sessionGuestKey = null;
+
+function generateRandomNickname() {
+  const loc = (() => { try { return getLocale(); } catch (_) { return 'zh-HK'; } })();
+  const bank = RANDOM_NICK_BANKS[loc] || RANDOM_NICK_BANKS['zh-HK'];
+  const a = bank.adj[Math.floor(Math.random() * bank.adj.length)];
+  const n = bank.noun[Math.floor(Math.random() * bank.noun.length)];
+  return `${a}${n}`.slice(0, 12);
+}
+
+function getAutoName() {
+  try {
+    const stored = (localStorage.getItem(AUTO_NAME_KEY) || '').trim().slice(0, 12);
+    if (stored) return stored;
+    const fresh = generateRandomNickname();
+    localStorage.setItem(AUTO_NAME_KEY, fresh);
+    return fresh;
+  } catch (_) {
+    if (!sessionAutoName) sessionAutoName = generateRandomNickname();
+    return sessionAutoName;
+  }
+}
+
+function hasCustomName() {
+  try {
+    const save = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+    return (save.playerName || '').trim().length > 0;
+  } catch (_) {
+    return false;
+  }
+}
 
 function hktTodayString(offsetDays = 0) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -57,7 +105,14 @@ async function getPlayerKey() {
     }
     return `g:${id}`;
   } catch (_) {
-    return null;
+    if (!sessionGuestKey) {
+      const id =
+        typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+      sessionGuestKey = `g:${id}`;
+    }
+    return sessionGuestKey;
   }
 }
 
@@ -78,10 +133,9 @@ function currentDisplayName() {
   try {
     const save = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
     const name = (save.playerName || '').trim().slice(0, 12);
-    return name || DEFAULT_NAME();
-  } catch (_) {
-    return DEFAULT_NAME();
-  }
+    if (name) return name;
+  } catch (_) {}
+  return getAutoName();
 }
 
 let myKeyCache = null;
@@ -93,20 +147,24 @@ async function myKey() {
 async function submitDaily({ day, score, rank, name }) {
   try {
     const playerKey = await myKey();
-    if (!playerKey || !day || !Number.isFinite(score)) return;
-    await fetch(`${restBase()}?on_conflict=day,player_key`, {
+    if (!playerKey || !day || !Number.isFinite(score)) return false;
+    const finalName = (name || currentDisplayName()).trim().slice(0, 12) || getAutoName();
+    const res = await fetch(`${restBase()}?on_conflict=day,player_key`, {
       method: 'POST',
       headers: restHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
       body: JSON.stringify({
         day,
         player_key: playerKey,
-        name: (name || currentDisplayName()).trim().slice(0, 12) || DEFAULT_NAME(),
+        name: finalName,
         score: Math.round(score),
         rank: ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(rank) ? rank : 'F',
       }),
       keepalive: true,
     });
-  } catch (_) {}
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
 }
 
 async function fetchTop(day) {
@@ -141,7 +199,7 @@ async function fetchMyStanding(day) {
   const playerKey = await myKey();
   if (!playerKey) return null;
   const mineRes = await fetch(
-    `${restBase()}?select=score&day=eq.${encodeURIComponent(day)}&player_key=eq.${encodeURIComponent(playerKey)}&limit=1`,
+    `${restBase()}?select=score,rank,name&day=eq.${encodeURIComponent(day)}&player_key=eq.${encodeURIComponent(playerKey)}&limit=1`,
     { headers: restHeaders() },
   );
   if (!mineRes.ok) return null;
@@ -155,7 +213,7 @@ async function fetchMyStanding(day) {
   const range = countRes.headers.get('content-range') || '';
   const total = Number(range.split('/')[1]);
   const ahead = Number.isFinite(total) ? total : 0;
-  return { score: myScore, position: ahead + 1 };
+  return { score: myScore, rank: mine[0].rank || 'F', name: mine[0].name || currentDisplayName(), position: ahead + 1 };
 }
 
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -207,7 +265,7 @@ async function renderLeaderboard() {
         const line = el('div', `lb-row${row.player_key === key ? ' lb-row-me' : ''}`);
         const place = Number(row.place) || i + 1;
         line.appendChild(el('span', 'lb-pos', MEDALS[place - 1] || `${place}`));
-        line.appendChild(el('span', 'lb-name', row.name || DEFAULT_NAME()));
+        line.appendChild(el('span', 'lb-name', row.name || tr('無名大師')));
         line.appendChild(el('span', 'lb-score', t('lb.scorePts', { score: Number(row.score).toLocaleString() })));
         listWrap.appendChild(line);
       });
@@ -226,17 +284,18 @@ async function renderLeaderboard() {
     } else if (activeTab === 'today') {
       body.appendChild(el('div', 'lb-my-standing', t('lb.notOnBoard')));
     }
-    const isDefaultName = currentDisplayName() === DEFAULT_NAME();
+    const usingAutoName = !hasCustomName();
+    const activeName = currentDisplayName();
     const nameWrap = el('div', 'lb-name-editor');
-    if (isDefaultName) {
-      nameWrap.appendChild(el('div', 'lb-name-label', t('lb.renameHint')));
+    if (usingAutoName) {
+      nameWrap.appendChild(el('div', 'lb-name-label', t('lb.renameHintNamed', { name: activeName })));
     }
     const input = el('input', 'lb-name-input');
     input.id = 'lb-name-input';
     input.type = 'text';
     input.maxLength = 12;
     input.placeholder = t('lb.namePlaceholder');
-    input.value = isDefaultName ? '' : currentDisplayName();
+    input.value = usingAutoName ? '' : activeName;
     const saveBtn = el('button', 'lb-name-save', t('lb.saveName'));
     saveBtn.type = 'button';
     saveBtn.addEventListener('click', async () => {
@@ -246,13 +305,13 @@ async function renderLeaderboard() {
       saveBtn.textContent = t('lb.saved');
       const todayStanding = await fetchMyStanding(hktTodayString(0)).catch(() => null);
       if (todayStanding) {
-        await submitDaily({ day: hktTodayString(0), score: todayStanding.score, rank: 'F', name });
+        await submitDaily({ day: hktTodayString(0), score: todayStanding.score, rank: todayStanding.rank || 'F', name });
       }
       setTimeout(renderLeaderboard, 400);
     });
     nameWrap.appendChild(input);
     nameWrap.appendChild(saveBtn);
-    if (isDefaultName) {
+    if (usingAutoName) {
       body.insertBefore(nameWrap, listWrap);
     } else {
       body.appendChild(nameWrap);
@@ -293,6 +352,8 @@ function initLeaderboard() {
     fetchMyStanding,
     open: openLeaderboard,
     todayKey: () => hktTodayString(0),
+    getDisplayName: currentDisplayName,
+    hasCustomName,
   };
   try {
     onLocaleChange(() => {

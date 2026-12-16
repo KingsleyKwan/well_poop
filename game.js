@@ -23,8 +23,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.9.2-beta.1';
-const GAME_BUILD = '20261217hkt';
+const GAME_VERSION = 'v1.9.2-beta.2';
+const GAME_BUILD = '20261217lb';
 
 class WellPoopGame {
   constructor() {
@@ -5842,28 +5842,30 @@ class WellPoopGame {
           splashHits: this.splashHits,
         });
       } catch (_) {}
-      // Daily leaderboard: submit best score (fire-and-forget), then show standing
+      // Daily leaderboard: submit best score (auto-assigns a fun random nickname if unnamed), then show standing
       try {
         const lbLine = document.getElementById('res-lb-line');
         if (this.mode === 'daily' && window.__wpLeaderboard) {
           const dayKey = this.dailyChallenge?.dateKey || window.__wpLeaderboard.todayKey();
-          window.__wpLeaderboard.submitDaily({
+          const customName = (this.saveData.playerName || '').trim().slice(0, 12);
+          const submitName = customName || window.__wpLeaderboard.getDisplayName?.() || tr('無名大師');
+          const submitPromise = window.__wpLeaderboard.submitDaily({
             day: dayKey,
             score: sc.total,
             rank: sc.rank,
-            name: (this.saveData.playerName || '').trim().slice(0, 12) || tr('無名大師'),
+            name: submitName,
           });
           if (lbLine) {
             lbLine.textContent = tr('🏆 排行榜更新緊…');
             lbLine.classList.remove('hidden');
-            setTimeout(async () => {
+            Promise.resolve(submitPromise).then(async () => {
               try {
                 const standing = await window.__wpLeaderboard.fetchMyStanding(dayKey);
                 if (standing) {
                   const hasName = (this.saveData.playerName || '').trim().length > 0;
+                  const shownName = standing.name || submitName;
                   if (!hasName) {
-                    // Most players never set a name — prompt right here.
-                    lbLine.textContent = i18nT('lb.anonPrompt', { name: tr('無名大師'), pos: standing.position });
+                    lbLine.textContent = i18nT('lb.anonPrompt', { name: shownName, pos: standing.position });
                     lbLine.style.cursor = 'pointer';
                     lbLine.style.textDecoration = 'underline';
                     lbLine.onclick = () => window.__wpLeaderboard.open({ focusName: true });
@@ -5882,7 +5884,7 @@ class WellPoopGame {
               } catch (_) {
                 lbLine.classList.add('hidden');
               }
-            }, 900);
+            });
           }
         } else if (lbLine) {
           lbLine.classList.add('hidden');
