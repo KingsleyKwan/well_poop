@@ -25,8 +25,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.9.1-beta.6';
-const GAME_BUILD = '20261216prep3';
+const GAME_VERSION = 'v1.9.1-beta.7';
+const GAME_BUILD = '20261216omen2';
 
 class WellPoopGame {
   constructor() {
@@ -3450,8 +3450,8 @@ class WellPoopGame {
     this.triggerShake(0.18, 4.5);
 
     if (this.roachIsQuakeOmen) {
-      // Pre-quake omen warning roach never causes unfair balance-loss punishment
-      this.addFloatingText(this.roachSwatX - 10, pf.floorY - 48, tr('💨 走鬼小強跑太快！小心地震！'), '#D97706');
+      // Whiffing the pre-quake fleeing roach triggers balance-loss penalty (risk-reward for the +29 swat bonus!)
+      this.triggerBalanceLoss(pf);
       return true;
     }
 
