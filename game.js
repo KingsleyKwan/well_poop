@@ -25,8 +25,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.9.1-beta.7';
-const GAME_BUILD = '20261216omen2';
+const GAME_VERSION = 'v1.9.1-beta.8';
+const GAME_BUILD = '20261216omen3';
 
 class WellPoopGame {
   constructor() {
@@ -212,6 +212,7 @@ class WellPoopGame {
     this.quakeOmenRoll = false;
     this.quakeOmenTriggered = false;
     this.quakeOmenSquashed = false;
+    this.quakeOmenMissed = false;
     this.quakeOmenCountdown = 0;
     this.quakeOmenTriggerPct = 0.28;
     this.cloggedRoll = false;
@@ -2532,6 +2533,7 @@ class WellPoopGame {
     this.quakeOmenRoll = Boolean(this.quakeRoll && this.toilet.id !== 'seaside');
     this.quakeOmenTriggered = false;
     this.quakeOmenSquashed = false;
+    this.quakeOmenMissed = false;
     this.quakeOmenCountdown = 0;
     this.quakeOmenTriggerPct = Math.max(0.14, this.quakeTriggerPct - 0.14);
 
@@ -3450,7 +3452,8 @@ class WellPoopGame {
     this.triggerShake(0.18, 4.5);
 
     if (this.roachIsQuakeOmen) {
-      // Whiffing the pre-quake fleeing roach triggers balance-loss penalty (risk-reward for the +29 swat bonus!)
+      // Whiffing the pre-quake fleeing roach triggers balance-loss wobble AND reduces quake bonus from +99 to +69!
+      this.quakeOmenMissed = true;
       this.triggerBalanceLoss(pf);
       return true;
     }
@@ -5609,14 +5612,16 @@ class WellPoopGame {
     const blackoutBonus = this.blackoutTriggered ? 78 : 0;
     const doorOpenBonus = this.doorOpenState === 'kicked' ? 92 : (this.doorOpenState === 'escaped' ? 50 : 0);
     const knockBonus = this.knockTriggered ? 66 : 0;
-    const quakeBonus = this.quakeTriggered ? 99 : 0;
-    const quakeOmenBonus = this.quakeOmenSquashed ? 29 : 0; // Quake (+99) + quick-swat omen roach (+29) caps at +128!
+    // Pre-quake omen roach + earthquake risk-reward: KO = +128, ignore = +99, whiff = +69 (plus balance wobble!)
+    const quakeBonus = this.quakeTriggered
+      ? (this.quakeOmenSquashed ? 128 : (this.quakeOmenMissed ? 69 : 99))
+      : (this.quakeOmenSquashed ? 29 : 0);
     const cloggedBonus = (this.cloggedTriggered && !this.deterministicClog) ? 95 : 0;
     const clogPenalty = this.deterministicClog ? (this.clogPumpsDone || 0) * 400 : 0;
     const noWaterBonus = this.noWaterTriggered ? 75 : 0;
     const eggBonusPts = enokiBonus + cornBonus + dragonfruitBonus + noPaperBonus +
       turbulenceBonus + phoneBonus + roachBonus + blackoutBonus + doorOpenBonus +
-      knockBonus + quakeBonus + quakeOmenBonus + cloggedBonus + noWaterBonus;
+      knockBonus + quakeBonus + cloggedBonus + noWaterBonus;
 
     const rawTotal = volPts + timePts + splashPts + ripPts + perfectDryBonus + techBonusPts + eggBonusPts - falseStartPenalty - clogPenalty;
     // Normal runs floor at 0, whereas premature false-start disasters CAN push total score negative!
@@ -6107,6 +6112,7 @@ class WellPoopGame {
         else if (this.doorOpenState === 'escaped') eggParts.push(tr('🚪😳 有人誤開門 (+50)'));
         if (this.knockTriggered) eggParts.push(tr('✊ 門外瘋狂敲門催命 (+66)'));
         if (this.quakeTriggered && this.quakeOmenSquashed) eggParts.push(tr('🪳🌋 小強預警＋地震順手 KO (+128)'));
+        else if (this.quakeTriggered && this.quakeOmenMissed) eggParts.push(tr('😵🌋 拍空走鬼小強失平衡・地震 (+69)'));
         else if (this.quakeTriggered && this.quakeOmenTriggered) eggParts.push(tr('🪳🌋 小強走鬼預警・突發地震 (+99)'));
         else if (this.quakeTriggered) eggParts.push(tr('🌋 突發地震唔起身 (+99)'));
         else if (this.quakeOmenSquashed) eggParts.push(tr('💥🩴 地震前順手拍死走鬼小強 (+29)'));
