@@ -25,8 +25,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.9.1-beta.3';
-const GAME_BUILD = '20261216prep';
+const GAME_VERSION = 'v1.9.1-beta.4';
+const GAME_BUILD = '20261216prep2';
 
 class WellPoopGame {
   constructor() {
@@ -2607,6 +2607,20 @@ class WellPoopGame {
     this.prepSetDuration = 0.45 + Math.random() * 0.80;
     this.prepDuration = this.prepReadyDuration + this.prepSetDuration;
     this.prepSetChimed = false;
+    // Irregular variable-speed monotonic curve for SET... bar (never reverses; hits 100% right at START!)
+    const segWeights = [0.12, 0.30, 0.95, 2.1, 3.0].map((w) => w * (0.75 + Math.random() * 0.5));
+    for (let i = segWeights.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [segWeights[i], segWeights[j]] = [segWeights[j], segWeights[i]];
+    }
+    const segSum = segWeights.reduce((a, b) => a + b, 0) || 1;
+    const knots = [0];
+    let acc = 0;
+    for (let i = 0; i < segWeights.length; i++) {
+      acc += segWeights[i] / segSum;
+      knots.push(i === segWeights.length - 1 ? 1 : acc);
+    }
+    this.prepBarKnots = knots;
     this.goBannerTimer = 0;
     this.falseStartType = null;
     this.falseStartHitPants = false;
@@ -8906,18 +8920,35 @@ class WellPoopGame {
           : i18nT('hud.pantsPrep');
       ctx.fillText(subLabel, 0, 17);
 
-      // Progress bar: fills 0->50% during READY, then pulses suspensefully during random SET... wait (no telegraphing!)
+      // Monotonic irregular-speed progress bar: fills 0->45% during READY, then advances forward at random variable speed 45%->100% during SET... (never reverses; START! fires at 100%)
       const barW = boxW - 32;
       const barH = 5;
       const barY = 33;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
       this.roundRect(ctx, -barW * 0.5, barY, barW, barH, 3);
       ctx.fill();
-      const fillFrac = isSetPhase
-        ? (0.64 + 0.14 * Math.sin((this.prepTimer - readyDur) * 7.5))
-        : Math.max(0.04, 0.50 * (this.prepTimer / readyDur));
+      let fillFrac;
+      if (!isSetPhase) {
+        fillFrac = Math.max(0.03, 0.45 * Math.min(1, this.prepTimer / readyDur));
+      } else {
+        const setDur = Math.max(0.1, (this.prepDuration || 1.45) - readyDur);
+        const u = Math.max(0, Math.min(1, (this.prepTimer - readyDur) / setDur));
+        const knots = this.prepBarKnots && this.prepBarKnots.length >= 2 ? this.prepBarKnots : [0, 1];
+        const segCount = knots.length - 1;
+        const scaled = u * segCount;
+        const idx = Math.min(segCount - 1, Math.floor(scaled));
+        const localT = scaled - idx;
+        // Strictly monotonic blend (derivative >= 0.65 everywhere) for smooth speed transitions
+        const smoothT = 0.65 * localT + 0.35 * (localT * localT * (3 - 2 * localT));
+        const setP = knots[idx] + (knots[idx + 1] - knots[idx]) * smoothT;
+        fillFrac = 0.45 + 0.55 * Math.max(0, Math.min(1, setP));
+      }
       ctx.fillStyle = isFalse ? '#EF4444' : (isSetPhase ? '#FB923C' : '#FACC15');
       this.roundRect(ctx, -barW * 0.5, barY, Math.max(6, barW * fillFrac), barH, 3);
+      ctx.fill();
+      // Subtle finish-line tick on the right edge so reaching 100% -> START! feels crisp
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      this.roundRect(ctx, barW * 0.5 - 2.5, barY - 1.5, 2.5, barH + 3, 1.2);
       ctx.fill();
     } else if (isGo) {
       const t = 1 - this.goBannerTimer / 0.80; // 0 -> 1
