@@ -25,8 +25,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.9.0';
-const GAME_BUILD = '20261215v190';
+const GAME_VERSION = 'v1.9.1-beta.3';
+const GAME_BUILD = '20261216prep';
 
 class WellPoopGame {
   constructor() {
@@ -121,7 +121,9 @@ class WellPoopGame {
     // Opening Ready -> Start sequence (pull trousers down + sit/squat down before timer begins!)
     this.prepPhase = 'active'; // 'ready' | 'active'
     this.prepTimer = 0;
-    this.prepDuration = 1.40;
+    this.prepReadyDuration = 0.70;
+    this.prepSetDuration = 0.75;
+    this.prepDuration = 1.45;
     this.prepSetChimed = false;
     this.goBannerTimer = 0;
     this.pendingTutorialStart = false;
@@ -2598,9 +2600,12 @@ class WellPoopGame {
     this.rightTapHoldTimer = 0;
 
     // Opening Ready -> Start sequence (pull trousers down + sit/squat down before timer begins!)
+    // Fixed 0.70s READY + variable 0.45s–1.25s SET... suspense window (total 1.15s–1.95s) like a real sprint start!
     this.prepPhase = 'ready';
     this.prepTimer = 0;
-    this.prepDuration = 1.45;
+    this.prepReadyDuration = 0.70;
+    this.prepSetDuration = 0.45 + Math.random() * 0.80;
+    this.prepDuration = this.prepReadyDuration + this.prepSetDuration;
     this.prepSetChimed = false;
     this.goBannerTimer = 0;
     this.falseStartType = null;
@@ -2690,7 +2695,7 @@ class WellPoopGame {
   }
 
   handleFalseStart(dt, pf) {
-    const isPantsZone = this.prepTimer < this.prepDuration * 0.52;
+    const isPantsZone = this.prepTimer < (this.prepReadyDuration || 0.70);
     const zone = isPantsZone ? 'pants' : 'seat';
     const stoolColor = this.dragonfruitActive ? '#9D174D' : (this.stool?.color || '#78350F');
     const isSquat = this.toilet?.posture === 'squat';
@@ -2860,7 +2865,8 @@ class WellPoopGame {
     // ---- OPENING READY -> START COUNTDOWN (Pull trousers down + sit/squat down!) ----
     if (this.prepPhase === 'ready') {
       this.prepTimer += dt;
-      if (!this.prepSetChimed && this.prepTimer >= this.prepDuration * 0.52) {
+      const readyDur = this.prepReadyDuration || 0.70;
+      if (!this.prepSetChimed && this.prepTimer >= readyDur) {
         this.prepSetChimed = true;
         this.sound.playReadyTick(true);
       }
@@ -2868,11 +2874,11 @@ class WellPoopGame {
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
       if (this.buttShockTimer > 0) this.buttShockTimer = Math.max(0, this.buttShockTimer - dt);
 
-      // Premature Poop / False Start check! (Only triggers if player actively opens & pushes before START!)
+      // Premature Poop / False Start check! (Triggers if player opens & pushes—or opens a high-pressure spicy gate—before START!)
       const minOpen = Math.max(0.14, this.stool.minAperture);
       const isPrematurePushing =
         this.aperture >= minOpen &&
-        (this.force >= 0.14 || (this.stool.autoExtrude > 0 && this.aperture >= Math.max(0.18, minOpen)));
+        (this.force >= 0.14 || ((this.stool.autoPressure || 0) >= 0.25 && this.aperture >= Math.max(0.16, minOpen)));
       if (isPrematurePushing) {
         this.handleFalseStart(dt, pf);
       }
@@ -8853,13 +8859,15 @@ class WellPoopGame {
     ctx.textBaseline = 'middle';
 
     if (isReady) {
-      const p = Math.max(0, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)));
-      const isSetPhase = p >= 0.52;
+      const readyDur = Math.max(0.1, this.prepReadyDuration || 0.70);
+      const isSetPhase = this.prepTimer >= readyDur;
       const isFalse = this.falseStartPenalty > 0;
       const isSquat = this.toilet?.posture === 'squat';
 
       // Subtle spring pulse when switching READY -> SET
-      const subP = isSetPhase ? (p - 0.52) / 0.48 : p / 0.52;
+      const subP = isSetPhase
+        ? Math.min(1, (this.prepTimer - readyDur) / 0.45)
+        : Math.min(1, this.prepTimer / readyDur);
       const pop = 1 + Math.max(0, 1 - subP * 4.5) * 0.14;
       const jitterX = isFalse ? Math.sin(performance.now() * 0.055) * 4 : 0;
 
@@ -8898,15 +8906,18 @@ class WellPoopGame {
           : i18nT('hud.pantsPrep');
       ctx.fillText(subLabel, 0, 17);
 
-      // Sleek countdown progress bar at bottom of badge
+      // Progress bar: fills 0->50% during READY, then pulses suspensefully during random SET... wait (no telegraphing!)
       const barW = boxW - 32;
       const barH = 5;
       const barY = 33;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
       this.roundRect(ctx, -barW * 0.5, barY, barW, barH, 3);
       ctx.fill();
+      const fillFrac = isSetPhase
+        ? (0.64 + 0.14 * Math.sin((this.prepTimer - readyDur) * 7.5))
+        : Math.max(0.04, 0.50 * (this.prepTimer / readyDur));
       ctx.fillStyle = isFalse ? '#EF4444' : (isSetPhase ? '#FB923C' : '#FACC15');
-      this.roundRect(ctx, -barW * 0.5, barY, Math.max(6, barW * p), barH, 3);
+      this.roundRect(ctx, -barW * 0.5, barY, Math.max(6, barW * fillFrac), barH, 3);
       ctx.fill();
     } else if (isGo) {
       const t = 1 - this.goBannerTimer / 0.80; // 0 -> 1
@@ -10791,11 +10802,9 @@ class WellPoopGame {
     }
 
     // 4. Clean diagrammatic Aperture Gauge right at the exit nozzle (pooping phase only!)
-    // Hidden until the figure has actually sat/squatted down: during the READY opening
-    // (pants pull-down + sit-down) the nozzle anchor is still empty air, so the gauge
-    // would float beside the standing figure. Fades in over the last stretch of sitting.
+    // Hidden until the figure has actually sat/squatted down (completes at ~1.10s before random START!).
     const gaugePrepRaw = (this.prepPhase === 'ready' && this.ritualPhase === 'poop')
-      ? Math.max(0, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)))
+      ? Math.max(0, Math.min(1, this.prepTimer / 1.10))
       : 1;
     const gaugeAlpha = Math.max(0, Math.min(1, (gaugePrepRaw - 0.88) / 0.12));
     if (this.ritualPhase === 'poop' && gaugeAlpha > 0) {
@@ -10981,15 +10990,15 @@ class WellPoopGame {
     const stand = this.standProgress || 0;
     const isDarkScene = Boolean(t.hasDarkInterior || this.blackoutTimer > 0);
 
-    // Opening READY -> START animation curves (pull trousers down 0..0.54, sit/squat down 0.34..1.0)
+    // Opening READY -> START animation curves (pull trousers down 0..0.66s, sit/squat down 0.42..1.10s, then poised waiting for random START!)
     const prepRaw = (this.prepPhase === 'ready' && this.ritualPhase === 'poop')
-      ? Math.max(0, Math.min(1, this.prepTimer / Math.max(0.1, this.prepDuration)))
+      ? Math.max(0, Math.min(1, this.prepTimer / 1.10))
       : 1;
     const easeInOut = (v) => (v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2);
     const easeOut = (v) => 1 - Math.pow(1 - v, 3);
-    const pantsDropP = easeInOut(Math.max(0, Math.min(1, prepRaw / 0.54)));
-    const sitDownP = easeOut(Math.max(0, Math.min(1, (prepRaw - 0.34) / 0.66)));
-    const armSettleP = easeInOut(Math.max(0, Math.min(1, (prepRaw - 0.54) / 0.42)));
+    const pantsDropP = easeInOut(Math.max(0, Math.min(1, prepRaw / 0.60)));
+    const sitDownP = easeOut(Math.max(0, Math.min(1, (prepRaw - 0.38) / 0.62)));
+    const armSettleP = easeInOut(Math.max(0, Math.min(1, (prepRaw - 0.60) / 0.40)));
 
     // High-contrast luminous slate silhouette on dark Marathon/Blackout interiors so the person never disappears!
     const baseR = isDarkScene ? 92 : 40;

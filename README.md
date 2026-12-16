@@ -16,7 +16,7 @@
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.9.0`** | 2026-12-15 | 挑機後頂部 VS 卡獨立分享 1200×630 分數對比圖＋反擊連結；底部保持純個人分數戰績圖 |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.9.1-beta.2`** | 2026-12-16 | iPhone Safari 友善數據分析頁 `/analytics.html`（含第三章及自動顯示未來新章節，取消 `chapter` 上限） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.9.1-beta.3`** | 2026-12-16 | 百米短跑式浮動 `SET... → START!` 起跑倒數（1.15–1.95s）＋ iPhone 友善 `/analytics.html` |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
