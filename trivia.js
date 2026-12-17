@@ -5,6 +5,7 @@
  * and Close button. Supports zh-HK, ja, and en via the shared i18n singleton.
  */
 import { getLocale, onLocaleChange } from './i18n.js?v=20261215vs1';
+import { TRIVIA_BANK } from './trivia-data.js?v=20261217tr99';
 
 const GAME_URL_BASE = 'https://well-poop.sley.workers.dev/';
 const SEEN_STORAGE_KEY = 'well_poop_trivia_seen_v1';
@@ -125,441 +126,6 @@ const UI_STRINGS = {
     },
   },
 };
-
-const TRIVIA_BANK = [
-  {
-    id: 'wombat_cube',
-    num: 1,
-    cat: 'animal',
-    scene: 'wombat',
-    'zh-HK': {
-      title: '袋熊痾出嚟嘅屎竟然係「正方體」！？',
-      body: '澳洲袋熊每日可以痾近 100 粒骰仔咁方嘅大便！科學家發現佢腸道彈性唔均勻，令糞便被擠壓成方形，仲唔會喺石頭上轆走，方便用來霸地盤。',
-    },
-    ja: {
-      title: 'ウォンバットのうんちは「サイコロ型」！？',
-      body: 'オーストラリアのウォンバットは1日に約100個も四角いうんちをします。腸の壁の弾力が場所によって違うため角ばり、岩の上でも転がり落ちず縄張りの目印になります。',
-    },
-    en: {
-      title: 'Wombats actually poop near-perfect cubes!',
-      body: 'Australian wombats drop up to 100 cube-shaped poops a day. Varying elasticity along their intestine molds the flat sides—keeping them from rolling off rocks when marking territory.',
-    },
-  },
-  {
-    id: 'coriolis_myth',
-    num: 2,
-    cat: 'science',
-    scene: 'vortex',
-    'zh-HK': {
-      title: '南北半球沖廁旋渦方向其實唔關地球自轉事！',
-      body: '好多人以為北半球逆時針、南半球順時針，但科氏力對細細個馬桶根本微乎其微！真正決定水流轉邊邊嘅，其實係馬桶邊緣啲出水口角度設計。',
-    },
-    ja: {
-      title: 'トイレの渦の向きは北半球・南半球で関係ない！',
-      body: '地球の自転（コリオリの力）で逆回転するというのは有名な都市伝説。便器ほどの小さな水流にはほとんど影響せず、実際はフチの噴射口の角度で決まります。',
-    },
-    en: {
-      title: 'Toilet swirls do NOT reverse in the Southern Hemisphere!',
-      body: 'The Coriolis effect is way too weak to steer water in a small toilet bowl. The real boss of flush direction is simply the angle of the water jets under the rim.',
-    },
-  },
-  {
-    id: 'squat_35deg',
-    num: 3,
-    cat: 'health',
-    scene: 'squat',
-    'zh-HK': {
-      title: '蹲姿 35° 角係人類最順暢嘅如廁姿勢！',
-      body: '坐馬桶呈 90° 時，恥骨直腸肌會輕輕扯住直腸；改為蹲姿（或腳底墊張矮凳抬高膝頭）令角度收細至 35°，通道即時拉直，排便自然快又唔使點用力。',
-    },
-    ja: {
-      title: 'いちばん快腸な角度は「35度」の前傾姿勢！',
-      body: '普通に90度で座ると筋肉が直腸を軽く折り曲げます。しゃがむ姿勢や足台で膝を高くして35度にすると出口がまっすぐになり、力まずスムーズに出ます。',
-    },
-    en: {
-      title: 'A 35° squat angle is nature’s express lane!',
-      body: 'Sitting upright at 90° keeps a muscle lightly kinking the rectum. Squatting—or propping your feet on a small stool to hit 35°—straightens the exit for effortless smoothness.',
-    },
-  },
-  {
-    id: 'coffee_reflex',
-    num: 4,
-    cat: 'health',
-    scene: 'coffee',
-    'zh-HK': {
-      title: '飲完咖啡想痾屎，唔一定係因為咖啡因！',
-      body: '原來連無咖啡因（Decaf）咖啡都會令約三成人好快有便意！因為咖啡入面嘅酸性同化合物會觸發「胃結腸反射」，幾分鐘內喚醒大腸加速蠕動。',
-    },
-    ja: {
-      title: 'コーヒーで便意が来るのはカフェインのせいじゃない！？',
-      body: '実はデカフェ（カフェインレス）でも約3割の人がすぐトイレに行きたくなります。コーヒーの成分が「胃結腸反射」を刺激し、数分で大腸を動かすからです。',
-    },
-    en: {
-      title: 'Coffee makes you poop—even when it’s decaf!',
-      body: 'About 3 in 10 people feel the urge minutes after coffee, with or without caffeine. Compounds in coffee trigger the gastrocolic reflex, telling your colon to get moving fast.',
-    },
-  },
-  {
-    id: 'stool_water',
-    num: 5,
-    cat: 'science',
-    scene: 'water_75',
-    'zh-HK': {
-      title: '健康大便入面，有成 75% 其實都係水！',
-      body: '剩低約 25% 固體入面，大約一半係腸道細菌（死同生都有），其餘先係未消化纖維同黏液。所以飲夠水，真係成為順暢大師嘅第一步！',
-    },
-    ja: {
-      title: '健康なうんちの約75%は、実は「水分」！',
-      body: '残りの25%の固形成分のうち、半分ほどは腸内細菌、残りが未消化の食物繊維や粘液です。しっかり水分をとることが快腸マスターへの第一歩！',
-    },
-    en: {
-      title: 'Healthy poop is actually about 75% water!',
-      body: 'Of the remaining 25% solid matter, roughly half is gut bacteria (dead and alive), plus undigested fiber and mucus. Staying hydrated really is step one to smooth sailing!',
-    },
-  },
-  {
-    id: 'lid_plume',
-    num: 6,
-    cat: 'health',
-    scene: 'lid_plume',
-    'zh-HK': {
-      title: '唔冚蓋沖廁，水霧可以彈到成個人咁高！',
-      body: '實驗用雷射光拍到，馬桶沖水嗰一下會噴出肉眼睇唔到嘅氣溶膠水霧，每秒衝上逾 1.5 米高，仲會喺空氣浮幾分鐘。所以收尾步驟記得要閂廁板！',
-    },
-    ja: {
-      title: 'フタを開けたまま流すと、水しぶきが1.5mも舞い上がる！',
-      body: 'レーザー実験で、水を流す瞬間に目に見えない飛沫が秒速2m近い勢いで1.5m以上も噴き上がることが判明。流す前はフタを閉めるのが鉄則です！',
-    },
-    en: {
-      title: 'Flushing lid-up blasts an invisible plume 1.5 m high!',
-      body: 'Laser-imaging studies show an open flush launches microscopic aerosol droplets over 1.5 meters into the air in seconds. Always close the lid before you flush!',
-    },
-  },
-  {
-    id: 'brown_color',
-    num: 7,
-    cat: 'science',
-    scene: 'science_brown',
-    'zh-HK': {
-      title: '點解大便係啡色？原來關紅血球事！',
-      body: '衰老嘅紅血球被肝臟分解成膽紅素，經膽汁流入腸道後再俾腸道細菌轉化成「糞膽素」，就係呢種天然色素將大便染成經典啡色。',
-    },
-    ja: {
-      title: 'うんちが茶色いのは、実は「赤血球」のおかげ！',
-      body: '古くなった赤血球が肝臓で分解されて胆汁に入り、さらに腸内細菌が「ステルコビリン」という色素に変えることで、おなじみの茶色になります。',
-    },
-    en: {
-      title: 'Poop is brown because of your old red blood cells!',
-      body: 'Your liver recycles worn-out red blood cells into bilirubin in bile. Gut bacteria transform it into stercobilin—the natural pigment behind that classic golden-brown shade.',
-    },
-  },
-  {
-    id: 'float_vs_sink',
-    num: 8,
-    cat: 'science',
-    scene: 'float_sink',
-    'zh-HK': {
-      title: '浮屎定沉屎先係正常？原來係睇氣體含量！',
-      body: '大部分健康大便密度高過水會沉底；如果浮喺水面，多數係食咗較多高纖豆類、番薯等產氣食物令屎入面藏住氣泡，唔一定係身體出事。',
-    },
-    ja: {
-      title: '浮くうんちと沈むうんち、違いは「ガス」の量！',
-      body: '健康なうんちは水より少し重く沈むのが一般的。浮くときは豆類やイモ類などで腸内ガスが多く含まれているケースがほとんどで、必ずしも異常ではありません。',
-    },
-    en: {
-      title: 'Floaters vs. sinkers: it’s mostly about trapped gas!',
-      body: 'Most healthy stools are denser than water and sink. Floaters usually just hold extra harmless gas from high-fiber foods like beans or sweet potatoes—not necessarily a red flag.',
-    },
-  },
-  {
-    id: 'corn_skin',
-    num: 9,
-    cat: 'science',
-    scene: 'food_corn',
-    'zh-HK': {
-      title: '尋晚食嘅粟米點解原粒重現？其實得個殼！',
-      body: '人類腸胃缺少分解植物纖維素嘅酵素，所以粟米外層黃色硬皮消化唔到；但入面嘅澱粉同營養其實早已被吸收晒，你見到嘅多數係裝滿其他物質嘅空殼！',
-    },
-    ja: {
-      title: 'トウモロコシがそのまま出るのは「皮だけ」！',
-      body: '人間は粒の外側のセルロースを消化できないため皮が残ります。でも中身のデンプンや栄養はしっかり吸収されていて、見えているのは中身が入れ替わった空の殻なんです！',
-    },
-    en: {
-      title: 'Those “whole” corn kernels are actually empty shells!',
-      body: 'Humans lack the enzyme to break down corn’s tough cellulose outer skin. Your body digests all the tasty starch inside—what reappears is just the hollow yellow jacket.',
-    },
-  },
-  {
-    id: 'enoki_myth',
-    num: 10,
-    cat: 'science',
-    scene: 'food_enoki',
-    'zh-HK': {
-      title: '金針菇點解叫「See You Tomorrow」？',
-      body: '金針菇細胞壁含有豐富真菌多醣（甲殼素），人體胃酸同酵素難以分解。如果冇細嚼慢嚥就吞落肚，佢就會好似原裝正貨咁同你聽日廁所重逢！',
-    },
-    ja: {
-      title: 'えのきが「See You Tomorrow」と呼ばれる理由！',
-      body: 'えのきの細胞壁には胃酸でも溶けにくいキチン質がたっぷり。よく噛まずに飲み込むと、ほぼそのままの姿で翌日のトイレで再会することになります！',
-    },
-    en: {
-      title: 'Why are enoki mushrooms called “See You Tomorrow”?',
-      body: 'Enoki cell walls are packed with tough fungal chitin that stomach acid barely dents. Swallow them without chewing thoroughly, and they’ll wave hello again tomorrow!',
-    },
-  },
-  {
-    id: 'dragonfruit_red',
-    num: 11,
-    cat: 'health',
-    scene: 'food_dragonfruit',
-    'zh-HK': {
-      title: '食完紅肉火龍果痾「紅屎」唔好嚇親！',
-      body: '紅肉火龍果含有大量水溶性「甜菜紅素」，人體吸收率極低，未分解就直接排出，令大便甚至小便呈現驚人桃紅色，通常一兩日就會變返正常。',
-    },
-    ja: {
-      title: '赤いドラゴンフルーツで真っ赤になっても慌てないで！',
-      body: '赤肉ドラゴンフルーツに含まれる天然色素「ベタニン」は体にほとんど吸収されず、そのまま排出されます。びっくりするピンク色も1〜2日で元に戻ります。',
-    },
-    en: {
-      title: 'Red dragonfruit can turn your poop neon pink—don’t panic!',
-      body: 'Red dragonfruit is loaded with betanin, a vivid natural pigment our gut barely absorbs. It passes straight through for a dramatic—but totally harmless—1–2 day surprise.',
-    },
-  },
-  {
-    id: 'bristol_chart',
-    num: 12,
-    cat: 'health',
-    scene: 'bristol',
-    'zh-HK': {
-      title: '醫學界真係有份「大便 7 級圖鑑」叫布里斯托分類法！',
-      body: '1997 年英國布里斯托大學訂立咗 7 級大便形態表：第 1 型係乾硬羊屎粒、第 4 型「光滑香蕉」最理想、第 7 型係全水狀，全球醫生至今仍用來評估腸道健康。',
-    },
-    ja: {
-      title: '医学界には公式の「うんち7段階図鑑」がある！',
-      body: '1997年に英国で考案された「ブリストル便性状スケール」は、コロコロの1型から理想のバナナ4型、水状の7型まで分類し、今も世界中の病院で使われています。',
-    },
-    en: {
-      title: 'Doctors use an official 7-type Poop Chart!',
-      body: 'Created in 1997, the Bristol Stool Scale ranks poop from Type 1 (hard pellets) to Type 4 (the golden smooth banana) to Type 7 (liquid), and doctors worldwide still use it daily.',
-    },
-  },
-  {
-    id: 'space_toilet',
-    num: 13,
-    cat: 'science',
-    scene: 'space',
-    'zh-HK': {
-      title: '太空人喺國際太空站痾屎係靠「吸塵機」吸走！',
-      body: '零重力下大便唔會跌落去，所以太空馬桶座口只有約 10 厘米闊，要用腳扣固定身體，再靠強勁氣流將大便吸進密封袋。NASA 仲特登設過「瞄準練習廁所」訓練太空人！',
-    },
-    ja: {
-      title: '宇宙ステーションのトイレは「掃除機」みたいに吸い込む！',
-      body: '無重力では下に落ちないため、足を固定して直径約10cmの穴から強い空気流で吸い込みます。NASAにはカメラ付きの「狙い撃ち練習トイレ」まであるんです！',
-    },
-    en: {
-      title: 'Astronauts poop using a high-tech vacuum toilet!',
-      body: 'In zero gravity, nothing drops down—so the ISS toilet straps your feet in and uses strong suction through a ~10 cm opening. NASA even built a camera-guided “aim trainer” for astronauts!',
-    },
-  },
-  {
-    id: 'roman_sponge',
-    num: 14,
-    cat: 'history',
-    scene: 'roman',
-    'zh-HK': {
-      title: '古羅馬公廁冇廁紙，大家共用一支「海綿棍」！？',
-      body: '古羅馬人去公廁會用綁住天然海綿嘅木棍（Xylospongium）清潔，用完就浸喺溝咗醋同鹽水嘅水渠入面等下一個人用——睇完係咪覺得現代廁紙好幸福？',
-    },
-    ja: {
-      title: '古代ローマの公衆トイレは「スポンジ棒」をみんなで共用！？',
-      body: 'トイレットペーパーがなかった古代ローマでは、木の棒に海綿をつけた道具を塩水や酢に浸して使い回していました。現代の柔らかい紙に感謝したくなりますね！',
-    },
-    en: {
-      title: 'Ancient Roman public toilets shared a “sponge on a stick”!',
-      body: 'Long before toilet paper, Roman bathhouse toilets had a communal sea-sponge stick (xylospongium) rinsed in a trough of vinegar or salt water. Suddenly 3-ply paper feels like luxury!',
-    },
-  },
-  {
-    id: 'toilet_paper_patent',
-    num: 15,
-    cat: 'history',
-    scene: 'tp_patent',
-    'zh-HK': {
-      title: '卷裝廁紙專利圖一早畫明：紙頭應該「向外」！',
-      body: '世紀爭論其實早有官方答案！1891 年發明家 Seth Wheeler 申請帶虛線卷裝廁紙專利時，原始專利圖清清楚楚畫咗紙頭喺出面（Over）嗰邊。',
-    },
-    ja: {
-      title: 'トイレットペーパーの向き、1891年の特許図で「手前」と判明！',
-      body: '紙の端が前か後ろかという永遠の論争。実は1891年にミシン目入りロールの特許を出願したセス・ウィーラーの図面には、はっきり「手前（外側）」に描かれています！',
-    },
-    en: {
-      title: 'The 1891 toilet paper patent settles it: OVER, not under!',
-      body: 'The eternal bathroom debate has an official answer: Seth Wheeler’s original 1891 patent drawing for perforated toilet paper clearly shows the sheet hanging OVER the front.',
-    },
-  },
-  {
-    id: 's_trap_invention',
-    num: 16,
-    cat: 'history',
-    scene: 's_trap',
-    'zh-HK': {
-      title: '馬桶條「S 形存水彎」係 1775 年嘅防臭神發明！',
-      body: '蘇格蘭鐘錶匠 Alexander Cumming 喺 1775 年發明 S 形彎管，利用彎位永遠留住一灘水做「水封」，完美隔絕渠內沼氣同臭味倒灌入屋，至今用足 250 年！',
-    },
-    ja: {
-      title: '便器の「S字トラップ」は1775年生まれの防臭マジック！',
-      body: 'スコットランドの時計職人アレクサンダー・カミングが1775年に考案。曲がった管に常に水を溜めてフタにすることで、下水の悪臭やガスを250年間ブロックし続けています！',
-    },
-    en: {
-      title: 'The toilet’s S-trap has blocked sewer gas since 1775!',
-      body: 'Scottish watchmaker Alexander Cumming patented the S-bend pipe in 1775. That small pool of water trapped inside acts as an invisible plug keeping foul sewer gases out of homes for 250 years!',
-    },
-  },
-  {
-    id: 'airplane_vacuum',
-    num: 17,
-    cat: 'science',
-    scene: 'airplane',
-    'zh-HK': {
-      title: '飛機馬桶唔係用水沖，而係靠「高壓真空」抽走！',
-      body: '飛機唔可以載太多水，所以每次沖廁其實只噴少少防黏液，再靠機艙內外氣壓差以時速逾 200 公里真空吸力瞬間抽入儲污箱——亦絕唔會喺高空直接排落街！',
-    },
-    ja: {
-      title: '飛行機のトイレは水じゃなく「時速200km超の真空吸引」！',
-      body: '機体を軽くするため水はほんの少しだけ。機内外の気圧差を使った強力なバキュームで一気にタンクへ吸い込みます。もちろん空の上から捨てることは絶対にありません！',
-    },
-    en: {
-      title: 'Airplane toilets suck waste away at over 200 km/h!',
-      body: 'To save water weight, aircraft toilets spray just a mist and use cabin pressure difference to vacuum everything into a sealed holding tank—and no, it is NEVER dumped mid-flight!',
-    },
-  },
-  {
-    id: 'phone_toilet_time',
-    num: 18,
-    cat: 'health',
-    scene: 'phone_time',
-    'zh-HK': {
-      title: '拎手機入廁所，平均會令你坐多 3 倍時間！',
-      body: '醫生建議每次如廁最好控制喺 5 分鐘內；一邊碌手機一邊坐太耐，會令盆底同肛門靜脈長期受壓，大大增加生痔瘡風險——玩完《順暢大師》記得快手起身！',
-    },
-    ja: {
-      title: 'スマホ持ち込みでトイレ滞在時間は平均3倍に！',
-      body: '医師がすすめる理想のトイレ時間は5分以内。スマホを見ながら長く座り続けると血管に負担がかかり痔の原因に。ゲームが終わったらサッと立ち上がろう！',
-    },
-    en: {
-      title: 'Bringing your phone triples your time on the toilet!',
-      body: 'Doctors recommend wrapping up within 5 minutes. Scrolling too long puts steady pressure on pelvic veins and raises hemorrhoid risk—so finish your Well Poop run and stand up!',
-    },
-  },
-  {
-    id: 'golden_rule_3',
-    num: 19,
-    cat: 'health',
-    scene: 'clock_33',
-    'zh-HK': {
-      title: '「一日三次」定「三日一次」？其實兩個都正常！',
-      body: '腸胃科有個「三三法則」：由一日排便 3 次到每 3 日排便 1 次，只要排便輕鬆、唔硬唔爛、冇痛楚，都屬於正常節奏，唔一定要強迫自己日日定時定候。',
-    },
-    ja: {
-      title: '「1日3回」も「3日に1回」も、どっちも正常！？',
-      body: '消化器科では「1日3回〜3日に1回」が正常なペースの目安。毎日出なくても、硬すぎず痛みなくスッキリ出せていれば自分の快腸リズムでOKです。',
-    },
-    en: {
-      title: 'Three times a day or once every three days? Both are normal!',
-      body: 'Gastroenterologists call it the “3-and-3 rule”: anywhere from 3 times a day to once every 3 days is healthy, as long as it’s comfortable and effortless.',
-    },
-  },
-  {
-    id: 'viking_poop',
-    num: 20,
-    cat: 'history',
-    scene: 'viking',
-    'zh-HK': {
-      title: '博物館珍藏住一條 1,100 年前嘅 20 厘米維京大便化石！',
-      body: '英國約克維京中心展出嘅「勞埃德銀行糞化石」長約 20 厘米、闊 5 厘米，係考古史上最大條人類大便化石之一，連 2003 年唔小心跌斷咗都要搵專家細心修復！',
-    },
-    ja: {
-      title: '博物館に展示される1,100年前の「長さ20cmバイキングうんち化石」！',
-      body: '英国ヨークの博物館にある「ロイズバンク糞石」は長さ約20cm・幅5cmという史上最大級の人類うんち化石。2003年にうっかり3つに割れた時は専門家が丁寧に修復しました！',
-    },
-    en: {
-      title: 'A UK museum displays a 20 cm, 1,100-year-old Viking poop!',
-      body: 'The Lloyds Bank Coprolite in York is one of the largest fossilized human poops ever found (20 cm long, 5 cm wide). When dropped into three pieces in 2003, conservators lovingly glued it back!',
-    },
-  },
-  {
-    id: 'parrotfish_sand',
-    num: 21,
-    cat: 'animal',
-    scene: 'parrotfish',
-    'zh-HK': {
-      title: '熱帶靚靚白沙灘，好多竟然係魚痾出嚟嘅屎！？',
-      body: '鸚哥魚成日咬珊瑚礁食上面嘅藻類，咬碎嘅珊瑚骨骼消化唔到，就會變成雪白幼沙排出。一條大鸚哥魚一年可以「生產」超過 300 公斤白沙！',
-    },
-    ja: {
-      title: '南国の白い砂浜、実は「魚のうんち」でできている！？',
-      body: 'ブダイ（インコ魚）はサンゴをかじって藻を食べ、消化できないサンゴの骨格を真っ白な砂として排出します。大きな個体だと1年で300kg以上もの白砂を作ることも！',
-    },
-    en: {
-      title: 'Dreamy tropical white-sand beaches are often… fish poop!',
-      body: 'Parrotfish crunch on coral reefs to eat algae, grinding the calcium skeleton into fine white sand that passes right out. One large parrotfish can poop over 300 kg of beach sand a year!',
-    },
-  },
-  {
-    id: 'sloth_weekly',
-    num: 22,
-    cat: 'animal',
-    scene: 'sloth',
-    'zh-HK': {
-      title: '樹懶一個星期先爬落樹痾一次屎，仲會一次減重三成！',
-      body: '樹懶新陳代謝極慢，每星期先冒住俾天敵襲擊嘅風險落地面挖窿排便一次；單次排便量可以高達佢體重 30%，簡直係動物界極限大爆發！',
-    },
-    ja: {
-      title: 'ナマケモノは週1回だけ木から降りて「体重の30%」を放出！',
-      body: '代謝が超スローなナマケモノは、週に1回だけ天敵のリスクを冒して地上で用を足します。その量はなんと体重の最大3割にもなる大解放です！',
-    },
-    en: {
-      title: 'Sloths poop once a week—and lose up to 30% of their body weight!',
-      body: 'With an ultra-slow metabolism, a sloth climbs down to the forest floor just once a week to dig a little hole and drop a monumental load weighing nearly a third of its own body.',
-    },
-  },
-  {
-    id: 'japan_washlet',
-    num: 23,
-    cat: 'history',
-    scene: 'washlet',
-    'zh-HK': {
-      title: '日式免治馬桶最初其實係為醫院病人而設計！',
-      body: '1960 年代日本由美國引入醫療用坐浴馬桶座，TOTO 經過十幾年改良水溫同噴嘴角度，喺 1980 年推出家用「Washlet」，令溫水洗屁股文化紅遍全球。',
-    },
-    ja: {
-      title: '温水洗浄便座はもともと「病院の患者さん用」だった！',
-      body: '1960年代にアメリカから医療用として輸入されたのが始まり。日本のメーカーが水温やノズル角度を徹底研究し、1980年に家庭用「ウォシュレット」が誕生しました。',
-    },
-    en: {
-      title: 'Japanese washlet bidets actually started as hospital gear!',
-      body: 'First imported to Japan from the US in the 1960s for hospital patients, engineers spent over a decade perfecting warm-water nozzle angles before launching the home Washlet in 1980.',
-    },
-  },
-  {
-    id: 'world_toilet_day',
-    num: 24,
-    cat: 'history',
-    scene: 'world_day',
-    'zh-HK': {
-      title: '聯合國真係定咗每年 11 月 19 日做「世界廁所日」！',
-      body: '2013 年起聯合國將 11 月 19 日定為 World Toilet Day，提醒大家全球至今仍有超過 30 億人缺乏安全衛生廁所——能夠舒舒服服零水花，其實好值得珍惜！',
-    },
-    ja: {
-      title: '国連が定めた「世界トイレの日」は毎年11月19日！',
-      body: '2013年に国連が公式制定したWorld Toilet Day。世界には今も安全なトイレを使えない人が30億人以上います。快適に水しぶきゼロを楽しめる毎日、実はとても貴重です！',
-    },
-    en: {
-      title: 'November 19 is officially UN World Toilet Day!',
-      body: 'Established by the United Nations in 2013, World Toilet Day highlights that over 3 billion people still lack safe sanitation—a reminder to appreciate a clean, splash-free throne!',
-    },
-  },
-];
 
 // ---- Helpers ----
 
@@ -859,8 +425,18 @@ function drawTriviaScene(ctx, x, y, w, h, item) {
     sloth: ['#DCFCE7', '#BBF7D0'],
     washlet: ['#FDF2F8', '#E0F2FE'],
     world_day: ['#DBEAFE', '#DCFCE7'],
+    gold_toilet: ['#FEF3C7', '#FDE047'],
+    castle: ['#E7E5E4', '#CBD5E1'],
+    everest: ['#DBEAFE', '#F8FAFC'],
+    poo_bus: ['#DCFCE7', '#FEF9C3'],
+    seawater_hk: ['#BAE6FD', '#7DD3FC'],
+    submarine: ['#0F172A', '#1E3A8A'],
+    moon_bags: ['#090D1F', '#1E293B'],
+    brain_gut: ['#FCE7F3', '#EDE9FE'],
+    chili_fire: ['#FEE2E2', '#FED7AA'],
   };
-  const [bg1, bg2] = palMap[sc] || ['#FEF3C7', '#FFEDD5'];
+  const isDark = sc === 'space' || sc === 'viking' || sc === 'tp_patent' || sc === 'submarine' || sc === 'moon_bags' || Boolean(item.art && item.art.dark);
+  const [bg1, bg2] = (item.art && item.art.pal) || palMap[sc] || ['#FEF3C7', '#FFEDD5'];
   const grad = ctx.createLinearGradient(x, y, x + w, y + h);
   grad.addColorStop(0, bg1);
   grad.addColorStop(1, bg2);
@@ -868,8 +444,8 @@ function drawTriviaScene(ctx, x, y, w, h, item) {
   ctx.fillRect(x, y, w, h);
 
   // Subtle decorative background circles
-  ctx.fillStyle = sc === 'space' || sc === 'viking' || sc === 'tp_patent'
-    ? 'rgba(255,255,255,0.06)'
+  ctx.fillStyle = isDark
+    ? 'rgba(255,255,255,0.07)'
     : 'rgba(255,255,255,0.45)';
   ctx.beginPath();
   ctx.arc(x + w * 0.14, y + h * 0.22, h * 0.24, 0, Math.PI * 2);
@@ -1779,6 +1355,438 @@ function drawTriviaScene(ctx, x, y, w, h, item) {
       break;
     }
 
+    case 'gold_toilet': {
+      // Shimmering 24K solid-gold toilet with crown & sparkles (Hong Kong!)
+      ctx.save();
+      ctx.translate(cx - u * 0.04, cy + u * 0.04);
+      ctx.strokeStyle = '#92400E';
+      ctx.lineWidth = u * 0.022;
+      ctx.lineJoin = 'round';
+      const goldG = ctx.createLinearGradient(-u * 0.3, -u * 0.3, u * 0.3, u * 0.3);
+      goldG.addColorStop(0, '#FEF08A');
+      goldG.addColorStop(0.5, '#FACC15');
+      goldG.addColorStop(1, '#D97706');
+      ctx.fillStyle = goldG;
+      // Tank
+      roundRectPath(ctx, -u * 0.36, -u * 0.36, u * 0.22, u * 0.42, u * 0.05);
+      ctx.fill(); ctx.stroke();
+      // Bowl
+      ctx.beginPath();
+      ctx.moveTo(-u * 0.16, u * 0.04);
+      ctx.lineTo(u * 0.34, u * 0.04);
+      ctx.quadraticCurveTo(u * 0.28, u * 0.28, u * 0.1, u * 0.3);
+      ctx.lineTo(u * 0.16, u * 0.44);
+      ctx.lineTo(-u * 0.22, u * 0.44);
+      ctx.lineTo(-u * 0.16, u * 0.26);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // Seat
+      roundRectPath(ctx, -u * 0.18, -u * 0.02, u * 0.56, u * 0.08, u * 0.04);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+      // 24K HK ribbon badge
+      ctx.fillStyle = '#92400E';
+      roundRectPath(ctx, cx + u * 0.26, cy - u * 0.3, u * 0.48, u * 0.18, u * 0.09);
+      ctx.fill();
+      ctx.fillStyle = '#FEF08A';
+      ctx.font = `900 ${Math.round(u * 0.09)}px "Noto Sans TC", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('24K · HK', cx + u * 0.5, cy - u * 0.21);
+      drawSparkle(ctx, cx - u * 0.46, cy - u * 0.2, u * 0.075, '#FFFFFF');
+      drawSparkle(ctx, cx + u * 0.44, cy + u * 0.12, u * 0.065, '#FFFFFF');
+      drawSparkle(ctx, cx - u * 0.12, cy - u * 0.36, u * 0.055, '#F59E0B');
+      break;
+    }
+
+    case 'castle': {
+      // Medieval stone castle wall with overhanging garderobe turret & blue moat below
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(x, y + h * 0.78, w, h * 0.22);
+      // Stone wall on left
+      ctx.fillStyle = '#94A3B8';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = u * 0.018;
+      ctx.fillRect(x, y + h * 0.08, w * 0.44, h * 0.74);
+      ctx.strokeRect(x, y + h * 0.08, w * 0.44, h * 0.74);
+      // Battlements
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(x + i * u * 0.2, y + h * 0.02, u * 0.12, h * 0.08);
+        ctx.strokeRect(x + i * u * 0.2, y + h * 0.02, u * 0.12, h * 0.08);
+      }
+      // Overhanging garderobe box
+      ctx.fillStyle = '#CBD5E1';
+      roundRectPath(ctx, x + w * 0.42, cy - u * 0.24, u * 0.32, u * 0.32, u * 0.03);
+      ctx.fill(); ctx.stroke();
+      // Roof
+      ctx.fillStyle = '#DC2626';
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.4, cy - u * 0.24);
+      ctx.lineTo(x + w * 0.42 + u * 0.16, cy - u * 0.38);
+      ctx.lineTo(x + w * 0.42 + u * 0.34, cy - u * 0.24);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // Dashed drop trail + cute poop splashing down
+      ctx.strokeStyle = '#64748B';
+      ctx.setLineDash([u * 0.03, u * 0.03]);
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.42 + u * 0.16, cy + u * 0.1);
+      ctx.lineTo(x + w * 0.42 + u * 0.16, y + h * 0.72);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawCutePoop(ctx, x + w * 0.42 + u * 0.16, cy + u * 0.26, u * 0.24);
+      break;
+    }
+
+    case 'everest': {
+      // Snowy Mount Everest peak + carry-out bag badge
+      ctx.fillStyle = '#94A3B8';
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.08, y + h);
+      ctx.lineTo(cx - u * 0.2, y + h * 0.14);
+      ctx.lineTo(cx + u * 0.28, y + h);
+      ctx.closePath();
+      ctx.fill();
+      // Snow cap
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(cx - u * 0.2, y + h * 0.14);
+      ctx.lineTo(cx - u * 0.36, y + h * 0.46);
+      ctx.lineTo(cx - u * 0.24, y + h * 0.4);
+      ctx.lineTo(cx - u * 0.12, y + h * 0.48);
+      ctx.lineTo(cx - u * 0.02, y + h * 0.44);
+      ctx.closePath();
+      ctx.fill();
+      // Flag at summit
+      ctx.strokeStyle = '#DC2626';
+      ctx.lineWidth = u * 0.018;
+      ctx.beginPath();
+      ctx.moveTo(cx - u * 0.2, y + h * 0.14);
+      ctx.lineTo(cx - u * 0.2, y + h * 0.05);
+      ctx.stroke();
+      ctx.fillStyle = '#EF4444';
+      ctx.beginPath();
+      ctx.moveTo(cx - u * 0.2, y + h * 0.05);
+      ctx.lineTo(cx - u * 0.06, y + h * 0.09);
+      ctx.lineTo(cx - u * 0.2, y + h * 0.12);
+      ctx.fill();
+      // Carry-out badge on right
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#0284C7';
+      ctx.lineWidth = u * 0.02;
+      roundRectPath(ctx, cx + u * 0.14, cy - u * 0.22, u * 0.56, u * 0.46, u * 0.08);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0369A1';
+      ctx.font = `900 ${Math.round(u * 0.105)}px "Noto Sans TC", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('8,848m', cx + u * 0.42, cy - u * 0.06);
+      ctx.font = `${Math.round(u * 0.16)}px sans-serif`;
+      ctx.fillText('🎒💩', cx + u * 0.42, cy + u * 0.14);
+      break;
+    }
+
+    case 'poo_bus': {
+      // Road
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillRect(x, y + h * 0.76, w, h * 0.24);
+      // Cute green eco Bio-Bus!
+      const bx = cx - u * 0.54;
+      const by = cy - u * 0.22;
+      const bw = u * 1.08;
+      const bh = u * 0.48;
+      ctx.fillStyle = '#22C55E';
+      ctx.strokeStyle = '#14532D';
+      ctx.lineWidth = u * 0.02;
+      roundRectPath(ctx, bx, by, bw, bh, u * 0.09);
+      ctx.fill(); ctx.stroke();
+      // Bus windows
+      ctx.fillStyle = '#E0F2FE';
+      for (let i = 0; i < 4; i++) {
+        roundRectPath(ctx, bx + u * (0.08 + i * 0.24), by + u * 0.08, u * 0.19, u * 0.16, u * 0.03);
+        ctx.fill(); ctx.stroke();
+      }
+      // Wheels
+      ctx.fillStyle = '#1E293B';
+      for (const wx of [bx + u * 0.24, bx + bw - u * 0.24]) {
+        ctx.beginPath();
+        ctx.arc(wx, by + bh, u * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#E2E8F0';
+        ctx.beginPath();
+        ctx.arc(wx, by + bh, u * 0.045, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1E293B';
+      }
+      // Label on bus side
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `900 ${Math.round(u * 0.095)}px "Noto Sans TC", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('BIO-BUS · 300km', cx, by + u * 0.36);
+      drawCutePoop(ctx, cx + u * 0.58, cy - u * 0.22, u * 0.26);
+      break;
+    }
+
+    case 'seawater_hk': {
+      // Sparkling blue harbour waves + HK skyline silhouettes + toilet!
+      ctx.fillStyle = '#0284C7';
+      ctx.beginPath();
+      ctx.moveTo(x, y + h * 0.68);
+      for (let wx = x; wx <= x + w + 40; wx += u * 0.26) {
+        ctx.quadraticCurveTo(wx + u * 0.13, y + h * 0.6, wx + u * 0.26, y + h * 0.68);
+      }
+      ctx.lineTo(x + w, y + h);
+      ctx.lineTo(x, y + h);
+      ctx.closePath();
+      ctx.fill();
+      // Skyline blocks on left
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      const towers = [[0.08, 0.26, 0.14], [0.22, 0.18, 0.13], [0.35, 0.32, 0.12]];
+      for (const [tx, ty, tw] of towers) {
+        roundRectPath(ctx, x + w * tx, y + h * ty, w * tw, h * (0.68 - ty), 4);
+        ctx.fill();
+      }
+      drawMiniToilet(ctx, cx + u * 0.16, cy + u * 0.04, u * 0.58);
+      // HK 1958 badge
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#0369A1';
+      ctx.lineWidth = u * 0.02;
+      roundRectPath(ctx, x + u * 0.1, y + u * 0.1, u * 0.56, u * 0.2, u * 0.1);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0369A1';
+      ctx.font = `900 ${Math.round(u * 0.095)}px "Noto Sans TC", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🌊 HK 1958', x + u * 0.38, y + u * 0.2);
+      break;
+    }
+
+    case 'submarine': {
+      // Deep sea bubbles
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+      ctx.lineWidth = u * 0.014;
+      for (const [bx, by, br] of [[0.18, 0.25, 0.035], [0.82, 0.3, 0.04], [0.75, 0.72, 0.03], [0.25, 0.78, 0.025]]) {
+        ctx.beginPath();
+        ctx.arc(x + w * bx, y + h * by, u * br, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Submarine hull
+      ctx.fillStyle = '#64748B';
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = u * 0.022;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + u * 0.08, u * 0.58, u * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      // Conning tower & periscope
+      roundRectPath(ctx, cx - u * 0.14, cy - u * 0.26, u * 0.28, u * 0.2, u * 0.05);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - u * 0.26);
+      ctx.lineTo(cx, cy - u * 0.38);
+      ctx.lineTo(cx + u * 0.08, cy - u * 0.38);
+      ctx.stroke();
+      // Portholes
+      ctx.fillStyle = '#FEF08A';
+      for (const ox of [-0.26, 0, 0.26]) {
+        ctx.beginPath();
+        ctx.arc(cx + u * ox, cy + u * 0.08, u * 0.065, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = `900 ${Math.round(u * 0.095)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText('U-1206 · 1945', cx, cy + u * 0.39);
+      break;
+    }
+
+    case 'moon_bags': {
+      // Starfield
+      ctx.fillStyle = '#FFFFFF';
+      for (let i = 0; i < 24; i++) {
+        ctx.globalAlpha = 0.4 + (i % 3) * 0.25;
+        ctx.beginPath();
+        ctx.arc(x + ((i * 83) % 100) / 100 * w, y + ((i * 47) % 100) / 100 * h * 0.65, u * 0.009, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // Curved lunar surface with craters
+      ctx.fillStyle = '#CBD5E1';
+      ctx.beginPath();
+      ctx.ellipse(cx, y + h * 1.18, w * 0.72, h * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#94A3B8';
+      ctx.beginPath();
+      ctx.ellipse(cx - u * 0.48, y + h * 0.84, u * 0.14, u * 0.05, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + u * 0.5, y + h * 0.88, u * 0.12, u * 0.045, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // White lunar bag + "96 BAGS" badge
+      ctx.fillStyle = '#F8FAFC';
+      ctx.strokeStyle = '#64748B';
+      ctx.lineWidth = u * 0.02;
+      roundRectPath(ctx, cx - u * 0.24, cy - u * 0.14, u * 0.48, u * 0.42, u * 0.08);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0F172A';
+      ctx.font = `900 ${Math.round(u * 0.13)}px "Noto Sans TC", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('96', cx, cy + u * 0.05);
+      ctx.font = `800 ${Math.round(u * 0.075)}px sans-serif`;
+      ctx.fillStyle = '#475569';
+      ctx.fillText('APOLLO BAGS', cx, cy + u * 0.18);
+      drawSparkle(ctx, cx + u * 0.36, cy - u * 0.24, u * 0.06, '#FDE047');
+      break;
+    }
+
+    case 'brain_gut': {
+      // Glowing brain <-> gut connection line!
+      ctx.strokeStyle = '#A855F7';
+      ctx.lineWidth = u * 0.032;
+      ctx.setLineDash([u * 0.04, u * 0.035]);
+      ctx.beginPath();
+      ctx.moveTo(cx - u * 0.24, cy);
+      ctx.lineTo(cx + u * 0.24, cy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Left circle: Brain
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#EC4899';
+      ctx.lineWidth = u * 0.022;
+      ctx.beginPath();
+      ctx.arc(cx - u * 0.42, cy, u * 0.26, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.font = `${Math.round(u * 0.26)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🧠', cx - u * 0.42, cy + u * 0.02);
+      // Right circle: Cute Gut Poop
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#8B5CF6';
+      ctx.beginPath();
+      ctx.arc(cx + u * 0.42, cy, u * 0.26, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      drawCutePoop(ctx, cx + u * 0.42, cy + u * 0.01, u * 0.32);
+      // Signal lightning in center
+      ctx.fillStyle = '#7C3AED';
+      ctx.font = `900 ${Math.round(u * 0.12)}px sans-serif`;
+      ctx.fillText('⚡100M⚡', cx, cy - u * 0.16);
+      break;
+    }
+
+    case 'chili_fire': {
+      // Fiery ring + chili + cute sweating spicy poop!
+      ctx.fillStyle = '#F97316';
+      ctx.beginPath();
+      ctx.arc(cx, cy + u * 0.04, u * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FEF3C7';
+      ctx.beginPath();
+      ctx.arc(cx, cy + u * 0.04, u * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      drawCutePoop(ctx, cx, cy + u * 0.04, u * 0.42, { color: '#DC2626', highlight: '#F87171', stroke: '#7F1D1D' });
+      ctx.font = `${Math.round(u * 0.2)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🌶️', cx - u * 0.54, cy - u * 0.06);
+      ctx.fillText('🔥', cx + u * 0.54, cy - u * 0.06);
+      ctx.fillStyle = '#B91C1C';
+      ctx.font = `900 ${Math.round(u * 0.09)}px monospace`;
+      ctx.fillText('TRPV1', cx, cy - u * 0.35);
+      break;
+    }
+
+    case 'diorama': {
+      // Rich layered editorial diorama card using item.art metadata
+      const a = item.art || {};
+      const accent = a.accent || '#D97706';
+      const dark = Boolean(a.dark);
+
+      if (dark) {
+        // Starry sparkles for night/space/deep scenes
+        ctx.fillStyle = '#FFFFFF';
+        for (let i = 0; i < 18; i++) {
+          ctx.globalAlpha = 0.25 + (i % 4) * 0.18;
+          ctx.beginPath();
+          ctx.arc(x + ((i * 71 + 13) % 100) / 100 * w, y + ((i * 43 + 9) % 100) / 100 * h, u * 0.008, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      if (a.motif === 'wave') {
+        ctx.fillStyle = 'rgba(2, 132, 199, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(x, y + h * 0.74);
+        ctx.quadraticCurveTo(cx - w * 0.25, y + h * 0.62, cx, y + h * 0.74);
+        ctx.quadraticCurveTo(cx + w * 0.25, y + h * 0.86, x + w, y + h * 0.72);
+        ctx.lineTo(x + w, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Soft central stage card
+      ctx.fillStyle = dark ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.78)';
+      ctx.strokeStyle = dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.06)';
+      ctx.lineWidth = u * 0.015;
+      roundRectPath(ctx, cx - u * 0.68, cy - u * 0.32, u * 1.36, u * 0.64, u * 0.12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Main Hero Medallion (left)
+      const lx = cx - u * 0.32;
+      const rx = cx + u * 0.32;
+      ctx.fillStyle = dark ? 'rgba(255,255,255,0.16)' : '#FFFFFF';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = u * 0.022;
+      ctx.beginPath();
+      ctx.arc(lx, cy - u * 0.02, u * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${Math.round(u * 0.24)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.fillText(a.icon || '💡', lx, cy);
+
+      // Right Hero Medallion (either custom cute poop motif or second icon)
+      ctx.fillStyle = dark ? 'rgba(255,255,255,0.16)' : '#FFFFFF';
+      ctx.strokeStyle = accent;
+      ctx.beginPath();
+      ctx.arc(rx, cy - u * 0.02, u * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (a.motif === 'poop') {
+        drawCutePoop(ctx, rx, cy - u * 0.01, u * 0.29);
+      } else if (a.motif === 'poop_green') {
+        drawCutePoop(ctx, rx, cy - u * 0.01, u * 0.29, { color: '#16A34A', highlight: '#86EFAC', stroke: '#14532D' });
+      } else {
+        ctx.fillText(a.icon2 || '✨', rx, cy);
+      }
+
+      // Connector dots between medallions
+      ctx.fillStyle = accent;
+      for (const dx of [-0.05, 0, 0.05]) {
+        ctx.beginPath();
+        ctx.arc(cx + u * dx, cy - u * 0.02, u * 0.016, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Highlight Pill Tag along bottom center
+      if (a.tag) {
+        ctx.font = `900 ${Math.round(u * 0.095)}px "Noto Sans TC", "Noto Sans", sans-serif`;
+        const tagW = Math.min(u * 1.1, Math.max(u * 0.56, ctx.measureText(a.tag).width + u * 0.2));
+        const tagH = u * 0.16;
+        ctx.fillStyle = accent;
+        roundRectPath(ctx, cx - tagW / 2, cy + u * 0.24, tagW, tagH, tagH / 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(a.tag, cx, cy + u * 0.24 + tagH / 2 + 1);
+      }
+
+      drawSparkle(ctx, cx - u * 0.62, cy - u * 0.26, u * 0.055, dark ? '#FDE047' : accent);
+      drawSparkle(ctx, cx + u * 0.62, cy + u * 0.22, u * 0.05, dark ? '#38BDF8' : '#F59E0B');
+      break;
+    }
+
     case 'world_day':
     default: {
       // Happy Earth globe + NOV 19 badge
@@ -1948,7 +1956,7 @@ function buildShareCardCanvas(item) {
   ctx.fillStyle = '#A8A29E';
   ctx.font = `900 26px ${fontFamily}`;
   ctx.textAlign = 'right';
-  ctx.fillText(`#${String(item.num).padStart(2, '0')}`, innerX + innerW, topY + 27);
+  ctx.fillText(`#${String(item.num).padStart(2, '0')} / ${TRIVIA_BANK.length}`, innerX + innerW, topY + 27);
 
   // Hero Custom Illustration Box
   const artY = topY + 76;
@@ -2137,7 +2145,7 @@ class TriviaController {
     const catStyle = u.cats[this.currentItem.cat] || u.cats.science;
 
     this.modal.setAttribute('aria-label', u.modalAria);
-    if (this.elBadge) this.elBadge.textContent = `${u.badge} #${String(this.currentItem.num).padStart(2, '0')}`;
+    if (this.elBadge) this.elBadge.textContent = `${u.badge} #${String(this.currentItem.num).padStart(2, '0')}/${TRIVIA_BANK.length}`;
     if (this.elCat) {
       this.elCat.textContent = catStyle.label;
       this.elCat.style.background = catStyle.bg;
