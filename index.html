@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261215v190" />
+  <link rel="stylesheet" href="./style.css?v=20261217tr1" />
 </head>
 <body>
   <main id="app-shell">
@@ -819,12 +819,44 @@
       </div>
     </section>
 
+    <!-- Startup Poop & Toilet Trivia Modal (開場廁所豆知識頁) -->
+    <section id="trivia-modal" class="titles-modal trivia-modal hidden" role="dialog" aria-modal="true" aria-label="廁所豆知識">
+      <div class="titles-card trivia-card">
+        <div class="trivia-head">
+          <div class="trivia-head-left">
+            <span id="trivia-badge" class="trivia-badge">💡 廁所豆知識</span>
+            <span id="trivia-cat-pill" class="trivia-cat-pill">🔬 科學冷知識</span>
+          </div>
+          <div class="trivia-head-right">
+            <button id="trivia-next-btn" class="trivia-next-btn" type="button" title="睇另一條豆知識">🎲 換一條</button>
+            <button id="trivia-x-btn" class="titles-close-btn" type="button" aria-label="關閉豆知識">✕</button>
+          </div>
+        </div>
+
+        <div class="trivia-art-wrap">
+          <img id="trivia-art-img" class="trivia-art-img" alt="廁所豆知識插畫" />
+        </div>
+
+        <h2 id="trivia-title" class="trivia-title"></h2>
+        <p id="trivia-body" class="trivia-body"></p>
+
+        <div class="trivia-actions">
+          <button id="trivia-share-btn" class="primary-cta trivia-share-btn" type="button">📤 分享豆知識</button>
+          <button id="trivia-close-btn" class="secondary-btn trivia-close-btn" type="button">關閉</button>
+        </div>
+
+        <div id="trivia-share-status" class="trivia-share-status hidden" role="status" aria-live="polite"></div>
+        <div id="trivia-share-alt" class="share-alt trivia-share-alt hidden"></div>
+      </div>
+    </section>
+
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
   <script type="module" src="./stats.js?v=20261215vs1"></script>
-  <script type="module" src="./game.js?v=20261217v192"></script>
+  <script type="module" src="./game.js?v=20261217tr1"></script>
   <script type="module" src="./poll.js?v=20261215vs1"></script>
   <script type="module" src="./leaderboard.js?v=20261217lb"></script>
+  <script type="module" src="./trivia.js?v=20261217tr1"></script>
 </body>
 </html>
