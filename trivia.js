@@ -5,7 +5,7 @@
  * and Close button. Supports zh-HK, ja, and en via the shared i18n singleton.
  */
 import { getLocale, onLocaleChange } from './i18n.js?v=20261215vs1';
-import { TRIVIA_BANK } from './trivia-data.js?v=20261217tr99';
+import { TRIVIA_BANK } from './trivia-data.js?v=20261218v194';
 
 const GAME_URL_BASE = 'https://well-poop.sley.workers.dev/';
 const SEEN_STORAGE_KEY = 'well_poop_trivia_seen_v1';
