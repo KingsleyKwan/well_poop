@@ -4,7 +4,7 @@
  * with a one-tap Share (illustrated 1080x1080 PNG + trivia text + Well Poop link)
  * and Close button. Supports zh-HK, ja, and en via the shared i18n singleton.
  */
-import { getLocale, onLocaleChange } from './i18n.js?v=20261220poll';
+import { getLocale, onLocaleChange } from './i18n.js?v=20261220tv1';
 import { TRIVIA_BANK } from './trivia-data.js?v=20261218v194';
 
 const GAME_URL_BASE = 'https://well-poop.sley.workers.dev/';
