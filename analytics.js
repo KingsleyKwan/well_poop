@@ -43,6 +43,7 @@ const RANK_ORDER = ["S+", "S", "A", "B", "C", "D", "F"];
 const POLL_BANK = [
   { id: "washlet", question: "有冇人真係用過日式馬桶個清潔功能？", options: ["用過，好正！", "用過，唔敢再用", "未用過，唔敢試", "未見過呢啲馬桶"] },
   { id: "lid", question: "沖廁冚唔冚蓋？", options: ["一定冚", "唔冚", "有時先冚"] },
+  { id: "flush-then-cover", question: "聽過有人話，有經驗嘅人屙完屎一定係沖咗先炆屎", options: ["沖咗先炆", "炆咗先沖"] },
   { id: "phone", question: "去廁所帶唔帶手機？", options: ["必帶", "唔帶", "帶，但唔睇"] },
   { id: "hover", question: "無影凳定坐落去？你係邊派？", options: ["無影凳派", "坐落去派", "睇乾唔乾淨"] },
   { id: "paper", question: "廁紙卷：紙頭向外定向內？", options: ["向外", "向內", "冇留意過"] },
