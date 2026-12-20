@@ -1,7 +1,7 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261220tv1';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261220tv2';
 import { CLOUD_CONFIG } from './cloud-config.js';
 import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261217hkt';
-import { getPollWeek } from './poll.js?v=20261220tv1';
+import { getPollWeek } from './poll.js?v=20261220tv2';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
