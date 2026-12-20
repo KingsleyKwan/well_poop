@@ -1,4 +1,4 @@
-import { t, tr, getLocale, onLocaleChange } from './i18n.js?v=20261220poll';
+import { t, tr, getLocale, onLocaleChange } from './i18n.js?v=20261220tv1';
 /**
  * Well Poop (順暢大師) - 每日挑戰排行榜 (Daily Challenge Leaderboard)
  * Top 10 by score for each HKT day's daily challenge. One row per player per
