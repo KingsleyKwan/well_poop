@@ -1,0 +1,708 @@
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261220tv1';
+import { CLOUD_CONFIG } from './cloud-config.js';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261217hkt';
+import { getPollWeek } from './poll.js?v=20261220tv1';
+
+/**
+ * Daily Review TV — 每日回顧（屎屎電視台）
+ * First open each HKT day. Preview: ?dailyReview=1  ?dailyReviewFriday=1  ?tvStep=N
+ */
+
+const SEEN_KEY = 'well_poop_daily_review_seen_v1';
+const ANCHORS = ['male', 'female', 'poop'];
+
+function hktDateString(offsetDays = 0) {
+  const ms = Date.now() + offsetDays * 86400000;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Hong_Kong',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(ms));
+}
+
+function hktWeekday() {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Hong_Kong', weekday: 'short' }).format(new Date());
+}
+
+function isFridayHkt() {
+  return hktWeekday() === 'Fri';
+}
+
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function pickAnchorForDay(day) {
+  return ANCHORS[hashSeed('wp-tv-anchor-' + day) % ANCHORS.length];
+}
+
+function qs() {
+  try { return new URLSearchParams(location.search); } catch (_) { return new URLSearchParams(); }
+}
+
+function shouldForceShow() {
+  const p = qs();
+  return p.get('dailyReview') === '1' || p.get('tv') === '1';
+}
+
+function forceFriday() {
+  const p = qs();
+  return p.get('dailyReviewFriday') === '1' || p.get('friday') === '1';
+}
+
+function startStepFromQuery() {
+  const n = Number(qs().get('tvStep'));
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
+function alreadySeenToday(today) {
+  try { return localStorage.getItem(SEEN_KEY) === today; } catch (_) { return false; }
+}
+
+function markSeen(today) {
+  try { localStorage.setItem(SEEN_KEY, today); } catch (_) {}
+}
+
+function supabaseCfg() {
+  const base = (CLOUD_CONFIG?.supabaseUrl || '').trim().replace(/\/+$/, '');
+  const key = (CLOUD_CONFIG?.supabaseAnonKey || '').trim();
+  return base && key ? { base, key } : null;
+}
+
+function restHeaders(extra = {}) {
+  const { key } = supabaseCfg() || {};
+  return { apikey: key, Authorization: 'Bearer ' + key, Accept: 'application/json', ...extra };
+}
+
+async function fetchYesterdayStats(day) {
+  const cfg = supabaseCfg();
+  if (!cfg) return { starts: 0, devices: 0, source: 'none' };
+  try {
+    const res = await fetch(
+      cfg.base + '/rest/v1/well_poop_stats_daily?day=eq.' + encodeURIComponent(day) + '&select=day,devices,starts,completes&limit=1',
+      { headers: restHeaders() },
+    );
+    if (res.ok) {
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length) {
+        return {
+          starts: Number(rows[0].starts) || 0,
+          devices: Number(rows[0].devices) || 0,
+          source: 'daily_summary',
+        };
+      }
+    }
+  } catch (_) {}
+  try {
+    const res = await fetch(
+      cfg.base + '/rest/v1/well_poop_stats_events?day=eq.' + encodeURIComponent(day) + '&select=event_type,device_key&limit=10000',
+      { headers: restHeaders() },
+    );
+    if (!res.ok) return { starts: 0, devices: 0, source: 'empty' };
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) return { starts: 0, devices: 0, source: 'empty' };
+    const starts = rows.filter((r) => r.event_type === 'round_start').length;
+    const devices = new Set(rows.map((r) => r.device_key).filter(Boolean)).size;
+    return { starts, devices, source: 'raw_events' };
+  } catch (_) {
+    return { starts: 0, devices: 0, source: 'error' };
+  }
+}
+
+function competitionPlace(rows, index) {
+  const score = Number(rows[index].score);
+  let place = index + 1;
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (Number(rows[i].score) !== score) break;
+    place = i + 1;
+  }
+  return place;
+}
+
+async function fetchYesterdayLeaderboard(day) {
+  const cfg = supabaseCfg();
+  if (!cfg) return [];
+  try {
+    const res = await fetch(
+      cfg.base + '/rest/v1/well_poop_daily_leaderboard?day=eq.' + encodeURIComponent(day) + '&select=name,score,rank&order=score.desc,created_at.asc&limit=40',
+      { headers: restHeaders() },
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    return rows.map((row, i) => ({
+      name: String(row.name || '').slice(0, 12),
+      score: Number(row.score) || 0,
+      rank: row.rank || 'F',
+      place: competitionPlace(rows, i),
+    }));
+  } catch (_) {
+    return [];
+  }
+}
+
+async function fetchWeekCounts(weekId) {
+  const cfg = supabaseCfg();
+  if (!cfg) return null;
+  try {
+    const res = await fetch(
+      cfg.base + '/rest/v1/well_poop_poll_votes?week_id=eq.' + encodeURIComponent(weekId) + '&select=choice&limit=20000',
+      { headers: restHeaders() },
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return null;
+    const counts = {};
+    for (const row of rows) {
+      const c = Number(row.choice);
+      if (Number.isInteger(c) && c >= 0) counts[c] = (counts[c] || 0) + 1;
+    }
+    return counts;
+  } catch (_) {
+    return null;
+  }
+}
+
+function summarizePoll(question, counts) {
+  const total = (question?.options || []).reduce((sum, _o, i) => sum + (counts?.[i] || 0), 0);
+  if (!counts || total === 0) return { total: 0, line: t('poll.noVotes'), topIdx: -1 };
+  let topIdx = 0;
+  let topCount = -1;
+  question.options.forEach((_o, i) => {
+    const c = counts[i] || 0;
+    if (c > topCount) { topCount = c; topIdx = i; }
+  });
+  const topShare = topCount / total;
+  const line = topShare >= 0.5
+    ? (question.majorityLines && question.majorityLines[topIdx]) || question.closeLine
+    : question.closeLine;
+  return { total, line, topIdx, topShare, topCount };
+}
+
+function rowsAtPlace(rows, place) {
+  return rows.filter((r) => r.place === place);
+}
+
+function reviewMask() {
+  return qs().get('tvMaskNames') === '1';
+}
+
+function formatNames(rows) {
+  if (!rows.length) return '—';
+  let loc = 'zh-HK';
+  try { loc = getLocale(); } catch (_) {}
+  const sep = loc === 'en' ? ', ' : (loc === 'ja' ? '・' : '、');
+  return rows.map((r) => r.name || '???').join(sep);
+}
+
+function el(tag, className, text) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function clear(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+
+function drawAnchorSvg(kind) {
+  const skin = '#F5D0A9';
+  let body = '';
+  if (kind === 'male') {
+    // Male anchor whose hair IS a big poop swirl.
+    body = '<ellipse cx="60" cy="134" rx="34" ry="5" fill="#000" opacity="0.08"/>'
+      + '<path d="M30 132 Q30 98 60 96 Q90 98 90 132 Z" fill="#1D4ED8" stroke="#1E3A8A" stroke-width="2"/>'
+      + '<path d="M52 97 L60 108 L68 97 L64 124 L56 124 Z" fill="#F8FAFC"/>'
+      + '<path d="M57 106 L63 106 L64 124 L56 124 Z" fill="#DC2626"/>'
+      + '<circle cx="60" cy="70" r="25" fill="' + skin + '" stroke="#8A5A33" stroke-width="2"/>'
+      + '<text x="60" y="58" text-anchor="middle" font-size="62">💩</text>'
+      + '<circle cx="50" cy="72" r="3" fill="#292524"/><circle cx="70" cy="72" r="3" fill="#292524"/>'
+      + '<path d="M52 82 Q60 89 68 82" stroke="#292524" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+      + '<circle cx="43" cy="79" r="3.5" fill="#F9A8A8" opacity="0.7"/><circle cx="77" cy="79" r="3.5" fill="#F9A8A8" opacity="0.7"/>';
+  } else if (kind === 'female') {
+    // Female anchor: hair bun with a poop hair accessory on the side.
+    body = '<ellipse cx="60" cy="134" rx="34" ry="5" fill="#000" opacity="0.08"/>'
+      + '<path d="M28 132 Q30 98 60 96 Q90 98 92 132 Z" fill="#DB2777" stroke="#9D174D" stroke-width="2"/>'
+      + '<path d="M50 97 Q60 106 70 97" stroke="#FBCFE8" stroke-width="3" fill="none"/>'
+      + '<path d="M30 70 Q26 36 60 30 Q94 36 90 70 L86 86 L80 70 Q60 62 40 70 L34 86 Z" fill="#4A2C1A"/>'
+      + '<circle cx="60" cy="66" r="25" fill="' + skin + '" stroke="#8A5A33" stroke-width="2"/>'
+      + '<path d="M35 64 Q40 42 60 42 Q80 42 85 64 Q74 52 60 54 Q46 52 35 64 Z" fill="#4A2C1A"/>'
+      + '<circle cx="58" cy="22" r="15" fill="#4A2C1A" stroke="#2E1A0E" stroke-width="2"/>'
+      + '<path d="M49 22 Q58 16 67 22" stroke="#6B4423" stroke-width="2" fill="none"/>'
+      + '<text x="84" y="30" text-anchor="middle" font-size="30">💩</text>'
+      + '<circle cx="51" cy="68" r="3" fill="#292524"/><circle cx="69" cy="68" r="3" fill="#292524"/>'
+      + '<path d="M45 63 L48 61 M72 61 L75 63" stroke="#292524" stroke-width="1.6" stroke-linecap="round"/>'
+      + '<path d="M52 78 Q60 85 68 78" stroke="#BE185D" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+      + '<circle cx="44" cy="75" r="3.8" fill="#F9A8A8" opacity="0.8"/><circle cx="76" cy="75" r="3.8" fill="#F9A8A8" opacity="0.8"/>';
+  } else {
+    // Poop emoji person: the poop emoji is the head/body, with a little suit.
+    body = '<ellipse cx="60" cy="134" rx="36" ry="5" fill="#000" opacity="0.08"/>'
+      + '<path d="M36 133 Q38 112 60 110 Q82 112 84 133 Z" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>'
+      + '<path d="M54 111 L60 118 L66 111 L64 126 L56 126 Z" fill="#FFF7ED"/>'
+      + '<path d="M58 117 L62 117 L63 126 L57 126 Z" fill="#DC2626"/>'
+      + '<text x="60" y="110" text-anchor="middle" font-size="92">💩</text>';
+  }
+  return '<svg class="tv-anchor-art" viewBox="0 0 120 138" aria-hidden="true">' + body + '</svg>';
+}
+
+class DailyReviewTV {
+  constructor() {
+    this.root = document.getElementById('daily-review-tv');
+    this.glass = null;
+    this.hint = document.getElementById('tv-click-hint');
+    this.busy = false;
+    this.step = 0;
+    this.data = null;
+    this.includeFriday = false;
+    this.steps = [];
+    this._onKey = null;
+    this._powered = false;
+    this.state = 'closed'; // closed | power | on | off
+  }
+
+  // The TV shell is built once; every beat only swaps what is inside the glass.
+  buildShell() {
+    clear(this.root.querySelector('.tv-stage'));
+    const stage = this.root.querySelector('.tv-stage');
+    const set = el('div', 'tv-set');
+    set.innerHTML = '<div class="tv-antenna"><i></i><i></i></div>'
+      + '<div class="tv-cabinet">'
+      + '<div class="tv-bezel"><div class="tv-glass" id="tv-glass"><div class="tv-glass-shade"></div></div></div>'
+      + '<div class="tv-panel"><div class="tv-speaker"></div><div class="tv-knobs"><span></span><span></span></div><div class="tv-power-led"></div></div>'
+      + '</div>'
+      + '<div class="tv-feet"><span></span><span></span></div>';
+    stage.appendChild(set);
+    const hint = el('p', 'tv-click-hint');
+    hint.id = 'tv-click-hint';
+    stage.appendChild(hint);
+    this.hint = hint;
+    this.glass = set.querySelector('.tv-glass');
+    this.setEl = set;
+  }
+
+  setGlass(node, mode) {
+    // mode: off | on | stat
+    const shade = this.glass.querySelector('.tv-glass-shade');
+    clear(this.glass);
+    if (node) this.glass.appendChild(node);
+    this.glass.appendChild(shade);
+    this.glass.classList.toggle('tv-glass-off', mode === 'off');
+    this.glass.classList.toggle('tv-glass-stat', mode === 'stat');
+    this.setEl.classList.toggle('tv-set-on', mode !== 'off');
+    this.root.setAttribute('data-tv-on', mode === 'off' ? '0' : '1');
+  }
+
+  setHint(text) {
+    if (this.hint) this.hint.textContent = text;
+  }
+
+  async maybeStart() {
+    if (!this.root || !this.root.querySelector('.tv-stage')) return;
+    const today = hktDateString(0);
+    const force = shouldForceShow();
+    if (!force && alreadySeenToday(today)) return;
+
+    this.includeFriday = isFridayHkt() || forceFriday();
+    const stepQ = startStepFromQuery();
+    const jumpPowered = qs().has('tvStep') || qs().get('tvOn') === '1';
+    this.step = stepQ;
+    this.root.classList.remove('hidden');
+    this.buildShell();
+    this.renderClosedTv();
+
+    this.dataPromise = this.loadData();
+    this.root.addEventListener('click', () => this.advance());
+    this._onKey = (e) => {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.advance();
+      }
+      if (e.key === 'Escape') this.finish();
+    };
+    window.addEventListener('keydown', this._onKey);
+
+    // Preview / screenshot: ?tvStep=N jumps to powered beat N (0=power-on).
+    if (jumpPowered) {
+      await this.dataPromise;
+      this.buildSteps();
+      this._powered = true;
+      this.showStep(this.step);
+    }
+
+    try {
+      onLocaleChange(() => {
+        if (this.root.classList.contains('hidden')) return;
+        if (this.state === 'closed') { this.renderClosedTv(); return; }
+        if (this.data) {
+          this.buildSteps();
+          this.showStep(Math.min(this.step, this.steps.length - 1));
+        }
+      });
+    } catch (_) {}
+  }
+
+  async loadData() {
+    const yesterday = hktDateString(-1);
+    const today = hktDateString(0);
+    const [stats, board] = await Promise.all([
+      fetchYesterdayStats(yesterday),
+      fetchYesterdayLeaderboard(yesterday),
+    ]);
+    let poll = null;
+    if (this.includeFriday) {
+      try {
+        const week = getPollWeek(-1);
+        const counts = await fetchWeekCounts(week.weekId);
+        const summary = summarizePoll(week.question, counts);
+        poll = { week, counts, summary };
+      } catch (_) {
+        poll = null;
+      }
+    }
+    const daily = getDailyChallenge();
+    const stool = localizeStool(STOOL_TYPES[daily.stool]);
+    const toilet = localizeToilet(TOILET_DESIGNS[daily.toilet]);
+    const forced = qs().get('tvAnchor');
+    this.data = {
+      today,
+      yesterday,
+      stats,
+      board,
+      poll,
+      anchor: ANCHORS.includes(forced) ? forced : pickAnchorForDay(today),
+      topicLabel: stool.emoji + ' ' + stool.name + ' × ' + toilet.emoji + ' ' + toilet.name,
+      topicSub: t('tv.topicSub'),
+    };
+    window.__wpDailyReviewData = { stats, boardCount: board.length, anchor: this.data.anchor, yesterday };
+    return this.data;
+  }
+
+  buildSteps() {
+    const d = this.data;
+    const steps = [];
+    steps.push({ id: 'power', render: () => this.renderPowerOn() });
+    steps.push({ id: 'station', render: () => this.renderStationLogo() });
+    steps.push({ id: 'show', render: () => this.renderShowLogo() });
+    steps.push({
+      id: 'starts',
+      render: () => this.renderBigStat({ label: t('tv.statStarts'), value: d.stats.starts, day: d.yesterday, failed: d.stats.source === 'error' || d.stats.source === 'none' }),
+    });
+    steps.push({
+      id: 'devices',
+      render: () => this.renderBigStat({ label: t('tv.statDevices'), value: d.stats.devices, day: d.yesterday, failed: d.stats.source === 'error' || d.stats.source === 'none' }),
+    });
+    steps.push({ id: 'lbIntro', render: () => this.renderLbIntro() });
+    steps.push({ id: 'lb3', render: () => this.renderPlace(3, rowsAtPlace(d.board, 3)) });
+    steps.push({ id: 'lb2', render: () => this.renderPlace(2, rowsAtPlace(d.board, 2)) });
+    steps.push({ id: 'lb1', render: () => this.renderPlace(1, rowsAtPlace(d.board, 1)) });
+    // No stored inputs anywhere (leaderboard keeps only name/score/rank), so no replay beat.
+    steps.push({ id: 'praise', render: () => this.renderAnchorLine(t('tv.praise')) });
+    if (this.includeFriday) {
+      steps.push({ id: 'poll', render: () => this.renderFridayPoll() });
+    }
+    steps.push({
+      id: 'topic',
+      render: () => this.renderAnchorLine(t('tv.todayTopic', { topic: d.topicLabel }), d.topicSub),
+    });
+    steps.push({ id: 'thanks', render: () => this.renderAnchorLine(t('tv.thanks')) });
+    steps.push({ id: 'off', render: () => this.renderPowerOff() });
+    this.steps = steps;
+  }
+
+  renderClosedTv() {
+    this.state = 'closed';
+    const n = el('div', 'tv-off-screen');
+    n.innerHTML = '<div class="tv-off-glare"></div><div class="tv-off-label"></div>';
+    n.querySelector('.tv-off-label').textContent = t('tv.closedHint');
+    this.setGlass(n, 'off');
+    this.setHint(t('tv.tapToOn'));
+  }
+
+  renderPowerOn() {
+    this.state = 'power';
+    const n = el('div', 'tv-on-screen');
+    n.innerHTML = '<div class="tv-boot-line"></div><div class="tv-static"></div><div class="tv-boot-text"></div>';
+    n.querySelector('.tv-boot-text').textContent = t('tv.booting');
+    this.setGlass(n, 'on');
+    this.setHint(t('tv.tapNext'));
+  }
+
+  newsFrame(extraClass) {
+    const n = el('div', 'tv-news ' + (extraClass || ''));
+    return n;
+  }
+
+  anchorBlock() {
+    const a = el('div', 'tv-anchor-col');
+    a.innerHTML = drawAnchorSvg(this.data.anchor) + '<div class="tv-desk"><span></span></div>';
+    return a;
+  }
+
+  caption(text, sub) {
+    const c = el('div', 'tv-caption');
+    const main = el('div', 'tv-caption-main', text);
+    c.appendChild(main);
+    if (sub) c.appendChild(el('div', 'tv-caption-sub', sub));
+    return c;
+  }
+
+  ticker() {
+    const tk = el('div', 'tv-ticker');
+    tk.appendChild(el('span', 'tv-ticker-badge', t('tv.tickerBadge')));
+    tk.appendChild(el('span', 'tv-ticker-text', t('tv.showName')));
+    return tk;
+  }
+
+  studioBeat(captionNode, extraClass) {
+    const n = this.newsFrame('tv-news-studio ' + (extraClass || ''));
+    const stage = el('div', 'tv-studio');
+    stage.appendChild(this.anchorBlock());
+    n.appendChild(stage);
+    n.appendChild(captionNode);
+    n.appendChild(this.ticker());
+    return n;
+  }
+
+  renderStationLogo() {
+    const n = el('div', 'tv-logo-station');
+    n.innerHTML = '<div class="tv-logo-icons"><span>💩</span><span class="tv-logo-tvicon">📺</span></div>'
+      + '<div class="tv-logo-title"></div><div class="tv-logo-rule"></div><div class="tv-logo-sub"></div>';
+    n.querySelector('.tv-logo-title').textContent = t('tv.stationName');
+    n.querySelector('.tv-logo-sub').textContent = t('tv.stationSub');
+    this.setGlass(n, 'on');
+  }
+
+  renderShowLogo() {
+    const n = el('div', 'tv-logo-show');
+    n.innerHTML = '<div class="tv-show-badge">NEWS</div><div class="tv-show-title"></div><div class="tv-show-sub"></div>';
+    n.querySelector('.tv-show-title').textContent = t('tv.showName');
+    n.querySelector('.tv-show-sub').textContent = t('tv.showSub');
+    this.setGlass(n, 'on');
+  }
+
+  renderBigStat({ label, value, day, failed }) {
+    // Full-screen number: fills the TV glass.
+    const n = el('div', 'tv-stat-screen');
+    const head = el('div', 'tv-stat-head');
+    head.appendChild(el('div', 'tv-stat-label', label));
+    head.appendChild(el('div', 'tv-stat-day', '📅 ' + day));
+    n.appendChild(head);
+    const num = el('div', 'tv-stat-number', failed ? '—' : '0');
+    n.appendChild(num);
+    const mini = el('div', 'tv-stat-anchor');
+    mini.innerHTML = drawAnchorSvg(this.data.anchor);
+    n.appendChild(mini);
+    this.setGlass(n, 'stat');
+    if (!failed) this.animateCount(num, value);
+    requestAnimationFrame(() => this.fitNumber(num));
+  }
+
+  fitNumber(node) {
+    const box = node.parentElement;
+    if (!box) return;
+    const target = Math.max(40, Math.floor(box.clientHeight * 0.6));
+    node.style.fontSize = target + 'px';
+    const maxW = box.clientWidth * 0.9;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    let size = target;
+    let guard = 0;
+    while (range.getBoundingClientRect().width > maxW && size > 24 && guard < 60) {
+      size = Math.floor(size * 0.92);
+      node.style.fontSize = size + 'px';
+      guard += 1;
+    }
+  }
+
+  animateCount(node, target) {
+    if (!node) return;
+    const end = Math.max(0, Number(target) || 0);
+    const start = performance.now();
+    const dur = 900;
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      node.textContent = String(Math.round(end * eased));
+      if (p < 1) requestAnimationFrame(tick);
+      else node.textContent = String(end);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  renderLbIntro() {
+    const n = this.newsFrame('tv-news-lb');
+    const banner = el('div', 'tv-lb-banner', '🏆 ' + t('tv.lbIntro', { day: this.data.yesterday }));
+    n.appendChild(banner);
+    const list = el('div', 'tv-lb-list');
+    const top = this.data.board.filter((r) => r.place <= 3);
+    if (!top.length) {
+      list.appendChild(el('div', 'tv-lb-empty', t('tv.lbEmptyAll')));
+    } else {
+      const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
+      for (const r of top) {
+        const row = el('div', 'tv-lb-row');
+        row.appendChild(el('span', 'tv-lb-place', (medals[r.place] || '') + ' ' + t('tv.placeN', { n: r.place })));
+        row.appendChild(el('span', 'tv-lb-name', reviewMask() ? '●●●' : r.name));
+        row.appendChild(el('span', 'tv-lb-score', t('tv.scorePts', { score: r.score })));
+        list.appendChild(row);
+      }
+    }
+    n.appendChild(list);
+    const mini = el('div', 'tv-lb-anchor');
+    mini.innerHTML = drawAnchorSvg(this.data.anchor);
+    n.appendChild(mini);
+    n.appendChild(this.ticker());
+    this.setGlass(n, 'on');
+  }
+
+  renderPlace(place, rows) {
+    const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
+    const placeLabel = t('tv.placeN', { n: place });
+    const line = rows.length
+      ? t('tv.placeAnnounce', { place: placeLabel, names: reviewMask() ? '●●●' : formatNames(rows), score: rows[0].score })
+      : t('tv.placeEmpty', { place: placeLabel });
+    const n = this.studioBeat(this.caption(line), 'tv-news-place');
+    const board = el('div', 'tv-place-board');
+    board.appendChild(el('div', 'tv-place-medal', medals[place] || '🏅'));
+    if (!rows.length) {
+      board.appendChild(el('div', 'tv-place-empty', t('tv.lbEmptyPlace')));
+    } else {
+      for (const r of rows) {
+        const row = el('div', 'tv-place-row');
+        row.appendChild(el('span', 'tv-place-name', reviewMask() ? '●●●' : r.name));
+        row.appendChild(el('span', 'tv-place-score', t('tv.scorePts', { score: r.score })));
+        board.appendChild(row);
+      }
+    }
+    n.querySelector('.tv-studio').appendChild(board);
+    this.setGlass(n, 'on');
+  }
+
+  renderAnchorLine(text, sub) {
+    this.setGlass(this.studioBeat(this.caption(text, sub)), 'on');
+  }
+
+  renderFridayPoll() {
+    const poll = this.data.poll;
+    const n = this.newsFrame('tv-news-poll');
+    if (!poll) {
+      n.appendChild(el('div', 'tv-poll-title', t('tv.pollFail')));
+      n.appendChild(this.ticker());
+      this.setGlass(n, 'on');
+      return;
+    }
+    const q = poll.week.question;
+    const { summary, counts } = poll;
+    n.appendChild(el('div', 'tv-poll-title', t('tv.pollIntro')));
+    n.appendChild(el('div', 'tv-poll-q', q.question));
+    const opts = el('div', 'tv-poll-opts');
+    (q.options || []).forEach((opt, i) => {
+      const c = counts?.[i] || 0;
+      const pct = summary.total ? Math.round((c / summary.total) * 100) : 0;
+      const row = el('div', 'tv-poll-opt' + (summary.topIdx === i && summary.total ? ' top' : ''));
+      row.appendChild(el('span', 'tv-poll-opt-label', opt));
+      const bar = el('span', 'tv-poll-opt-bar');
+      const fill = el('i');
+      fill.style.width = pct + '%';
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      row.appendChild(el('span', 'tv-poll-opt-n', c + '（' + pct + '%）'));
+      opts.appendChild(row);
+    });
+    n.appendChild(opts);
+    if (summary.line) n.appendChild(el('div', 'tv-poll-line', summary.line));
+    const mini = el('div', 'tv-poll-anchor');
+    mini.innerHTML = drawAnchorSvg(this.data.anchor);
+    n.appendChild(mini);
+    n.appendChild(this.ticker());
+    this.setGlass(n, 'on');
+  }
+
+  renderPowerOff() {
+    this.state = 'off';
+    const n = el('div', 'tv-off-screen tv-shutting');
+    n.innerHTML = '<div class="tv-shutdown-line"></div><div class="tv-off-glare"></div>';
+    this.setGlass(n, 'off');
+    this.setHint(t('tv.tapToMenu'));
+  }
+
+  async advance() {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      if (!this.data) await this.dataPromise;
+      if (!this.steps.length) this.buildSteps();
+
+      if (this.state === 'closed') {
+        this._powered = true;
+        this.showStep(0);
+        await new Promise((r) => setTimeout(r, 900));
+        if (this.root.classList.contains('hidden')) return;
+        if (this.step === 0) {
+          this.step = 1;
+          this.showStep(1);
+        }
+        return;
+      }
+
+      this.step += 1;
+      if (this.step >= this.steps.length) {
+        this.finish();
+        return;
+      }
+      this.showStep(this.step);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  showStep(i) {
+    this.step = i;
+    const s = this.steps[i];
+    if (!s) return;
+    this.state = s.id === 'off' ? 'off' : (s.id === 'power' ? 'power' : 'on');
+    this.root.setAttribute('data-tv-step', s.id);
+    s.render();
+    this.setHint(s.id === 'off' ? t('tv.tapToMenu') : t('tv.tapNext'));
+  }
+
+  finish() {
+    markSeen(hktDateString(0));
+    this.root.classList.add('hidden');
+    if (this._onKey) window.removeEventListener('keydown', this._onKey);
+    this.root.setAttribute('data-tv-on', '0');
+  }
+}
+
+async function bootDailyReview() {
+  const tv = new DailyReviewTV();
+  window.__wpDailyReview = {
+    open: () => {
+      try { localStorage.removeItem(SEEN_KEY); } catch (_) {}
+      const u = new URL(location.href);
+      u.searchParams.set('dailyReview', '1');
+      location.href = u.toString();
+    },
+    forceFriday: () => {
+      const u = new URL(location.href);
+      u.searchParams.set('dailyReview', '1');
+      u.searchParams.set('dailyReviewFriday', '1');
+      location.href = u.toString();
+    },
+  };
+  await tv.maybeStart();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => bootDailyReview());
+} else {
+  bootDailyReview();
+}
