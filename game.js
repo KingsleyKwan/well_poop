@@ -6,7 +6,8 @@ import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATAL
 import { SoundEngine } from './audio.js?v=20261213plop2';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261220tv1';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261221replay1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, hktToday } from './replay.js?v=20261221replay1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -242,6 +243,13 @@ class WellPoopGame {
     this.keys = { w: false, s: false, up: false, down: false };
     this.rightPointerDownAt = 0;
     this.rightTapHoldTimer = 0;
+    // Daily first-place replay recorder / playback
+    this.replayMode = false;
+    this.replayPayload = null;
+    this.replayClock = 0;
+    this.replayOnDone = null;
+    this.replayHideUi = false;
+    this._dailyRecorder = null;
     this.tutorialActive = false;
     this.tutorialStep = 'done'; // 'open' | 'push' | 'pinch' | 'done'
     this.tutorialStep3Timer = 0;
@@ -1198,6 +1206,7 @@ class WellPoopGame {
 
     // Keyboard fallback for desktop testing (W/S = Left Aperture, ArrowUp/ArrowDown = Right Push)
     window.addEventListener('keydown', (e) => {
+      if (this.replayMode) return;
       if (this.state !== 'playing') return;
       if (this.ritualPhase !== 'poop') {
         if (e.key === ' ' || e.key === 'Enter') {
@@ -1244,6 +1253,7 @@ class WellPoopGame {
   }
 
   onPointerDown(e) {
+    if (this.replayMode) return;
     if (this.state !== 'playing' || this.flushing) return;
     this.sound.init();
 
@@ -1283,6 +1293,7 @@ class WellPoopGame {
   }
 
   onPointerMove(e) {
+    if (this.replayMode) return;
     if (this.state !== 'playing' || this.flushing) return;
     if (this.ritualPhase !== 'poop') return;
     if (e.pointerId === this.leftPointerId) {
@@ -1339,6 +1350,17 @@ class WellPoopGame {
   }
 
   resize() {
+    // Replay keeps the normal gameplay canvas size (same aspect ratio as play);
+    // the TV beat scales the canvas uniformly with CSS instead of refitting it.
+    if (this.replayMode && this.replayViewSize) {
+      this.width = this.replayViewSize.w;
+      this.height = this.replayViewSize.h;
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.canvas.width = Math.floor(this.width * this.dpr);
+      this.canvas.height = Math.floor(this.height * this.dpr);
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      return;
+    }
     const parent = this.canvas.parentElement;
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
@@ -2645,6 +2667,25 @@ class WellPoopGame {
     this.state = 'playing';
     this.resize();
     this.updateHud();
+
+    // Start (or skip) daily-challenge input recording for first-place replay.
+    if (!this.replayMode && this.mode === 'daily') {
+      const dayKey = this.dailyChallenge?.dateKey || hktToday(0);
+      this._dailyRecorder = createRecorder({
+        day: dayKey,
+        meta: {
+          stoolId: this.stool?.id,
+          toiletId: this.toilet?.id,
+          waterDepthId: this.waterDepth?.id,
+          targetGrams: this.targetGrams,
+          parTime: this.parTime,
+          timeLimit: this.timeLimit,
+          clogRestriction: Boolean(this.dailyChallenge?.clogRestriction),
+        },
+      });
+    } else if (!this.replayMode) {
+      this._dailyRecorder = null;
+    }
   }
 
   // ---- Geometry Helpers ----
@@ -2857,6 +2898,22 @@ class WellPoopGame {
     }
 
     // ---- POOPING PHASE ----
+    // Replay playback: drive levers from the stored first-place sample; ignore live input.
+    if (this.replayMode && this.replayPayload) {
+      this.keys.w = this.keys.s = this.keys.up = this.keys.down = false;
+      this.replayClock += dt;
+      const sample = decodeSampleAt(this.replayPayload.samples, this.replayClock);
+      this.targetAperture = sample.a;
+      this.targetForce = sample.f;
+      const dur = (this.replayPayload.durationMs || 0) / 1000;
+      if ((dur > 0 && this.replayClock >= dur + 0.35) || (this.remainingGrams <= 0 && this.replayClock > 2)) {
+        if (this.ritualPhase === 'poop' && !this.flushing) {
+          this._finishReplayRound();
+          return;
+        }
+      }
+    }
+
     // Progressive keyboard control: gentle fine-tuning on short taps (~4% per 100ms), smooth ramp on hold!
     const anyKeyHeld = this.keys.w || this.keys.s || this.keys.up || this.keys.down;
     this.keyHoldTime = anyKeyHeld ? Math.min(0.6, (this.keyHoldTime || 0) + dt) : 0;
@@ -2879,6 +2936,10 @@ class WellPoopGame {
     this.prevAperture = this.aperture;
     this.aperture += (this.targetAperture - this.aperture) * Math.min(1, dt * 18);
     this.force += (this.targetForce - this.force) * Math.min(1, dt * 16);
+
+    if (!this.replayMode && this._dailyRecorder && this.mode === 'daily' && this.prepPhase === 'active') {
+      this._dailyRecorder.push(this.elapsed, this.targetAperture, this.targetForce);
+    }
 
     // ---- OPENING READY -> START COUNTDOWN (Pull trousers down + sit/squat down!) ----
     if (this.prepPhase === 'ready') {
@@ -5831,6 +5892,18 @@ class WellPoopGame {
     this.state = 'result';
     const sc = this.computeScore();
     this.lastScoreResult = sc;
+
+    if (this.replayMode) {
+      if (this.dom.resultModal) this.dom.resultModal.classList.add('hidden');
+      if (this.dom.hud) this.dom.hud.classList.add('hidden');
+      const done = this.replayOnDone;
+      let breakdown = null;
+      try { breakdown = this.snapshotScoreBreakdown(sc); } catch (_) {}
+      this.stopDailyReplay({ silent: true });
+      try { if (typeof done === 'function') done({ score: sc.total, rank: sc.rank, breakdown }); } catch (_) {}
+      return;
+    }
+
     if (!this._statsCompleteCounted) {
       this._statsCompleteCounted = true;
       try {
@@ -5854,6 +5927,24 @@ class WellPoopGame {
             score: sc.total,
             rank: sc.rank,
             name: submitName,
+          });
+          const recorder = this._dailyRecorder;
+          this._dailyRecorder = null;
+          Promise.resolve(submitPromise).then(async () => {
+            try {
+              const standing = await window.__wpLeaderboard.fetchMyStanding(dayKey);
+              let breakdown = null;
+              try { breakdown = this.snapshotScoreBreakdown(sc); } catch (_) {}
+              await finalizeDailyReplay({
+                recorder,
+                score: sc.total,
+                rank: sc.rank,
+                standingPosition: standing?.position,
+                breakdown,
+              });
+            } catch (_) {
+              try { recorder?.discard(); } catch (_) {}
+            }
           });
           if (lbLine) {
             lbLine.textContent = tr('🏆 排行榜更新緊…');
@@ -5890,6 +5981,10 @@ class WellPoopGame {
           lbLine.classList.add('hidden');
         }
       } catch (_) {}
+    }
+    if (this._dailyRecorder) {
+      try { this._dailyRecorder.discard(); } catch (_) {}
+      this._dailyRecorder = null;
     }
     // Sync ripEntryCount with final mass-validated substantial Rip Entries for VS card & share links
     this.ripEntryCount = sc.validRipCount;
@@ -11915,6 +12010,138 @@ class WellPoopGame {
     ctx.closePath();
   }
 
+
+  startDailyReplay(payload, { onDone, hideHud = true } = {}) {
+    if (!payload?.samples?.length) return false;
+    this.stopDailyReplay({ silent: true });
+    this.replayMode = true;
+    this.replayPayload = payload;
+    this.replayClock = 0;
+    this.replayOnDone = typeof onDone === 'function' ? onDone : null;
+    this.replayHideUi = hideHud;
+    this._dailyRecorder = null;
+    this.incomingChallenge = null;
+    if (!this.replayViewSize) {
+      const shell = document.getElementById('app-shell');
+      const r = shell ? shell.getBoundingClientRect() : null;
+      this.replayViewSize = r && r.width > 0 && r.height > 0
+        ? { w: r.width, h: r.height }
+        : { w: window.innerWidth, h: window.innerHeight };
+    }
+    this.challengeDismissed = true;
+    this.mode = 'daily';
+    const meta = payload.meta || {};
+    const stoolId = meta.stoolId || this.dailyChallenge?.stool;
+    const toiletId = meta.toiletId || this.dailyChallenge?.toilet;
+    const waterDepthId = meta.waterDepthId || this.dailyChallenge?.waterDepth;
+    this.setupRound({
+      title: i18nT('tv.replayTitle'),
+      stoolId,
+      toiletId,
+      waterDepthId,
+      targetGrams: meta.targetGrams || this.dailyChallenge?.targetGrams || 200,
+      parTime: meta.parTime || this.dailyChallenge?.parTime || 14,
+      timeLimit: meta.timeLimit || this.dailyChallenge?.timeLimit || 45,
+      tip: i18nT('tv.replayTip'),
+    });
+    this.enokiRollActive = false;
+    this.cornRollActive = false;
+    this.severeTurbRoll = false;
+    this.phoneRoll = false;
+    this.roachRoll = false;
+    this.dragonfruitActive = false;
+    this.blackoutRoll = false;
+    this.doorOpenRoll = false;
+    this.knockRoll = false;
+    this.quakeRoll = false;
+    this.quakeOmenRoll = false;
+    this.cloggedRoll = false;
+    this.pendingTutorialStart = false;
+    this.tutorialActive = false;
+    this.forceTutorialNextRound = false;
+    if (this.dom.tutorialCoach) this.dom.tutorialCoach.classList.add('hidden');
+    if (this.dom.controlsHint) this.dom.controlsHint.classList.add('hidden');
+    if (hideHud) {
+      if (this.dom.hud) this.dom.hud.classList.add('hidden');
+      if (this.dom.btnFlush) this.dom.btnFlush.classList.add('hidden');
+      if (this.dom.btnMenu) this.dom.btnMenu.classList.add('hidden');
+    }
+    if (this.dom.resultModal) this.dom.resultModal.classList.add('hidden');
+    if (this.dom.menuScreen) this.dom.menuScreen.classList.add('hidden');
+    return true;
+  }
+
+  stopDailyReplay({ silent = false } = {}) {
+    const was = this.replayMode;
+    this.replayMode = false;
+    this.replayPayload = null;
+    this.replayClock = 0;
+    this.replayOnDone = null;
+    if (this.replayHideUi) this.replayHideUi = false;
+    if (was && !silent) {
+      this.state = 'menu';
+      if (this.dom.menuScreen) this.dom.menuScreen.classList.remove('hidden');
+      if (this.dom.hud) this.dom.hud.classList.add('hidden');
+    }
+  }
+
+  // Compact copy of the result-screen score breakdown, stored with a first-place replay.
+  snapshotScoreBreakdown(sc = this.computeScore()) {
+    const r1 = (v) => Math.round((Number(v) || 0) * 10) / 10;
+    return {
+      total: sc.total,
+      rank: sc.rank,
+      untimed: Boolean(this.isUntimedRound?.()),
+      elapsedCs: sc.elapsedCs,
+      parCs: sc.parCs,
+      savedCs: sc.savedCs,
+      baseTimePts: sc.baseTimePts,
+      speedBonusPts: sc.speedBonusPts,
+      cleanSpeedMult: sc.cleanSpeedMult,
+      volRatio: Math.round((sc.volRatio || 0) * 1000) / 1000,
+      volPts: sc.volPts,
+      outputGrams: Math.round(this.outputGrams || 0),
+      targetGrams: this.targetGrams,
+      splashHits: this.splashHits || 0,
+      splashPts: sc.splashPts,
+      baseDryPts: sc.baseDryPts,
+      splashDeduction: sc.splashDeduction,
+      maxSplashHeightPct: Math.round(this.maxSplashHeightPct || 0),
+      isDryPit: Boolean(this.toilet?.isDryPit),
+      isDryLandingMode: Boolean(sc.isDryLandingMode),
+      ripPts: sc.ripPts,
+      validRipCount: sc.validRipCount,
+      heavyRipCount: sc.heavyRipCount,
+      tinyChoppedRips: sc.tinyChoppedRips,
+      ripCoveragePct: sc.ripCoveragePct,
+      avgDiveScore: r1(sc.avgDiveScore),
+      diveCount: (this.diveScores || []).length,
+      techBonusPts: sc.techBonusPts || 0,
+      techHeavyBonusPts: sc.techHeavyBonusPts || 0,
+      techPerfectBonusPts: sc.techPerfectBonusPts || 0,
+      perfectDryBonus: sc.perfectDryBonus || 0,
+      eggBonusPts: sc.eggBonusPts || 0,
+      clogPenalty: sc.clogPenalty || 0,
+      clogPumpsDone: sc.clogPumpsDone || 0,
+      falseStartPenalty: sc.falseStartPenalty || 0,
+    };
+  }
+
+  _finishReplayRound() {
+    if (!this.replayMode) return;
+    this.flushing = false;
+    this.ritualPhase = 'poop';
+    const done = this.replayOnDone;
+    let breakdown = null;
+    try { breakdown = this.snapshotScoreBreakdown(); } catch (_) {}
+    const score = breakdown?.total ?? this.replayPayload?.score ?? 0;
+    const rank = breakdown?.rank ?? this.replayPayload?.rank ?? 'F';
+    this.state = 'result';
+    if (this.dom.hud) this.dom.hud.classList.add('hidden');
+    this.stopDailyReplay({ silent: true });
+    try { if (typeof done === 'function') done({ score, rank, breakdown }); } catch (_) {}
+  }
+
   loop(now) {
     const dt = Math.min(0.05, (now - (this.lastFrameTime || now)) / 1000);
     this.lastFrameTime = now;
@@ -11928,6 +12155,7 @@ class WellPoopGame {
 
 window.addEventListener('DOMContentLoaded', () => {
   window.wellPoopGame = new WellPoopGame();
+  window.__wpGame = window.wellPoopGame;
 });
 
 /** Cloud sync toasts come from cloud.js in Cantonese; translate known messages for ja/en. */

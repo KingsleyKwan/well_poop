@@ -1,15 +1,21 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261220tv1';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261221replay1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261221replay1';
 import { CLOUD_CONFIG } from './cloud-config.js';
 import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261217hkt';
-import { getPollWeek } from './poll.js?v=20261220tv1';
+import { getPollWeek } from './poll.js?v=20261221replay1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
- * First open each HKT day. Preview: ?dailyReview=1  ?dailyReviewFriday=1  ?tvStep=N
+ * First open each HKT day. Preview: ?dailyReview=1  ?dailyReviewFriday=1  ?tvStep=N  ?tvReplayDemo=1
  */
 
 const SEEN_KEY = 'well_poop_daily_review_seen_v1';
 const ANCHORS = ['male', 'female', 'poop'];
+// 10 praise lines; one per HKT day, same all day.
+const PRAISE_KEYS = Array.from({ length: 10 }, (_, i) => 'tv.praise' + (i + 1));
+function praiseKeyForDay(day) {
+  return PRAISE_KEYS[hashSeed('wp-tv-praise-' + day) % PRAISE_KEYS.length];
+}
 
 function hktDateString(offsetDays = 0) {
   const ms = Date.now() + offsetDays * 86400000;
@@ -367,6 +373,18 @@ class DailyReviewTV {
         poll = null;
       }
     }
+    let replay = null;
+    try {
+      if (qs().get('tvReplayDemo') === '1') {
+        replay = buildDemoReplay({ day: yesterday });
+        seedLocalReplay(replay);
+      } else {
+        replay = await loadReplayForDay(yesterday);
+      }
+    } catch (_) {
+      replay = null;
+    }
+
     const daily = getDailyChallenge();
     const stool = localizeStool(STOOL_TYPES[daily.stool]);
     const toilet = localizeToilet(TOILET_DESIGNS[daily.toilet]);
@@ -377,11 +395,12 @@ class DailyReviewTV {
       stats,
       board,
       poll,
+      replay,
       anchor: ANCHORS.includes(forced) ? forced : pickAnchorForDay(today),
       topicLabel: stool.emoji + ' ' + stool.name + ' × ' + toilet.emoji + ' ' + toilet.name,
       topicSub: t('tv.topicSub'),
     };
-    window.__wpDailyReviewData = { stats, boardCount: board.length, anchor: this.data.anchor, yesterday };
+    window.__wpDailyReviewData = { stats, boardCount: board.length, anchor: this.data.anchor, yesterday, hasReplay: Boolean(replay) };
     return this.data;
   }
 
@@ -403,8 +422,11 @@ class DailyReviewTV {
     steps.push({ id: 'lb3', render: () => this.renderPlace(3, rowsAtPlace(d.board, 3)) });
     steps.push({ id: 'lb2', render: () => this.renderPlace(2, rowsAtPlace(d.board, 2)) });
     steps.push({ id: 'lb1', render: () => this.renderPlace(1, rowsAtPlace(d.board, 1)) });
-    // No stored inputs anywhere (leaderboard keeps only name/score/rank), so no replay beat.
-    steps.push({ id: 'praise', render: () => this.renderAnchorLine(t('tv.praise')) });
+    if (d.replay && d.replay.samples && d.replay.samples.length) {
+      steps.push({ id: 'replay', render: () => this.renderReplay() });
+    }
+    // If yesterday has no stored first-place replay, skip straight to praise.
+    steps.push({ id: 'praise', render: () => this.renderPraise() });
     if (this.includeFriday) {
       steps.push({ id: 'poll', render: () => this.renderFridayPoll() });
     }
@@ -586,6 +608,235 @@ class DailyReviewTV {
     this.setGlass(n, 'on');
   }
 
+
+  renderReplay() {
+    const d = this.data;
+    const n = this.newsFrame('tv-news-replay');
+    const banner = el('div', 'tv-replay-banner');
+    banner.appendChild(el('div', 'tv-replay-title', t('tv.replayTitle')));
+    const score = d.replay?.score;
+    banner.appendChild(el('div', 'tv-replay-sub', t('tv.replaySub', {
+      score: Number.isFinite(score) ? Number(score).toLocaleString() : '—',
+    })));
+    n.appendChild(banner);
+    n.appendChild(this.ticker());
+    this.setGlass(n, 'on');
+    this.setHint(t('tv.replayHint'));
+
+    const game = window.__wpGame || window.wellPoopGame;
+    const canvas = document.getElementById('game-canvas');
+    if (!canvas || !this.setEl) return;
+
+    // Remember the normal gameplay size before the canvas leaves the app shell.
+    if (!this._replayCanvasParent || canvas.parentElement === this._replayCanvasParent) {
+      this._replayCanvasParent = canvas.parentElement;
+      const shell = document.getElementById('app-shell');
+      const r = shell ? shell.getBoundingClientRect() : canvas.getBoundingClientRect();
+      this._replayGameSize = { w: r.width, h: r.height };
+    }
+    if (game && this._replayGameSize) game.replayViewSize = { ...this._replayGameSize };
+
+    // Float the replay over the TV set (outside the clipped glass) so a portrait
+    // picture at the original gameplay aspect ratio can extend past the TV.
+    this.setEl.querySelectorAll('.tv-replay-float').forEach((f) => f.remove());
+    const frame = el('div', 'tv-replay-float');
+    frame.id = 'tv-replay-float';
+    this.setEl.appendChild(frame);
+    frame.appendChild(canvas);
+    canvas.classList.add('tv-replay-canvas');
+    this._replayStopped = false;
+    this.layoutReplayFloat();
+
+    if (!this._replayResize) {
+      this._replayResize = () => {
+        if (this.root.getAttribute('data-tv-step') !== 'replay') return;
+        const shell = document.getElementById('app-shell');
+        const r = shell ? shell.getBoundingClientRect() : null;
+        if (r && r.width > 0 && r.height > 0) {
+          this._replayGameSize = { w: r.width, h: r.height };
+          if (game) game.replayViewSize = { ...this._replayGameSize };
+        }
+        this.layoutReplayFloat();
+        try { game?.resize?.(); } catch (_) {}
+      };
+      window.addEventListener('resize', this._replayResize);
+    }
+
+    if (game && typeof game.startDailyReplay === 'function') {
+      requestAnimationFrame(() => {
+        try { game.resize?.(); } catch (_) {}
+        game.startDailyReplay(d.replay, {
+          hideHud: true,
+          onDone: (info) => {
+            this._replayStopped = true;
+            if (info?.breakdown) this._replayComputed = info.breakdown;
+            // Playback ended: go to the anchor page automatically.
+            if (this.root.getAttribute('data-tv-step') === 'replay' && !this.root.classList.contains('hidden')) {
+              const next = this.steps.findIndex((s) => s.id === 'praise');
+              if (next >= 0) this.showStep(next);
+            }
+          },
+        });
+        this.layoutReplayFloat();
+      });
+    }
+  }
+
+  // Empty bands: above the HUD line the figure is clipped (nothing drawn there once
+  // the HUD is hidden), and below the lever bottom labels nothing is drawn.
+  replayCropBounds() {
+    const W = this._replayGameSize.w;
+    const H = this._replayGameSize.h;
+    const hudBottom = Math.max(122, H * 0.155);
+    const visualHudBottom = Math.max(158, hudBottom + 36);
+    const railBottom = Math.max(H * 0.28 + 120, H * 0.84);
+    // On short screens the lever titles (drawn at railTop - 36) sit above the HUD line.
+    const railTop = H * 0.28;
+    const leverTitleTop = railTop - 36 - 12;
+    const top = Math.max(0, Math.min(visualHudBottom - 12, leverTitleTop));
+    const bottom = Math.min(H, railBottom + 39 + 16);
+    return { top, bottom: Math.max(top + 40, bottom), W, H };
+  }
+
+  layoutReplayFloat() {
+    const frame = this.setEl?.querySelector('.tv-replay-float');
+    const canvas = document.getElementById('game-canvas');
+    if (!frame || !canvas || !this._replayGameSize) return;
+    const ratio = this._replayGameSize.w / this._replayGameSize.h; // width / height, same as play
+    const setRect = this.setEl.getBoundingClientRect();
+    const glassRect = this.glass.getBoundingClientRect();
+    const cabRect = (this.setEl.querySelector('.tv-cabinet') || this.glass).getBoundingClientRect();
+    const view = this.root.getBoundingClientRect();
+    const hintRect = this.hint ? this.hint.getBoundingClientRect() : null;
+
+    // Same scale rule as before (based on the full gameplay picture), so cropping
+    // the empty top/bottom never enlarges or stretches what remains.
+    let picW = Math.min(glassRect.width * 0.96, view.width - 24);
+    let picH = picW / ratio;
+    const topLimit = view.top + 8;
+    const bottomLimit = (hintRect && hintRect.height ? hintRect.top : view.bottom) - 8;
+    const maxH = Math.max(120, bottomLimit - topLimit);
+    if (picH > maxH) {
+      picH = maxH;
+      picW = picH * ratio;
+    }
+    const scale = picW / this._replayGameSize.w;
+
+    const crop = this.replayCropBounds();
+    const frameH = (crop.bottom - crop.top) * scale;
+    this._replayCrop = { ...crop, scale };
+
+    let centerY = cabRect.top + cabRect.height / 2;
+    if (centerY - frameH / 2 < topLimit) centerY = topLimit + frameH / 2;
+    if (centerY + frameH / 2 > bottomLimit) centerY = bottomLimit - frameH / 2;
+    const centerX = glassRect.left + glassRect.width / 2;
+
+    frame.style.width = picW + 'px';
+    frame.style.height = frameH + 'px';
+    frame.style.left = (centerX - setRect.left - picW / 2) + 'px';
+    frame.style.top = (centerY - setRect.top - frameH / 2) + 'px';
+
+    // Uniform scale, then shift up by the cropped top band (clip only, no reshape).
+    canvas.style.width = this._replayGameSize.w + 'px';
+    canvas.style.height = this._replayGameSize.h + 'px';
+    canvas.style.transformOrigin = 'top left';
+    canvas.style.transform = 'translateY(' + (-crop.top * scale) + 'px) scale(' + scale + ')';
+  }
+
+  restoreReplayCanvas() {
+    const canvas = document.getElementById('game-canvas');
+    // Move the canvas out before the float frame is removed, or it leaves the DOM.
+    if (canvas && this._replayCanvasParent && canvas.parentElement !== this._replayCanvasParent) {
+      this._replayCanvasParent.appendChild(canvas);
+    }
+    this.setEl?.querySelectorAll('.tv-replay-float').forEach((f) => f.remove());
+    if (this._replayResize) {
+      window.removeEventListener('resize', this._replayResize);
+      this._replayResize = null;
+    }
+    const gameRef = window.__wpGame || window.wellPoopGame;
+    if (gameRef) gameRef.replayViewSize = null;
+    if (canvas) {
+      canvas.classList.remove('tv-replay-canvas');
+      canvas.style.width = '';
+      canvas.style.height = '';
+      canvas.style.transform = '';
+      canvas.style.transformOrigin = '';
+      const parent = this._replayCanvasParent;
+      if (parent && canvas.parentElement !== parent) parent.appendChild(canvas);
+    }
+    const game = window.__wpGame || window.wellPoopGame;
+    try { game?.stopDailyReplay?.({ silent: true }); } catch (_) {}
+    try { game?.resize?.(); } catch (_) {}
+    // Return to menu-ish idle under the TV overlay.
+    try {
+      if (game) {
+        game.state = 'menu';
+        if (game.dom?.menuScreen) game.dom.menuScreen.classList.add('hidden');
+        if (game.dom?.hud) game.dom.hud.classList.add('hidden');
+      }
+    } catch (_) {}
+    this._replayCanvasParent = null;
+  }
+
+  // Breakdown to show: stored with the replay (real first-place run), or for the
+  // demo the breakdown computed by the demo playback itself (labelled demo).
+  praiseBreakdown() {
+    const rp = this.data?.replay;
+    if (!rp) return null;
+    if (rp.breakdown && typeof rp.breakdown === 'object') return { data: rp.breakdown, demo: Boolean(rp.meta?.demo) };
+    if (rp.meta?.demo && this._replayComputed) return { data: this._replayComputed, demo: true };
+    return null;
+  }
+
+  renderPraise() {
+    const d = this.data;
+    const key = praiseKeyForDay(d.today);
+    const line = t(key);
+    const bd = this.praiseBreakdown();
+    window.__wpDailyReviewPraise = { key, line, hasBreakdown: Boolean(bd), demo: Boolean(bd?.demo) };
+    if (!d.replay || !d.replay.samples?.length) {
+      this.renderAnchorLine(line);
+      return;
+    }
+    const n = this.studioBeat(this.caption(line), 'tv-news-praise');
+    const board = el('div', 'tv-score-board');
+    const head = el('div', 'tv-score-head');
+    head.appendChild(el('span', 'tv-score-title', '🥇 ' + t('tv.breakdownTitle')));
+    if (bd?.demo) head.appendChild(el('span', 'tv-score-demo', t('tv.breakdownDemo')));
+    board.appendChild(head);
+    if (!bd) {
+      board.appendChild(el('div', 'tv-score-missing', t('tv.breakdownMissing')));
+    } else {
+      const b = bd.data;
+      const rows = [];
+      const sign = (v) => (v < 0 ? String(v) : '+' + v);
+      const sec = (cs) => ((cs || 0) / 100).toFixed(2);
+      rows.push([t('res.row.time'), sign(b.baseTimePts || 0), sec(b.elapsedCs) + 's']);
+      if (!b.untimed && b.savedCs > 0) rows.push([t('res.row.speed'), sign(b.speedBonusPts || 0), '']);
+      rows.push([t('res.row.vol'), sign(b.volPts || 0), Math.round((b.volRatio || 0) * 100) + '%']);
+      rows.push([t('res.row.splash'), sign(b.splashPts || 0), '']);
+      rows.push([t('res.row.rip'), sign(b.ripPts || 0), '']);
+      if (b.techBonusPts > 0) rows.push([t('res.row.techBonus'), sign(b.techBonusPts), '']);
+      if (b.perfectDryBonus > 0) rows.push([t('res.row.bonus'), sign(b.perfectDryBonus), '']);
+      if (b.eggBonusPts > 0) rows.push([t('res.row.egg'), sign(b.eggBonusPts), '']);
+      if (b.clogPenalty > 0) rows.push([t('res.row.clog'), '-' + b.clogPenalty, '']);
+      if (b.falseStartPenalty > 0) rows.push([t('res.row.false'), '-' + b.falseStartPenalty, '']);
+      for (const [label, pts, sub] of rows) {
+        const row = el('div', 'tv-score-row');
+        row.appendChild(el('span', 'tv-score-label', label + (sub ? ' · ' + sub : '')));
+        row.appendChild(el('span', 'tv-score-pts' + (String(pts).startsWith('-') ? ' neg' : ''), pts));
+        board.appendChild(row);
+      }
+      const total = el('div', 'tv-score-row tv-score-total');
+      total.appendChild(el('span', 'tv-score-label', t('tv.breakdownTotal') + (b.rank ? ' · ' + b.rank : '')));
+      total.appendChild(el('span', 'tv-score-pts', String(b.total)));
+      board.appendChild(total);
+    }
+    n.querySelector('.tv-studio').appendChild(board);
+    this.setGlass(n, 'on');
+  }
+
   renderAnchorLine(text, sub) {
     this.setGlass(this.studioBeat(this.caption(text, sub)), 'on');
   }
@@ -665,16 +916,24 @@ class DailyReviewTV {
   }
 
   showStep(i) {
+    // advance() bumps this.step before calling showStep, so read the beat on screen.
+    const prevId = this.root.getAttribute('data-tv-step');
+    if (prevId === 'replay' && (!this.steps[i] || this.steps[i].id !== 'replay')) {
+      this.restoreReplayCanvas();
+    }
     this.step = i;
     const s = this.steps[i];
     if (!s) return;
     this.state = s.id === 'off' ? 'off' : (s.id === 'power' ? 'power' : 'on');
     this.root.setAttribute('data-tv-step', s.id);
     s.render();
-    this.setHint(s.id === 'off' ? t('tv.tapToMenu') : t('tv.tapNext'));
+    if (s.id !== 'replay') {
+      this.setHint(s.id === 'off' ? t('tv.tapToMenu') : t('tv.tapNext'));
+    }
   }
 
   finish() {
+    try { this.restoreReplayCanvas(); } catch (_) {}
     markSeen(hktDateString(0));
     this.root.classList.add('hidden');
     if (this._onKey) window.removeEventListener('keydown', this._onKey);
