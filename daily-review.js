@@ -9,7 +9,7 @@ import {
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261221tvad1';
+} from './trivia.js?v=20261221v1101';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）

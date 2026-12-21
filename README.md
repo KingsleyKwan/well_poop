@@ -15,8 +15,8 @@
 
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.10.0`** | 2026-12-21 | 每日回顧「📺 屎屎電視台」開播＋每日挑戰第一名 60Hz 高還原實戰重播（Supabase 共享儲存）＋12/25 問卷新題 |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.10.1-beta.1`** | 2026-12-21 | 電視台「📺 廣告時間」播埋廁所豆知識（完咗先熄電視，唔再雙重彈出）＋修復 6 個重播／挑機／返回掣 Bug |
+| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.10.1`** | 2026-12-21 | 電視台「📺 廣告時間」播埋廁所豆知識（完咗先熄電視，唔再雙重彈出）＋修復 6 個重播／挑機／返回掣 Bug |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.10.1`** | 2026-12-21 | 同正式版同步 |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
