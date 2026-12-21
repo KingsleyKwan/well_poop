@@ -23,21 +23,30 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 
 | File | Purpose |
 | :--- | :--- |
-| `index.html` | App shell, full-bleed `<canvas>`, HUD, ritual controls, 3-step live tutorial coach, modals (Result, Story Briefing, Title Collection, Universal Share Card, How-To-Play Guide, Cloud Account Login/Sync), OG meta tags. |
-| `style.css` | Mobile-first responsive styling, touch-action / text-selection lock (`user-select: none` globally, `text` inside inputs), warm paper-beige palette, modal cards, toast notifications. |
-| `levels.js` | Game data catalogs: **5 stool types**, **9 toilet designs**, **3 water depths**, **10 Story Mode chapters** (`《普通香港人嘅如廁日常》`), **52 unlockable titles** (`TITLE_CATALOG`), deterministic daily random challenge (`getDailyChallenge`), instant random (`getRandomChallenge`). |
+| `index.html` | App shell, full-bleed `<canvas>`, HUD, ritual controls, 3-step live tutorial coach, modals (Result, Story Briefing, Title Collection, Universal Share Card, How-To-Play Guide, Cloud Account Login/Sync, Leaderboard, Weekly Poll, Toilet Trivia, Daily Review TV), OG meta tags. |
+| `style.css` | Mobile-first responsive styling, touch-action / text-selection lock (`user-select: none` globally, `text` inside inputs), warm paper-beige palette, modal cards, Daily Review TV styling, toast notifications. |
+| `levels.js` | Game data catalogs: **5 stool types**, **9 toilet designs**, **3 water depths**, **Story Mode** (Ch. 1 `《普通香港人嘅如廁日常》` 10 levels + Ch. 2 `《旅行唔好痾塞酒店廁所》` 5 levels), **52 unlockable titles** (`TITLE_CATALOG`), HKT-pinned deterministic daily challenge (`getDailyChallenge`), instant random (`getRandomChallenge`). |
 | `audio.js` | Procedural Web Audio API sound effects (`SoundEngine`) — zero external audio files. |
-| `game.js` | Main `WellPoopGame` class (~10,300 lines): Canvas 2D cutaway toilet & silhouette renderer (including `READY → SET → START!` pull-pants & sit/squat-down animation), stool/water/splash/diving-rip/S-trap flush physics, 13 hidden Easter eggs, interactive tutorial coach, scoring engine, canvas scorecard image generator, URL challenge & share system, and Cloud Account UI bindings. |
+| `game.js` | Main `WellPoopGame` class: Canvas 2D cutaway toilet & silhouette renderer (including `1.35s–1.55s` constant-speed `READY → SET → START!` animation), stool/water/splash/diving-rip/S-trap flush physics, deterministic 60Hz replay recording & playback hooks, 13+ hidden Easter eggs (incl. pre-quake omen roach combo), interactive tutorial coach, scoring engine, canvas scorecard & VS comparison image generator, URL challenge & share system, and Cloud Account UI bindings. |
+| `i18n.js` & `i18n-messages.js` | Shared tri-lingual (`zh-HK` / `ja` / `en`) localization singleton & message packs. **All modules importing `i18n.js` must keep matching `?v=` query strings so they share one singleton instance.** |
+| `daily-review.js` | **Daily Review TV (`📺 屎屎電視台`)**: first-open-each-HKT-day TV news recap with rotating anchors, yesterday's stats, Friday poll results, and embedded first-place replay playback. |
+| `replay.js` | **Daily First-Place 60Hz Replay Engine**: deterministic Mulberry32 PRNG + 60Hz lever sampler/encoder (`REPLAY_VERSION = 2`), Supabase RPC uploader (`well_poop_submit_daily_replay`), and `localStorage` fallback. |
+| `trivia.js` & `trivia-data.js` | Startup **Toilet Trivia (`💡 廁所豆知識`)** modal with **99 tri-lingual facts (`#01/99`–`#99/99`)**, bespoke Canvas 2D illustrations, and 1080×1080 shareable PNG card + text + URL sharing. |
+| `leaderboard.js` | HKT-pinned Daily Challenge Leaderboard with auto-assigned fun random nicknames for unnamed players and private-browsing fallback guest key. |
+| `poll.js` | Weekly Toilet Poll (Fri 00:00 HKT cycle) backed by Supabase `well_poop_poll_votes`. |
+| `stats.js` | Anonymous gameplay telemetry (`session_start`, `round_start`, `round_complete`, `share_click`) to Supabase `well_poop_stats_events`. |
+| `analytics.html` & `analytics.js` | Unlisted (`noindex, nofollow`), iPhone Safari–friendly live analytics dashboard (strict CSP compliant via external script). |
 | `cloud-config.js` | Public frontend Supabase config (`supabaseUrl`, `supabaseAnonKey` publishable key, provider toggles). **NEVER put `service_role` or secret keys here.** |
 | `cloud.js` | `CloudSaveClient` + lossless `mergeSaveData()` / `normalizeSaveData()`. Lazy-loads `@supabase/supabase-js@2` ESM, auto-detects live enabled providers via `/auth/v1/settings`, supports Email OTP/Magic Link, Google OAuth, Facebook OAuth, debounced background upsert, and offline retry. |
 | `share-codec.js` | Shared between browser & Cloudflare Worker: compact binary `/p/<packed>` URL encoder/decoder (v1 unsigned + v2 signed negative scores) + Supabase `well_poop_shares` short-link (`/c/<code>`) & 1200×630 JPEG OG preview publisher/fetcher. |
 | `worker.js` | Cloudflare Worker entry point serving `/c/<code>` short links, `/p/<packed>` offline fallback links, `/og/<code>.jpg` dynamic 1200×630 scene+stool+score OG preview images, and `HTMLRewriter` metadata/payload injection. |
 | `wrangler.jsonc` | Cloudflare Workers static assets config (`run_worker_first` on `/`, `/index.html`, `/c/*`, `/p/*`, `/og/*`). |
-| `_headers` | Cloudflare response headers (`X-Content-Type-Options`, `Referrer-Policy`, cache durations). |
-| `.assetsignore` | Excludes non-web files (`worker.js`, `wrangler.jsonc`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `supabase-setup.sql`, `.git`) from Cloudflare static assets. |
+| `_headers` | Cloudflare response headers (`X-Content-Type-Options`, `Referrer-Policy`, strict CSP, `X-Robots-Tag` on `/analytics.html`, cache durations). |
+| `.assetsignore` | Excludes non-web files (`worker.js`, `wrangler.jsonc`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `supabase-setup.sql`, `supabase-daily-replays.sql`, `.git`) from Cloudflare static assets. |
 | `CHANGELOG.md` | Release history in Hong Kong Cantonese (`zh-HK`); updated alongside every GitHub Release. |
 | `privacy.html` | Cantonese + English Privacy Policy & User Data Deletion page (required for Google & Meta/Facebook OAuth apps). |
-| `supabase-setup.sql` | Idempotent SQL script creating `public.well_poop_saves` (per-user RLS) and `public.well_poop_shares` (immutable short-link + dynamic OG preview store) with explicit role `GRANT`s. |
+| `supabase-setup.sql` | Idempotent SQL script creating `public.well_poop_saves`, `public.well_poop_shares`, `public.well_poop_poll_votes`, `public.well_poop_stats_events`, and `public.well_poop_daily_leaderboard` with RLS & `GRANT`s. |
+| `supabase-daily-replays.sql` | Idempotent SQL script creating `public.well_poop_daily_replays` (public read, write-only via `SECURITY DEFINER` RPC `well_poop_submit_daily_replay` enforcing first-place & today/yesterday retention). |
 | `manifest.json` & `assets/` | PWA manifest, cute poop mascot app icons (`icon.png`, `icon-192.png`), social preview (`preview.jpg`). |
 
 ---
@@ -147,12 +156,15 @@ No build or bundler step is required. Before committing any change:
 - [x] Supabase Cloud Save architecture (`cloud.js`, `cloud-config.js`, `supabase-setup.sql`, `privacy.html`) with live Email login & lossless cross-domain sync (`github.io` ↔ `workers.dev`)
 - [x] Zero-scroll compact mobile App Bar header + visual Two-Hand SVG onboarding diagrams & animated finger drag cues + emoji-free minimal share text
 - [x] Two-stage GitHub Pages Beta (`beta`) → Cloudflare Workers Production (`main`) pipeline with live version dashboard (`README.md`) & deployment version transition log (`CHANGELOG.md`) + GitHub Releases
+- [x] Tri-lingual (`zh-HK` / `ja` / `en`) localization (`i18n.js`, `i18n-messages.js`), Chapter 2 (`《旅行唔好痾塞酒店廁所》`) clogging rules, Weekly Toilet Poll (`poll.js`), Anonymous Telemetry (`stats.js`) & iPhone-friendly `/analytics.html`
+- [x] HKT-pinned Daily Challenge Leaderboard (`leaderboard.js`) with auto-assigned random nicknames & private-browsing fallback, VS comparison 1200×630 scorecard, constant-speed variable start (`1.35s–1.55s`), and pre-quake omen roach combo
+- [x] Startup **Toilet Trivia (`💡 廁所豆知識`)** modal (`trivia.js`, `trivia-data.js`) with **99 tri-lingual facts (`#01/99`–`#99/99`)**, bespoke Canvas 2D illustrations, and 1080×1080 shareable card + text + URL sharing
+- [x] **Daily Review TV (`📺 屎屎電視台`, `daily-review.js`)** & **Daily First-Place 60Hz Replay System** (`replay.js`, `supabase-daily-replays.sql`) with Mulberry32 deterministic physics and Supabase `SECURITY DEFINER` RPC shared storage
 
 ### Planned / Next Up
 - [ ] **Enable Google OAuth Login** in Supabase Auth Providers (Google Cloud Console OAuth Client → button auto-appears in-game via `detectLiveProviders()`).
 - [ ] **Enable Facebook OAuth Login** in Supabase Auth Providers (Meta for Developers App + Privacy Policy `privacy.html` → button auto-appears automatically).
 - [ ] **Supabase Email 6-Digit OTP Template**: Update Supabase Magic Link email template to display `{{ .Token }}` alongside `{{ .ConfirmationURL }}` for frictionless in-app code entry inside iOS/WhatsApp WebViews.
-- [ ] **Global / Daily Challenge Leaderboard** (optional): Add a Supabase table + view for Top Daily Challenge scores & friend rankings (opt-in for logged-in players).
 - [ ] **Accessibility & Polish**:
   - "Reduce motion / screen shake" toggle (helpful for airplane turbulence & earthquake chapters).
   - Practice / no-timer sandbox mode.
