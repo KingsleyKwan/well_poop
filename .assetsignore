@@ -7,3 +7,4 @@ README.md
 AGENTS.md
 CHANGELOG.md
 supabase-setup.sql
+supabase-daily-replays.sql
