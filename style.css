@@ -4448,3 +4448,15 @@ html[lang="ja"] .hud-title {
 .tv-score-pts.neg { color: #DC2626; }
 .tv-score-total { border-top: 2px solid #B45309; margin-top: 1px; font-size: clamp(9px, 3.6cqh, 12px); }
 .tv-score-missing { font-size: clamp(8px, 3.2cqh, 11px); font-weight: 700; color: #78716C; }
+
+.tv-replay-float .tv-replay-event-overlay {
+  position: absolute;
+  pointer-events: none;
+}
+.tv-replay-float button.tv-replay-event-overlay {
+  white-space: normal;
+  max-width: 94%;
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 8px 12px;
+}

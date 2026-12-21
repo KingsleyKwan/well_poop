@@ -1,5 +1,5 @@
 import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261221replay1';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261221replay1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261221replay2';
 import { CLOUD_CONFIG } from './cloud-config.js';
 import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261217hkt';
 import { getPollWeek } from './poll.js?v=20261221replay1';
@@ -638,12 +638,14 @@ class DailyReviewTV {
 
     // Float the replay over the TV set (outside the clipped glass) so a portrait
     // picture at the original gameplay aspect ratio can extend past the TV.
+    this.restoreReplayEventOverlays();
     this.setEl.querySelectorAll('.tv-replay-float').forEach((f) => f.remove());
     const frame = el('div', 'tv-replay-float');
     frame.id = 'tv-replay-float';
     this.setEl.appendChild(frame);
     frame.appendChild(canvas);
     canvas.classList.add('tv-replay-canvas');
+    this.mountReplayEventOverlays(frame);
     this._replayStopped = false;
     this.layoutReplayFloat();
 
@@ -741,9 +743,61 @@ class DailyReviewTV {
     canvas.style.height = this._replayGameSize.h + 'px';
     canvas.style.transformOrigin = 'top left';
     canvas.style.transform = 'translateY(' + (-crop.top * scale) + 'px) scale(' + scale + ')';
+
+    // Keep event overlays inside the visible cropped picture, scaled like the canvas.
+    const overlays = frame.querySelectorAll('.tv-replay-event-overlay');
+    overlays.forEach((node) => {
+      const isButton = node.tagName === 'BUTTON';
+      node.style.bottom = '10px';
+      node.style.zIndex = '8';
+      node.style.transformOrigin = 'bottom center';
+      if (isButton) {
+        node.style.left = '50%';
+        node.style.right = 'auto';
+        node.style.width = 'auto';
+        node.style.maxWidth = '92%';
+        node.style.transform = 'translateX(-50%) scale(' + Math.max(0.62, Math.min(0.92, scale)) + ')';
+      } else {
+        node.style.left = '8%';
+        node.style.right = '8%';
+        node.style.width = 'auto';
+        node.style.transform = 'scale(' + Math.max(0.72, Math.min(1, scale)) + ')';
+      }
+    });
+  }
+
+  // Event banners and catch buttons are DOM siblings of the canvas, not painted on it.
+  // The TV replay moves only the canvas, so those overlays stayed behind the TV and
+  // were blurred. Move them into the replay frame so an event that happened is readable.
+  mountReplayEventOverlays(frame) {
+    this.restoreReplayEventOverlays();
+    const ids = ['turb-banner', 'quake-banner', 'phone-catch-btn', 'door-kick-btn'];
+    this._replayOverlayHome = [];
+    for (const id of ids) {
+      const node = document.getElementById(id);
+      if (!node || !node.parentElement) continue;
+      this._replayOverlayHome.push({ node, parent: node.parentElement, next: node.nextSibling });
+      node.classList.add('tv-replay-event-overlay');
+      frame.appendChild(node);
+    }
+  }
+
+  restoreReplayEventOverlays() {
+    for (const item of this._replayOverlayHome || []) {
+      item.node.classList.remove('tv-replay-event-overlay');
+      item.node.style.transform = '';
+      item.node.style.width = '';
+      item.node.style.left = '';
+      item.node.style.right = '';
+      item.node.style.bottom = '';
+      if (item.next && item.next.parentElement === item.parent) item.parent.insertBefore(item.node, item.next);
+      else item.parent.appendChild(item.node);
+    }
+    this._replayOverlayHome = null;
   }
 
   restoreReplayCanvas() {
+    this.restoreReplayEventOverlays();
     const canvas = document.getElementById('game-canvas');
     // Move the canvas out before the float frame is removed, or it leaves the DOM.
     if (canvas && this._replayCanvasParent && canvas.parentElement !== this._replayCanvasParent) {
@@ -784,8 +838,11 @@ class DailyReviewTV {
   praiseBreakdown() {
     const rp = this.data?.replay;
     if (!rp) return null;
-    if (rp.breakdown && typeof rp.breakdown === 'object') return { data: rp.breakdown, demo: Boolean(rp.meta?.demo) };
-    if (rp.meta?.demo && this._replayComputed) return { data: this._replayComputed, demo: true };
+    // After playback, show the score the replay itself computed.
+    // Do not replace it with the stored first-place breakdown.
+    if (this._replayComputed && typeof this._replayComputed === 'object') {
+      return { data: this._replayComputed, demo: Boolean(rp.meta?.demo) };
+    }
     return null;
   }
 
