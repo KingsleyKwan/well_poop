@@ -21,7 +21,31 @@ import { getDailyChallenge } from './levels.js?v=20261217hkt';
 
 export const REPLAY_STORE_KEY = 'well_poop_daily_replay_v1';
 export const REPLAY_SAMPLE_HZ = 20; // ~50ms
-export const REPLAY_VERSION = 1;
+export const REPLAY_VERSION = 2;
+/** Fixed physics step used while recording / playing a daily first-place replay. */
+export const REPLAY_FIXED_DT = 1 / 60;
+
+/** Mulberry32 — small deterministic PRNG for faithful replay. */
+export function createRng(seed) {
+  let a = (Number(seed) >>> 0) || 1;
+  return function rng() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function freshReplaySeed() {
+  const cryptoObj = typeof crypto !== 'undefined' ? crypto : null;
+  if (cryptoObj?.getRandomValues) {
+    const buf = new Uint32Array(1);
+    cryptoObj.getRandomValues(buf);
+    return buf[0] || 1;
+  }
+  return ((Date.now() ^ (Math.random() * 0x100000000)) >>> 0) || 1;
+}
 /** Upload first-place replays to the shared project so every player sees them. */
 export const REPLAY_CLOUD_WRITE = true;
 
@@ -89,46 +113,74 @@ export function getLocalReplay(day) {
   return store.byDay[day] || null;
 }
 
-export function encodeSamples(samples) {
+/**
+ * Encode lever samples.
+ * scale=1000 → milliseconds (v1). scale=10000 → 0.1ms units (v2 faithful / 60Hz).
+ * afScale=255 → 8-bit levers (v1). afScale=1000 → finer levers (v2).
+ */
+export function encodeSamples(samples, { scale = 1000, afScale = 255, exactLevers = false } = {}) {
   const t0 = samples.length ? samples[0].t : 0;
   const out = [];
+  const af = Math.max(1, afScale);
   for (const s of samples) {
     out.push([
-      Math.max(0, Math.round((s.t - t0) * 1000)),
-      Math.round(clamp01(s.a) * 255),
-      Math.round(clamp01(s.f) * 255),
+      Math.max(0, Math.round((s.t - t0) * scale)),
+      exactLevers ? clamp01(s.a) : Math.round(clamp01(s.a) * af),
+      exactLevers ? clamp01(s.f) : Math.round(clamp01(s.f) * af),
     ]);
   }
   return out;
 }
 
-export function decodeSampleAt(encoded, timeSec) {
+export function decodeSampleAt(encoded, timeSec, { scale = 1000, afScale = 255, snapFrame = false } = {}) {
   if (!encoded || !encoded.length) return { a: 0, f: 0 };
-  const ms = Math.max(0, timeSec * 1000);
+  const sc = scale > 0 ? scale : 1000;
+  const af = afScale > 0 ? afScale : 255;
+  let t = Math.max(0, timeSec * sc);
+  if (snapFrame) t = Math.round(t);
   let i = 0;
-  while (i + 1 < encoded.length && encoded[i + 1][0] <= ms) i += 1;
+  while (i + 1 < encoded.length && encoded[i + 1][0] <= t) i += 1;
   const cur = encoded[i];
   const next = encoded[i + 1];
   if (!next || next[0] === cur[0]) {
-    return { a: cur[1] / 255, f: cur[2] / 255 };
+    return { a: cur[1] / af, f: cur[2] / af };
   }
-  const u = (ms - cur[0]) / (next[0] - cur[0]);
+  const u = (t - cur[0]) / (next[0] - cur[0]);
   return {
-    a: (cur[1] + (next[1] - cur[1]) * u) / 255,
-    f: (cur[2] + (next[2] - cur[2]) * u) / 255,
+    a: (cur[1] + (next[1] - cur[1]) * u) / af,
+    f: (cur[2] + (next[2] - cur[2]) * u) / af,
   };
+}
+
+export function sampleCodecFromPayload(payload) {
+  const meta = payload?.meta || {};
+  if (meta.sampleUnit === 'frame60') return { scale: 60, afScale: 1, snapFrame: true };
+  const scale = Number(meta.sampleScale) > 0 ? Number(meta.sampleScale) : (Number(payload?.v) >= 2 ? 10000 : 1000);
+  const afScale = Number(meta.afScale) > 0 ? Number(meta.afScale) : (Number(payload?.v) >= 2 ? 1000 : 255);
+  return { scale, afScale };
 }
 
 export function createRecorder({ day, meta }) {
   const samples = [];
   let lastAt = -1;
-  const minGap = 1 / REPLAY_SAMPLE_HZ;
+  // Faithful mode (v2 meta.seed): keep every physics step so lever timing
+  // matches the fixed 60Hz simulation. Legacy callers still coalesce ~20Hz.
+  const faithful = Number.isFinite(Number(meta?.seed));
+  const minGap = faithful ? 0 : (1 / REPLAY_SAMPLE_HZ);
   return {
     day,
-    meta: { ...meta },
+    meta: {
+      ...meta,
+      ...(Number.isFinite(Number(meta?.seed)) ? { sampleScale: 60, afScale: 1, sampleUnit: 'frame60' } : {}),
+    },
     events: [],
     push(t, a, f) {
-      if (t - lastAt < minGap && samples.length) {
+      if (minGap > 0 && t - lastAt < minGap && samples.length) {
+        samples[samples.length - 1] = { t, a: clamp01(a), f: clamp01(f) };
+        return;
+      }
+      // Deduplicate exact same timestamp only.
+      if (samples.length && Math.abs(t - lastAt) < 1e-9) {
         samples[samples.length - 1] = { t, a: clamp01(a), f: clamp01(f) };
         return;
       }
@@ -136,9 +188,13 @@ export function createRecorder({ day, meta }) {
       samples.push({ t, a: clamp01(a), f: clamp01(f) });
     },
     event(type, t, extra = {}) {
+      if (this.events.length >= 64) return;
       this.events.push({ type, t: Math.round(t * 1000), ...extra });
     },
-    finish({ score, rank, breakdown }) {
+    finish({ score, rank, breakdown, endElapsed, splashHits, maxSplashHeightPct }) {
+      const lastT = samples.length ? samples[samples.length - 1].t : 0;
+      const firstT = samples.length ? samples[0].t : 0;
+      const endSec = Number.isFinite(endElapsed) ? Math.max(0, endElapsed) : lastT;
       return {
         v: REPLAY_VERSION,
         day,
@@ -146,11 +202,17 @@ export function createRecorder({ day, meta }) {
         rank: rank || 'F',
         breakdown: breakdown || null,
         meta: this.meta,
-        samples: encodeSamples(samples),
+        samples: encodeSamples(samples, {
+          scale: Number.isFinite(Number(this.meta?.seed)) ? 60 : 1000,
+          afScale: Number.isFinite(Number(this.meta?.seed)) ? 1 : 255,
+          exactLevers: Number.isFinite(Number(this.meta?.seed)),
+        }),
         events: this.events.slice(0, 64),
-        durationMs: samples.length
-          ? Math.round((samples[samples.length - 1].t - samples[0].t) * 1000)
-          : 0,
+        // End when the original run's speedrun timer locked (poop phase done).
+        durationMs: Math.round(endSec * 1000),
+        sampleSpanMs: samples.length ? Math.round((lastT - firstT) * 1000) : 0,
+        splashHits: Math.max(0, Math.round(Number(splashHits) || 0)),
+        maxSplashHeightPct: Math.max(0, Math.round(Number(maxSplashHeightPct) || 0)),
         savedAt: new Date().toISOString(),
       };
     },
@@ -220,6 +282,9 @@ export function cloudPayload(payload) {
     samples: payload.samples || [],
     events: Array.isArray(payload.events) ? payload.events.slice(0, 64) : [],
     durationMs: Math.max(0, Math.round(Number(payload.durationMs) || 0)),
+    sampleSpanMs: Math.max(0, Math.round(Number(payload.sampleSpanMs) || 0)),
+    splashHits: Math.max(0, Math.round(Number(payload.splashHits) || 0)),
+    maxSplashHeightPct: Math.max(0, Math.round(Number(payload.maxSplashHeightPct) || 0)),
     savedAt: payload.savedAt || new Date().toISOString(),
   };
 }
@@ -255,9 +320,9 @@ export async function submitCloudReplay(payload) {
  * the shared table; otherwise drop. The shared table only replaces its row
  * when the new score is strictly higher.
  */
-export async function finalizeDailyReplay({ recorder, score, rank, standingPosition, breakdown }) {
+export async function finalizeDailyReplay({ recorder, score, rank, standingPosition, breakdown, endElapsed, splashHits, maxSplashHeightPct }) {
   if (!recorder) return { stored: false, reason: 'no_recorder' };
-  const payload = recorder.finish({ score, rank, breakdown });
+  const payload = recorder.finish({ score, rank, breakdown, endElapsed, splashHits, maxSplashHeightPct });
   const isFirst = Number.isFinite(standingPosition) && standingPosition === 1;
   if (!isFirst) {
     recorder.discard();
@@ -304,6 +369,11 @@ export async function fetchCloudReplay(day) {
 
 function isRealReplay(r) {
   return Boolean(r && Array.isArray(r.samples) && r.samples.length && !r.meta?.demo && r.source !== 'demo');
+}
+
+/** v2+ payloads carry a seed + view size so splash / events can be reproduced. */
+export function isFaithfulReplay(r) {
+  return Boolean(isRealReplay(r) && r.v >= 2 && r.meta && Number.isFinite(Number(r.meta.seed)));
 }
 
 /**
@@ -369,6 +439,8 @@ export function hktToday(offset = 0) {
 
 window.__wpReplay = {
   loadReplayForDay,
+  decodeSampleAt,
+  sampleCodecFromPayload,
   getLocalReplay,
   seedLocalReplay,
   buildDemoReplay,
@@ -376,5 +448,10 @@ window.__wpReplay = {
   pruneReplayStore,
   shouldKeepFirstPlaceReplay,
   submitCloudReplay,
+  createRng,
+  freshReplaySeed,
+  isFaithfulReplay,
   REPLAY_CLOUD_WRITE,
+  REPLAY_VERSION,
+  REPLAY_FIXED_DT,
 };

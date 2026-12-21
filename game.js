@@ -7,7 +7,7 @@ import { SoundEngine } from './audio.js?v=20261213plop2';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
 import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261221replay1';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, hktToday } from './replay.js?v=20261221replay1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261221replay2';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -250,6 +250,12 @@ class WellPoopGame {
     this.replayOnDone = null;
     this.replayHideUi = false;
     this._dailyRecorder = null;
+    this._replayRng = null;
+    this._replayRngOrig = null;
+    this._replaySeed = null;
+    this._pendingReplaySeed = null;
+    this._fixedAcc = 0;
+    this._replayHudBottom = null;
     this.tutorialActive = false;
     this.tutorialStep = 'done'; // 'open' | 'push' | 'pinch' | 'done'
     this.tutorialStep3Timer = 0;
@@ -269,6 +275,7 @@ class WellPoopGame {
     this.waterDisplacementPx = 0;
     this.extrudeAccum = 0;
     this.pelletAccum = 0;
+    this.sprayAccum = 0;
     this.turbulenceOffset = 0;
     this.shakeTime = 0;
     this.shakeIntensity = 0;
@@ -2410,6 +2417,21 @@ class WellPoopGame {
   }
 
   setupRound({ title, stoolId, toiletId, waterDepthId, targetGrams, parTime, timeLimit, tip }) {
+    // Faithful daily replay: pin sim RNG before any event rolls.
+    if (!this.replayMode && this.mode === 'daily') {
+      this._installReplayRng(freshReplaySeed());
+    } else if (this.replayMode && this._pendingReplaySeed != null) {
+      this._installReplayRng(this._pendingReplaySeed);
+    } else if (!this.replayMode) {
+      this._restoreReplayRng();
+    }
+    // setupRound itself runs outside update(); bind Math.random for rolls/prepDuration.
+    this._setupRngPrev = null;
+    if (this._replayRng) {
+      this._setupRngPrev = Math.random;
+      Math.random = this._replayRng;
+    }
+
     this.stool = localizeStool(STOOL_TYPES[stoolId]);
     this.toilet = localizeToilet(TOILET_DESIGNS[toiletId]);
     this.waterDepth = localizeDepth(WATER_DEPTHS[waterDepthId]);
@@ -2610,6 +2632,7 @@ class WellPoopGame {
     this.floatingTexts = [];
     this.extrudeAccum = 0;
     this.pelletAccum = 0;
+    this.sprayAccum = 0;
     this.shakeTime = 0;
     this.buttShockTimer = 0;
     this.lastSplashSpawnTime = -1;
@@ -2669,8 +2692,10 @@ class WellPoopGame {
     this.updateHud();
 
     // Start (or skip) daily-challenge input recording for first-place replay.
+    // Seed was installed at the top of setupRound so event rolls are reproducible.
     if (!this.replayMode && this.mode === 'daily') {
       const dayKey = this.dailyChallenge?.dateKey || hktToday(0);
+      const pf0 = this.getPlayfield();
       this._dailyRecorder = createRecorder({
         day: dayKey,
         meta: {
@@ -2681,11 +2706,124 @@ class WellPoopGame {
           parTime: this.parTime,
           timeLimit: this.timeLimit,
           clogRestriction: Boolean(this.dailyChallenge?.clogRestriction),
+          seed: this._replaySeed,
+          viewW: this.width,
+          viewH: this.height,
+          visualHudBottom: pf0.visualHudBottom,
+          rolls: this.snapshotEventRolls(),
         },
       });
+      this._fixedAcc = 0;
     } else if (!this.replayMode) {
       this._dailyRecorder = null;
+      this._restoreReplayRng();
     }
+    if (this._setupRngPrev) {
+      Math.random = this._setupRngPrev;
+      this._setupRngPrev = null;
+    }
+  }
+
+
+  _installReplayRng(seed) {
+    const n = (Number(seed) >>> 0) || 1;
+    this._replaySeed = n;
+    this._replayRng = createRng(n);
+    // Do NOT patch global Math.random here — draw()/audio also call it.
+    // update() binds Math.random to this RNG only for the physics step.
+    this._shieldSoundFromSimRng();
+  }
+
+  _restoreReplayRng() {
+    this._replayRng = null;
+    this._replaySeed = null;
+  }
+
+  _withSimRng(fn) {
+    if (!this._replayRng) return fn();
+    const prev = Math.random;
+    Math.random = this._replayRng;
+    try { return fn(); } finally { Math.random = prev; }
+  }
+
+  _shieldSoundFromSimRng() {
+    if (this._soundRngShielded || !this.sound) return;
+    this._soundRngShielded = true;
+    if (!this._nativeRandom) this._nativeRandom = Math.random.bind(Math);
+    const proto = Object.getPrototypeOf(this.sound);
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      if (key === 'constructor' || typeof this.sound[key] !== 'function') continue;
+      const orig = this.sound[key];
+      const game = this;
+      this.sound[key] = function (...args) {
+        const prev = Math.random;
+        Math.random = game._nativeRandom;
+        try { return orig.apply(this, args); }
+        finally { Math.random = prev; }
+      };
+    }
+  }
+
+  snapshotEventRolls() {
+    return {
+      enoki: Boolean(this.enokiRollActive),
+      corn: Boolean(this.cornRollActive),
+      severeTurb: Boolean(this.severeTurbRoll),
+      severeTurbTriggerPct: this.severeTurbTriggerPct,
+      phone: Boolean(this.phoneRoll),
+      phoneTriggerPct: this.phoneTriggerPct,
+      roach: Boolean(this.roachRoll),
+      roachTriggerPct: this.roachTriggerPct,
+      dragonfruit: Boolean(this.dragonfruitActive),
+      blackout: Boolean(this.blackoutRoll),
+      blackoutTriggerPct: this.blackoutTriggerPct,
+      doorOpen: Boolean(this.doorOpenRoll),
+      doorOpenTriggerPct: this.doorOpenTriggerPct,
+      knock: Boolean(this.knockRoll),
+      knockTriggerPct: this.knockTriggerPct,
+      quake: Boolean(this.quakeRoll),
+      quakeTriggerPct: this.quakeTriggerPct,
+      quakeOmen: Boolean(this.quakeOmenRoll),
+      clogged: Boolean(this.cloggedRoll),
+      prepDuration: this.prepDuration,
+      oceanWavePhase: this.oceanWavePhase,
+    };
+  }
+
+  applyEventRolls(rolls) {
+    if (!rolls || typeof rolls !== 'object') return;
+    if ('enoki' in rolls) this.enokiRollActive = Boolean(rolls.enoki);
+    if ('corn' in rolls) this.cornRollActive = Boolean(rolls.corn);
+    if ('severeTurb' in rolls) this.severeTurbRoll = Boolean(rolls.severeTurb);
+    if ('severeTurbTriggerPct' in rolls) this.severeTurbTriggerPct = Number(rolls.severeTurbTriggerPct) || 0;
+    if ('phone' in rolls) this.phoneRoll = Boolean(rolls.phone);
+    if ('phoneTriggerPct' in rolls) this.phoneTriggerPct = Number(rolls.phoneTriggerPct) || 0;
+    if ('roach' in rolls) this.roachRoll = Boolean(rolls.roach);
+    if ('roachTriggerPct' in rolls) this.roachTriggerPct = Number(rolls.roachTriggerPct) || 0;
+    if ('dragonfruit' in rolls) this.dragonfruitActive = Boolean(rolls.dragonfruit);
+    if ('blackout' in rolls) this.blackoutRoll = Boolean(rolls.blackout);
+    if ('blackoutTriggerPct' in rolls) this.blackoutTriggerPct = Number(rolls.blackoutTriggerPct) || 0;
+    if ('doorOpen' in rolls) this.doorOpenRoll = Boolean(rolls.doorOpen);
+    if ('doorOpenTriggerPct' in rolls) this.doorOpenTriggerPct = Number(rolls.doorOpenTriggerPct) || 0;
+    if ('knock' in rolls) this.knockRoll = Boolean(rolls.knock);
+    if ('knockTriggerPct' in rolls) this.knockTriggerPct = Number(rolls.knockTriggerPct) || 0;
+    if ('quake' in rolls) this.quakeRoll = Boolean(rolls.quake);
+    if ('quakeTriggerPct' in rolls) this.quakeTriggerPct = Number(rolls.quakeTriggerPct) || 0;
+    if ('quakeOmen' in rolls) this.quakeOmenRoll = Boolean(rolls.quakeOmen);
+    if ('clogged' in rolls) this.cloggedRoll = Boolean(rolls.clogged);
+    if ('prepDuration' in rolls && Number.isFinite(Number(rolls.prepDuration))) {
+      this.prepDuration = Number(rolls.prepDuration);
+      this.prepReadyDuration = this.prepDuration * 0.52;
+      this.prepSetDuration = this.prepDuration - this.prepReadyDuration;
+    }
+    if ('oceanWavePhase' in rolls && Number.isFinite(Number(rolls.oceanWavePhase))) {
+      this.oceanWavePhase = Number(rolls.oceanWavePhase);
+    }
+  }
+
+  _recordGameEvent(type, extra = {}) {
+    if (!this._dailyRecorder || this.replayMode) return;
+    try { this._dailyRecorder.event(type, this.elapsed || 0, extra); } catch (_) {}
   }
 
   // ---- Geometry Helpers ----
@@ -2699,9 +2837,14 @@ class WellPoopGame {
     const hudRect = (this.dom.hud && !this.dom.hud.classList.contains('hidden'))
       ? this.dom.hud.getBoundingClientRect()
       : null;
-    const visualHudBottom = hudRect && hudRect.bottom > 80
-      ? Math.min(this.height * 0.34, Math.ceil(hudRect.bottom))
-      : Math.max(158, hudBottom + 36);
+    let visualHudBottom;
+    if (this.replayMode && Number.isFinite(this._replayHudBottom)) {
+      visualHudBottom = this._replayHudBottom;
+    } else if (hudRect && hudRect.bottom > 80) {
+      visualHudBottom = Math.min(this.height * 0.34, Math.ceil(hudRect.bottom));
+    } else {
+      visualHudBottom = Math.max(158, hudBottom + 36);
+    }
     const availH = Math.max(360, this.height - hudBottom - 16);
     // Lock height relative to bowlWidth so the cutaway toilet keeps real proportions:
     // at 2.02 the bowl was stretched ~1.7x vertically, making the seat-to-floor gap
@@ -2845,7 +2988,24 @@ class WellPoopGame {
   // ---- Main Simulation Step ----
   update(dt) {
     if (this.state !== 'playing') return;
+    // Seeded daily record/replay: bind Math.random only inside the sim step so
+    // canvas shake / audio noise buffers do not desync splash physics.
+    let ret;
+    if (this._replayRng && (this.replayMode || this._dailyRecorder)) {
+      ret = this._withSimRng(() => this._updatePlaying(dt));
+    } else {
+      ret = this._updatePlaying(dt);
+    }
+    if (this._replayFinishAfterStep && this.replayMode) {
+      this._replayFinishAfterStep = false;
+      // A leftover flag from the previous replay must not end the next one
+      // during READY, before the recorded run has started.
+      if (this.prepPhase === 'active') this._finishReplayRound();
+    }
+    return ret;
+  }
 
+  _updatePlaying(dt) {
     const pf = this.getPlayfield();
 
     // Smoothly animate standing up, lid, bidet wand, bucket pour & plunger during ritual / flushing
@@ -2878,6 +3038,10 @@ class WellPoopGame {
     // ---- POST-POOP FINISHING RITUAL (Optional Bidet -> Wipe -> Stand Up -> Close Lid -> Flush!) ----
     // Main speedrun timer (this.elapsed) is already locked so player can admire their work & finish cleanly!
     if (this.ritualPhase !== 'poop') {
+      if (this.replayMode) {
+        this._finishReplayRound();
+        return;
+      }
       this.aperture += (0 - this.aperture) * Math.min(1, dt * 14);
       this.force += (0 - this.force) * Math.min(1, dt * 14);
       this.strain = Math.max(0, this.strain - 40 * dt);
@@ -2899,18 +3063,52 @@ class WellPoopGame {
 
     // ---- POOPING PHASE ----
     // Replay playback: drive levers from the stored first-place sample; ignore live input.
+    // Record the smoothed lever state at the first playing step, so a replay can
+    // start from the same opening/force even if the player moved them during READY.
+    if (!this.replayMode && this._dailyRecorder && this._dailyRecorder.meta
+        && this.prepPhase === 'active' && this.ritualPhase === 'poop'
+        && this._dailyRecorder.meta.startAperture === undefined) {
+      this._dailyRecorder.meta.startAperture = this.aperture;
+      this._dailyRecorder.meta.startForce = this.force;
+    }
     if (this.replayMode && this.replayPayload) {
       this.keys.w = this.keys.s = this.keys.up = this.keys.down = false;
-      this.replayClock += dt;
-      const sample = decodeSampleAt(this.replayPayload.samples, this.replayClock);
-      this.targetAperture = sample.a;
-      this.targetForce = sample.f;
-      const dur = (this.replayPayload.durationMs || 0) / 1000;
-      if ((dur > 0 && this.replayClock >= dur + 0.35) || (this.remainingGrams <= 0 && this.replayClock > 2)) {
-        if (this.ritualPhase === 'poop' && !this.flushing) {
-          this._finishReplayRound();
-          return;
+      if (this.prepPhase === 'active' && !this._replayStartLeversApplied) {
+        this._replayStartLeversApplied = true;
+        const m = this.replayPayload.meta || {};
+        if (Number.isFinite(Number(m.startAperture)) && m.startAperture !== null) this.aperture = Number(m.startAperture);
+        if (Number.isFinite(Number(m.startForce)) && m.startForce !== null) this.force = Number(m.startForce);
+      }
+      // Samples are keyed to this.elapsed, which only advances after START.
+      // Do not advance the replay clock during READY prep.
+      if (this.prepPhase === 'active') {
+        // Samples are timestamped with elapsed at the START of the recorded step
+        // (push happens before elapsed += dt). Apply that control, then advance.
+        const codec = sampleCodecFromPayload(this.replayPayload);
+        const sample = decodeSampleAt(this.replayPayload.samples, this.replayClock, codec);
+        this.targetAperture = sample.a;
+        this.targetForce = sample.f;
+        this.replayClock += dt;
+        const dur = (this.replayPayload.durationMs || 0) / 1000;
+        const faithful = Number(this.replayPayload.v) >= 2;
+        // v2: end exactly when the original speedrun timer locked.
+        // v1: keep a short settle cushion because physics may lag the samples.
+        const endAt = dur > 0 ? (faithful ? dur : dur + 0.35) : 0;
+        if (!faithful && ((endAt > 0 && this.replayClock + 1e-6 >= endAt) || (this.remainingGrams <= 0 && this.replayClock > 2))) {
+          if (this.ritualPhase === 'poop' && !this.flushing) {
+            this._finishReplayRound();
+            return;
+          }
         }
+        // durationMs is rounded to the nearest millisecond, so a frame time such as
+        // 298/60 = 4.9666...s is stored as 4967. Allow half a millisecond so playback
+        // stops on the recorded end frame instead of running one extra 1/60s step.
+        if (faithful && endAt > 0 && this.replayClock + 0.00051 >= endAt) {
+          this._replayFinishAfterStep = true;
+        }
+      } else {
+        this.targetAperture = 0;
+        this.targetForce = 0;
       }
     }
 
@@ -2938,7 +3136,9 @@ class WellPoopGame {
     this.force += (this.targetForce - this.force) * Math.min(1, dt * 16);
 
     if (!this.replayMode && this._dailyRecorder && this.mode === 'daily' && this.prepPhase === 'active') {
-      this._dailyRecorder.push(this.elapsed, this.targetAperture, this.targetForce);
+      // Align to the fixed physics grid so encode/decode stay exact at 60Hz.
+      const tickT = Math.round(this.elapsed * 60) / 60;
+      this._dailyRecorder.push(tickT, this.targetAperture, this.targetForce);
     }
 
     // ---- OPENING READY -> START COUNTDOWN (Pull trousers down + sit/squat down!) ----
@@ -3153,6 +3353,7 @@ class WellPoopGame {
     // 1. Airplane Severe Turbulence (tr("飛機突遇劇烈氣流・扣好安全帶!"))
     if (this.severeTurbRoll && !this.severeTurbTriggered && progress >= this.severeTurbTriggerPct) {
       this.severeTurbTriggered = true;
+      this._recordGameEvent('event_severe_turb');
       this.severeTurbTimer = 3.4;
       this.sound.playCabinChime();
       this.triggerShake(3.4, 7.5);
@@ -3184,6 +3385,7 @@ class WellPoopGame {
     // 2. Phone Slipping Toward Toilet Quick-Save Event (tr("電話差啲跌落馬桶!"))
     if (this.phoneRoll && this.phoneState === 'idle' && progress >= this.phoneTriggerPct) {
       this.phoneState = 'falling';
+      this._recordGameEvent('event_phone');
       this.phoneTimer = 2.25;
       this.phoneX = pf.toX(0.68);
       this.phoneY = pf.toY(0.28);
@@ -3218,6 +3420,7 @@ class WellPoopGame {
     // 3. Interactive Bathroom Cockroach (tr("廁所小強路過！快撳 ?! 拍死佢！"))
     if (this.roachRoll && !this.roachTriggered && progress >= this.roachTriggerPct) {
       this.roachTriggered = true;
+      this._recordGameEvent('event_roach');
       this.roachActive = true;
       this.roachState = 'entering';
       this.roachOutcome = 'none';
@@ -3272,6 +3475,7 @@ class WellPoopGame {
     // 4. Sudden Power Blackout (tr("突然停電！"))
     if (this.blackoutRoll && !this.blackoutTriggered && progress >= this.blackoutTriggerPct) {
       this.blackoutTriggered = true;
+      this._recordGameEvent('event_blackout');
       this.blackoutTimer = 3.5;
       this.sound.playPowerOut();
       this.triggerShake(0.2, 4);
@@ -3288,6 +3492,7 @@ class WellPoopGame {
     // 5. Someone Suddenly Opens the Door (tr("有人突襲開門！"))
     if (this.doorOpenRoll && this.doorOpenState === 'idle' && progress >= this.doorOpenTriggerPct) {
       this.doorOpenState = 'open';
+      this._recordGameEvent('event_door_open');
       this.doorOpenTimer = 2.25;
       this.sound.playNoPaperAlarm();
       this.triggerShake(0.25, 5);
@@ -3310,6 +3515,7 @@ class WellPoopGame {
     // 6. Impatient Door Knocking (tr("有人係咁敲門催促！"))
     if (this.knockRoll && !this.knockTriggered && progress >= this.knockTriggerPct) {
       this.knockTriggered = true;
+      this._recordGameEvent('event_knock');
       this.knockTimer = 3.0;
       this.sound.playDoorKnock();
       this.triggerShake(0.35, 4.5);
@@ -3352,6 +3558,7 @@ class WellPoopGame {
       : (progress >= this.quakeTriggerPct);
     if (this.quakeRoll && !this.quakeTriggered && shouldFireQuake) {
       this.quakeTriggered = true;
+      this._recordGameEvent('event_quake');
       this.quakeTimer = 3.3;
       this.sound.playEarthquake();
       this.triggerShake(3.3, 9.0);
@@ -3554,6 +3761,17 @@ class WellPoopGame {
 
   enterRitualPhase(reason) {
     if (this.ritualPhase !== 'poop') return;
+    // First-place TV replay ends with the recorded run; do not continue into wipe/flush.
+    if (this.replayMode) {
+      const dur = (this.replayPayload?.durationMs || 0) / 1000;
+      const faithful = Number(this.replayPayload?.v) >= 2;
+      // Keep simulating until the recorded end time so late lever moves / splash still play.
+      if (faithful && dur > 0 && this.replayClock + 0.00051 < dur) {
+        return;
+      }
+      this._finishReplayRound();
+      return;
+    }
     if (this.activePiece) this.detachActivePiece(false);
     this.finishReason = reason;
     this.wipesDone = 0;
@@ -4562,6 +4780,7 @@ class WellPoopGame {
           ];
           if (!this.dragonfruitAnnounced && this.activePiece.nodes.length >= 2) {
             this.dragonfruitAnnounced = true;
+      this._recordGameEvent('event_dragonfruit');
             this.sound.playNoPaperAlarm();
             this.addFloatingText(pf.nozzleX, pf.nozzleY + 18, tr('😱 點解係紅色？！……噢，食咗紅肉火龍果！'), '#BE185D');
           }
@@ -5419,6 +5638,12 @@ class WellPoopGame {
         if (this.elapsed - (this.lastButtHitTime || -1) >= 0.35) {
           this.lastButtHitTime = this.elapsed;
           this.splashHits++;
+          this._recordGameEvent('splash_hit', {
+            hits: this.splashHits,
+            jet: Boolean(d.isJet),
+            x: Math.round(d.x),
+            y: Math.round(d.y),
+          });
           const dmg = d.isJet ? 34 : 24;
           this.totalSplashDamage += dmg;
           this.dryness = Math.max(0, 100 - this.totalSplashDamage);
@@ -5930,20 +6155,34 @@ class WellPoopGame {
           });
           const recorder = this._dailyRecorder;
           this._dailyRecorder = null;
+          // Restore Math.random before leaderboard nickname / other UI randomness.
+          this._restoreReplayRng();
           Promise.resolve(submitPromise).then(async () => {
             try {
               const standing = await window.__wpLeaderboard.fetchMyStanding(dayKey);
               let breakdown = null;
               try { breakdown = this.snapshotScoreBreakdown(sc); } catch (_) {}
+              // Post-poop scoring flags (no-paper +66, no-water +75, clog) can change
+              // after the recorded end. Store them so replay scoring can reproduce them.
+              try {
+                if (recorder && recorder.meta) {
+                  recorder.meta.scoreFlags = this.snapshotScoreFlags();
+                }
+              } catch (_) {}
               await finalizeDailyReplay({
                 recorder,
                 score: sc.total,
                 rank: sc.rank,
                 standingPosition: standing?.position,
                 breakdown,
+                endElapsed: this.elapsed,
+                splashHits: this.splashHits,
+                maxSplashHeightPct: this.maxSplashHeightPct,
               });
+              this._restoreReplayRng();
             } catch (_) {
               try { recorder?.discard(); } catch (_) {}
+              this._restoreReplayRng();
             }
           });
           if (lbLine) {
@@ -5985,6 +6224,7 @@ class WellPoopGame {
     if (this._dailyRecorder) {
       try { this._dailyRecorder.discard(); } catch (_) {}
       this._dailyRecorder = null;
+      this._restoreReplayRng();
     }
     // Sync ripEntryCount with final mass-validated substantial Rip Entries for VS card & share links
     this.ripEntryCount = sc.validRipCount;
@@ -12015,13 +12255,26 @@ class WellPoopGame {
     if (!payload?.samples?.length) return false;
     this.stopDailyReplay({ silent: true });
     this.replayMode = true;
+    this._replayFinishAfterStep = false;
+    this._replayStartLeversApplied = false;
     this.replayPayload = payload;
     this.replayClock = 0;
     this.replayOnDone = typeof onDone === 'function' ? onDone : null;
     this.replayHideUi = hideHud;
     this._dailyRecorder = null;
     this.incomingChallenge = null;
-    if (!this.replayViewSize) {
+    this._fixedAcc = 0;
+    const meta = payload.meta || {};
+    const faithful = Number(payload.v) >= 2 && Number.isFinite(Number(meta.seed));
+    this._pendingReplaySeed = faithful ? (Number(meta.seed) >>> 0) : null;
+    this._replayHudBottom = Number.isFinite(Number(meta.visualHudBottom))
+      ? Number(meta.visualHudBottom)
+      : null;
+    // Prefer the recorded gameplay canvas size so physics matches the original run.
+    if (Number.isFinite(Number(meta.viewW)) && Number.isFinite(Number(meta.viewH))
+        && meta.viewW > 0 && meta.viewH > 0) {
+      this.replayViewSize = { w: Number(meta.viewW), h: Number(meta.viewH) };
+    } else if (!this.replayViewSize) {
       const shell = document.getElementById('app-shell');
       const r = shell ? shell.getBoundingClientRect() : null;
       this.replayViewSize = r && r.width > 0 && r.height > 0
@@ -12030,7 +12283,6 @@ class WellPoopGame {
     }
     this.challengeDismissed = true;
     this.mode = 'daily';
-    const meta = payload.meta || {};
     const stoolId = meta.stoolId || this.dailyChallenge?.stool;
     const toiletId = meta.toiletId || this.dailyChallenge?.toilet;
     const waterDepthId = meta.waterDepthId || this.dailyChallenge?.waterDepth;
@@ -12044,18 +12296,26 @@ class WellPoopGame {
       timeLimit: meta.timeLimit || this.dailyChallenge?.timeLimit || 45,
       tip: i18nT('tv.replayTip'),
     });
-    this.enokiRollActive = false;
-    this.cornRollActive = false;
-    this.severeTurbRoll = false;
-    this.phoneRoll = false;
-    this.roachRoll = false;
-    this.dragonfruitActive = false;
-    this.blackoutRoll = false;
-    this.doorOpenRoll = false;
-    this.knockRoll = false;
-    this.quakeRoll = false;
-    this.quakeOmenRoll = false;
-    this.cloggedRoll = false;
+    this._pendingReplaySeed = null;
+    if (faithful) {
+      // Seed already reproduced the rolls inside setupRound. Keep them.
+      // Re-assert stored rolls without touching Math.random again.
+      if (meta.rolls) this.applyEventRolls(meta.rolls);
+    } else {
+      // Legacy v1 payloads cannot reconstruct splash/events — keep old safe behaviour.
+      this.enokiRollActive = false;
+      this.cornRollActive = false;
+      this.severeTurbRoll = false;
+      this.phoneRoll = false;
+      this.roachRoll = false;
+      this.dragonfruitActive = false;
+      this.blackoutRoll = false;
+      this.doorOpenRoll = false;
+      this.knockRoll = false;
+      this.quakeRoll = false;
+      this.quakeOmenRoll = false;
+      this.cloggedRoll = false;
+    }
     this.pendingTutorialStart = false;
     this.tutorialActive = false;
     this.forceTutorialNextRound = false;
@@ -12077,6 +12337,10 @@ class WellPoopGame {
     this.replayPayload = null;
     this.replayClock = 0;
     this.replayOnDone = null;
+    this._replayHudBottom = null;
+    this._pendingReplaySeed = null;
+    this._fixedAcc = 0;
+    this._restoreReplayRng();
     if (this.replayHideUi) this.replayHideUi = false;
     if (was && !silent) {
       this.state = 'menu';
@@ -12127,26 +12391,107 @@ class WellPoopGame {
     };
   }
 
+  snapshotScoreFlags() {
+    return {
+      noPaper: Boolean(this.noPaperTriggered),
+      noPaperChoice: this.noPaperChoice || null,
+      noWater: Boolean(this.noWaterTriggered),
+      clogged: Boolean(this.cloggedTriggered),
+      clogPumpsDone: this.clogPumpsDone || 0,
+      deterministicClog: Boolean(this.deterministicClog),
+      phone: this.phoneState || 'idle',
+      door: this.doorOpenState || 'idle',
+      knock: Boolean(this.knockTriggered),
+    };
+  }
+
+  applyRecordedScoreFlags(payload) {
+    const flags = payload?.meta?.scoreFlags;
+    if (flags && typeof flags === 'object') {
+      if (flags.noPaper) this.noPaperTriggered = true;
+      if (flags.noPaperChoice) this.noPaperChoice = flags.noPaperChoice;
+      if (flags.noWater) this.noWaterTriggered = true;
+      if (flags.clogged) this.cloggedTriggered = true;
+      if (Number.isFinite(Number(flags.clogPumpsDone))) this.clogPumpsDone = Number(flags.clogPumpsDone);
+      if (typeof flags.deterministicClog === 'boolean') this.deterministicClog = flags.deterministicClog;
+      if (flags.phone === 'caught' || flags.phone === 'floor' || flags.phone === 'falling') this.phoneState = flags.phone;
+      if (flags.door === 'kicked' || flags.door === 'escaped' || flags.door === 'open') this.doorOpenState = flags.door;
+      if (flags.knock) this.knockTriggered = true;
+      return 'stored';
+    }
+    // Older v2 payloads stored the result breakdown but not the post-round flags.
+    // The no-paper roll happens after the poop phase, so replay never sees it.
+    // If the stored result egg bonus is exactly 66 above the replay's own egg bonus,
+    // and neither knock nor no-paper is already set, that difference is the no-paper +66.
+    const stored = payload?.breakdown;
+    if (!stored || !Number.isFinite(Number(stored.eggBonusPts))) return 'none';
+    let live = null;
+    try { live = this.snapshotScoreBreakdown(); } catch (_) { return 'none'; }
+    const diff = Math.round(Number(stored.eggBonusPts) || 0) - Math.round(Number(live.eggBonusPts) || 0);
+    if (diff === 66 && !this.noPaperTriggered && !this.knockTriggered) {
+      this.noPaperTriggered = true;
+      return 'inferred-no-paper';
+    }
+    if (diff === 75 && !this.noWaterTriggered) {
+      this.noWaterTriggered = true;
+      return 'inferred-no-water';
+    }
+    if (diff === 44 && this.phoneState === 'falling') {
+      this.phoneState = 'floor';
+      return 'inferred-phone-floor';
+    }
+    return 'none';
+  }
+
   _finishReplayRound() {
     if (!this.replayMode) return;
+    this._replayFinishAfterStep = false;
     this.flushing = false;
     this.ritualPhase = 'poop';
     const done = this.replayOnDone;
-    let breakdown = null;
-    try { breakdown = this.snapshotScoreBreakdown(); } catch (_) {}
-    const score = breakdown?.total ?? this.replayPayload?.score ?? 0;
-    const rank = breakdown?.rank ?? this.replayPayload?.rank ?? 'F';
+    const payload = this.replayPayload;
+    const faithful = Number(payload?.v) >= 2 && Number.isFinite(Number(payload?.meta?.seed));
+    let scoreFlagSource = 'none';
+    if (faithful) {
+      try { scoreFlagSource = this.applyRecordedScoreFlags(payload); } catch (_) {}
+    }
+    let live = null;
+    try { live = this.snapshotScoreBreakdown(); } catch (_) {}
+    // Show the score the replay itself computed. Do not replace it with payload.score.
+    const breakdown = live;
+    const score = live?.total ?? payload?.score ?? 0;
+    const rank = live?.rank ?? payload?.rank ?? 'F';
+    const liveSplash = this.splashHits;
     this.state = 'result';
     if (this.dom.hud) this.dom.hud.classList.add('hidden');
     this.stopDailyReplay({ silent: true });
-    try { if (typeof done === 'function') done({ score, rank, breakdown }); } catch (_) {}
+    try {
+      if (typeof done === 'function') {
+        done({ score, rank, breakdown, live, liveSplash, faithful, scoreFlagSource, storedScore: payload?.score ?? null });
+      }
+    } catch (_) {}
   }
 
   loop(now) {
-    const dt = Math.min(0.05, (now - (this.lastFrameTime || now)) / 1000);
+    const realDt = Math.min(0.05, (now - (this.lastFrameTime || now)) / 1000);
     this.lastFrameTime = now;
 
-    this.update(dt);
+    // Daily record + first-place replay: fixed 60Hz physics so splash / events match.
+    const faithful =
+      this.state === 'playing' &&
+      (this.replayMode || Boolean(this._dailyRecorder));
+    if (faithful) {
+      const STEP = (typeof REPLAY_FIXED_DT === 'number' && REPLAY_FIXED_DT > 0) ? REPLAY_FIXED_DT : (1 / 60);
+      this._fixedAcc = (this._fixedAcc || 0) + realDt;
+      let steps = 0;
+      while (this._fixedAcc >= STEP && steps < 8) {
+        this.update(STEP);
+        this._fixedAcc -= STEP;
+        steps += 1;
+      }
+    } else {
+      this.update(realDt);
+    }
     this.draw();
 
     this.rafId = requestAnimationFrame((t) => this.loop(t));
