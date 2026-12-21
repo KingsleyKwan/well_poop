@@ -995,6 +995,16 @@ class DailyReviewTV {
     this.root.classList.add('hidden');
     if (this._onKey) window.removeEventListener('keydown', this._onKey);
     this.root.setAttribute('data-tv-on', '0');
+    // restoreReplayCanvas hides the menu so it stays behind the TV.
+    // After the TV closes, show the menu again or the page is only the blank grid.
+    try {
+      const game = window.__wpGame || window.wellPoopGame;
+      if (game) {
+        game.state = 'menu';
+        if (game.dom?.menuScreen) game.dom.menuScreen.classList.remove('hidden');
+        if (game.dom?.hud) game.dom.hud.classList.add('hidden');
+      }
+    } catch (_) {}
   }
 }
 
