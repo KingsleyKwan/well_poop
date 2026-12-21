@@ -42,6 +42,11 @@ const UI_STRINGS = {
     altBtnSaveImg: '⬇️ 儲存圖片',
     altHintTouch: '或者長按上面張預覽圖儲存／分享',
     altHintMouse: '亦可以喺上面張預覽圖撳右鍵複製圖片',
+    cmBadge: '📺 廣告時間',
+    cmShareBtn: '📤 分享',
+    cmSaveBtn: '⬇️ 存圖',
+    cmCopied: '✅ 已複製文字＋網址',
+    cmHint: '按任意處關電視（或撳分享）',
     cats: {
       science: { label: '🔬 科學冷知識', bg: '#E0F2FE', fg: '#0369A1', accent: '#0284C7' },
       history: { label: '🏛️ 廁所歷史', bg: '#FEF3C7', fg: '#B45309', accent: '#D97706' },
@@ -80,6 +85,11 @@ const UI_STRINGS = {
     altBtnSaveImg: '⬇️ 画像を保存',
     altHintTouch: '上のプレビュー画像を長押しして保存・シェアもできます',
     altHintMouse: '上のプレビュー画像を右クリックしてコピーもできます',
+    cmBadge: '📺 CMタイム',
+    cmShareBtn: '📤 シェア',
+    cmSaveBtn: '⬇️ 保存',
+    cmCopied: '✅ 文章＋URLコピー済',
+    cmHint: 'タップでテレビを消す（またはシェア）',
     cats: {
       science: { label: '🔬 科学トリビア', bg: '#E0F2FE', fg: '#0369A1', accent: '#0284C7' },
       history: { label: '🏛️ トイレの歴史', bg: '#FEF3C7', fg: '#B45309', accent: '#D97706' },
@@ -118,6 +128,11 @@ const UI_STRINGS = {
     altBtnSaveImg: '⬇️ Save PNG',
     altHintTouch: 'Or long-press the card preview above to save or share.',
     altHintMouse: 'Or right-click the card preview above to copy the image.',
+    cmBadge: '📺 AD BREAK',
+    cmShareBtn: '📤 Share',
+    cmSaveBtn: '⬇️ PNG',
+    cmCopied: '✅ Text & URL copied',
+    cmHint: 'Tap anywhere to turn off TV (or Share)',
     cats: {
       science: { label: '🔬 Poop Science', bg: '#E0F2FE', fg: '#0369A1', accent: '#0284C7' },
       history: { label: '🏛️ Toilet History', bg: '#FEF3C7', fg: '#B45309', accent: '#D97706' },
@@ -144,7 +159,7 @@ function getGameShareUrl() {
   return `${GAME_URL_BASE}?lang=${encodeURIComponent(loc)}`;
 }
 
-function isBlockedAutoOpenContext() {
+export function isBlockedAutoOpenContext() {
   try {
     const path = String(window.location.pathname || '');
     const search = String(window.location.search || '');
@@ -160,6 +175,35 @@ function isBlockedAutoOpenContext() {
     if (/(?:access_token|refresh_token|type=magiclink|type=recovery)=/i.test(hash)) return true;
   } catch (_) {}
   return false;
+}
+
+const DAILY_REVIEW_SEEN_KEY = 'well_poop_daily_review_seen_v1';
+
+function hktTodayKey() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Hong_Kong',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch (_) {
+    const d = new Date(Date.now() + 8 * 3600 * 1000);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  }
+}
+
+function willDailyReviewRun() {
+  try {
+    const tvRoot = document.getElementById('daily-review-tv');
+    if (!tvRoot || !tvRoot.querySelector('.tv-stage')) return false;
+    const params = new URLSearchParams(window.location.search || '');
+    if (params.get('dailyReview') === '1' || params.get('tv') === '1') return true;
+    if (isBlockedAutoOpenContext()) return false;
+    return localStorage.getItem(DAILY_REVIEW_SEEN_KEY) !== hktTodayKey();
+  } catch (_) {
+    return false;
+  }
 }
 
 function loadSeenIds() {
@@ -2090,8 +2134,9 @@ class TriviaController {
       }
     });
 
-    // Show on every normal game open
-    if (!isBlockedAutoOpenContext()) {
+    // Show standalone trivia modal on normal opens when Daily Review TV is not airing
+    // (when TV airs, trivia plays inside the TV as an ad break right before sign-off!)
+    if (!isBlockedAutoOpenContext() && !willDailyReviewRun()) {
       // Wait a tick so initial locale & layout settle cleanly
       setTimeout(() => this.open(), 40);
     }
@@ -2403,6 +2448,159 @@ class TriviaController {
     this.elAlt.classList.remove('hidden');
     try { this.elAlt.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
   }
+}
+
+// ---- TV Commercial Break Exports (for daily-review.js) ----
+
+let _tvShareCache = { key: null, file: null, dataUrl: null };
+let _tvProbeFile = null;
+
+export function pickTriviaForTv() {
+  return pickNextTrivia(null);
+}
+
+export function getTriviaTvData(item) {
+  if (!item) return null;
+  const u = ui();
+  const loc = locKey();
+  const content = item[loc] || item['zh-HK'];
+  const catStyle = u.cats[item.cat] || u.cats.science;
+  // Pre-build 1080x1080 share PNG ahead of tap so navigator.share() keeps click activation
+  setTimeout(() => {
+    try { prepareTvShareAsset(item); } catch (_) {}
+  }, 30);
+  return {
+    num: item.num,
+    total: TRIVIA_BANK.length,
+    numLabel: `#${String(item.num).padStart(2, '0')}/${TRIVIA_BANK.length}`,
+    cmBadge: u.cmBadge,
+    badge: u.badge,
+    catLabel: catStyle.label,
+    catBg: catStyle.bg,
+    catFg: catStyle.fg,
+    catAccent: catStyle.accent,
+    title: content.title,
+    body: content.body,
+    artUrl: buildArtBannerDataUrl(item),
+    shareBtn: u.cmShareBtn,
+    saveBtn: u.cmSaveBtn,
+    hint: u.cmHint,
+  };
+}
+
+function buildItemShareText(item) {
+  if (!item) return '';
+  const u = ui();
+  const loc = locKey();
+  const content = item[loc] || item['zh-HK'];
+  return `${u.sharePrefix}${content.title}\n${content.body}\n\n${u.shareInvite}\n${getGameShareUrl()}`;
+}
+
+function prepareTvShareAsset(item) {
+  if (!item) return null;
+  const key = `${item.id}|${locKey()}|${mascotReady ? 'm1' : 'm0'}`;
+  if (_tvShareCache.file && _tvShareCache.key === key) return _tvShareCache;
+  try {
+    const canvas = buildShareCardCanvas(item);
+    const { file, dataUrl } = canvasToPngFileSync(canvas, `well-poop-trivia-${item.id}.png`);
+    _tvShareCache = { key, file, dataUrl };
+    return _tvShareCache;
+  } catch (_) {
+    return null;
+  }
+}
+
+function copyTextFallback(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => false);
+    }
+  } catch (_) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return Promise.resolve(Boolean(ok));
+  } catch (_) {
+    return Promise.resolve(false);
+  }
+}
+
+export function downloadTriviaPng(item) {
+  const asset = prepareTvShareAsset(item);
+  if (!asset || !asset.file) return false;
+  try {
+    const url = URL.createObjectURL(asset.file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = asset.file.name || 'well-poop-trivia.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+export function shareTriviaFromTv(item, { onStatus, onFallback } = {}) {
+  if (!item) return;
+  const u = ui();
+  const shareText = buildItemShareText(item);
+  const asset = prepareTvShareAsset(item);
+  const file = asset ? asset.file : null;
+  const report = (msg) => { try { if (typeof onStatus === 'function') onStatus(msg); } catch (_) {} };
+  const fallback = () => {
+    copyTextFallback(shareText).then((ok) => {
+      report(ok ? u.cmCopied : u.copyFailed);
+      try { if (typeof onFallback === 'function') onFallback(); } catch (_) {}
+    });
+  };
+
+  let canFiles = false;
+  try {
+    if (file && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+      if (!_tvProbeFile) {
+        _tvProbeFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'trivia.png', { type: 'image/png' });
+      }
+      canFiles = Boolean(navigator.canShare({ files: [_tvProbeFile] }));
+    }
+  } catch (_) {
+    canFiles = false;
+  }
+
+  if (canFiles && file) {
+    let withText = false;
+    try { withText = Boolean(shareText) && navigator.canShare({ files: [file], text: shareText }); } catch (_) { withText = false; }
+    const payload = withText
+      ? { files: [file], title: u.shareTitle, text: shareText }
+      : { files: [file], title: u.shareTitle };
+    let p;
+    try { p = navigator.share(payload); } catch (err) { p = Promise.reject(err); }
+    p.then(() => {
+      if (withText) {
+        report(u.sharedBoth);
+      } else {
+        report(u.sharedImgOnly);
+        copyTextFallback(shareText).then((copied) => {
+          if (copied) report(u.sharedImgCopied);
+        });
+      }
+    }).catch((err) => {
+      if (err && err.name === 'AbortError') return;
+      fallback();
+    });
+    return;
+  }
+
+  fallback();
 }
 
 function initTrivia() {

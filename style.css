@@ -4460,3 +4460,165 @@ html[lang="ja"] .hud-title {
   line-height: 1.25;
   padding: 8px 12px;
 }
+
+/* TV Commercial Break — Toilet Trivia Ad inside Daily Review TV */
+.tv-cm-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(6px, 2.8cqh, 11px) clamp(8px, 3cqw, 13px);
+  background: linear-gradient(180deg, #FFFDF7 0%, #FEF3C7 100%);
+  animation: tvPop 0.28s ease;
+  gap: clamp(4px, 1.8cqh, 8px);
+}
+.tv-cm-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.tv-cm-live {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: clamp(9px, 3.3cqh, 11.5px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.3);
+}
+.tv-cm-cat {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: clamp(8.5px, 3.1cqh, 11px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.tv-cm-num {
+  margin-left: auto;
+  font-size: clamp(9px, 3.2cqh, 11.5px);
+  font-weight: 900;
+  color: #92400E;
+  white-space: nowrap;
+}
+.tv-cm-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1.8cqh, 7px);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.5px solid #E7D5B8;
+  border-radius: 12px;
+  padding: clamp(5px, 2cqh, 8px) clamp(7px, 2.6cqw, 10px);
+  overflow: hidden;
+}
+.tv-cm-art {
+  width: 100%;
+  height: 36cqh;
+  min-height: 58px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1.5px solid #EADBC6;
+  flex-shrink: 0;
+  background: #FEF3C7;
+}
+.tv-cm-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tv-cm-copy {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.tv-cm-title {
+  font-size: clamp(11px, 4.4cqh, 15px);
+  font-weight: 900;
+  line-height: 1.25;
+  color: #1C1917;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-cm-body {
+  font-size: clamp(9.5px, 3.6cqh, 12.5px);
+  font-weight: 600;
+  line-height: 1.38;
+  color: #44403C;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-cm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+  background: #292524;
+  color: #FEF3C7;
+  border-radius: 9px;
+  padding: 4px 7px;
+}
+.tv-cm-brand {
+  font-size: clamp(9.5px, 3.4cqh, 12px);
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-cm-status {
+  font-size: clamp(9px, 3.2cqh, 11.5px);
+  font-weight: 800;
+  color: #86EFAC;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-cm-status.hidden,
+.tv-cm-brand.hidden,
+.tv-cm-btn.hidden {
+  display: none;
+}
+.tv-cm-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.tv-cm-btn {
+  border: 0;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: clamp(9.5px, 3.4cqh, 12px);
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease;
+}
+.tv-cm-btn:active { transform: scale(0.95); }
+.tv-cm-share {
+  background: linear-gradient(135deg, #0284C7, #0EA5E9);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+}
+.tv-cm-save {
+  background: #F59E0B;
+  color: #FFFFFF;
+}
+

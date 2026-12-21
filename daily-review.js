@@ -3,6 +3,13 @@ import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?
 import { CLOUD_CONFIG } from './cloud-config.js';
 import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261217hkt';
 import { getPollWeek } from './poll.js?v=20261221replay1';
+import {
+  isBlockedAutoOpenContext,
+  pickTriviaForTv,
+  getTriviaTvData,
+  shareTriviaFromTv,
+  downloadTriviaPng,
+} from './trivia.js?v=20261221tvad1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
@@ -314,6 +321,8 @@ class DailyReviewTV {
     if (!this.root || !this.root.querySelector('.tv-stage')) return;
     const today = hktDateString(0);
     const force = shouldForceShow();
+    // Never hijack incoming friend challenge links or OAuth callbacks
+    if (!force && isBlockedAutoOpenContext()) return;
     if (!force && alreadySeenToday(today)) return;
 
     this.includeFriday = isFridayHkt() || forceFriday();
@@ -386,9 +395,9 @@ class DailyReviewTV {
     }
 
     const daily = getDailyChallenge();
-    const stool = localizeStool(STOOL_TYPES[daily.stool]);
-    const toilet = localizeToilet(TOILET_DESIGNS[daily.toilet]);
     const forced = qs().get('tvAnchor');
+    let triviaItem = null;
+    try { triviaItem = pickTriviaForTv(); } catch (_) { triviaItem = null; }
     this.data = {
       today,
       yesterday,
@@ -396,11 +405,11 @@ class DailyReviewTV {
       board,
       poll,
       replay,
+      daily,
+      triviaItem,
       anchor: ANCHORS.includes(forced) ? forced : pickAnchorForDay(today),
-      topicLabel: stool.emoji + ' ' + stool.name + ' × ' + toilet.emoji + ' ' + toilet.name,
-      topicSub: t('tv.topicSub'),
     };
-    window.__wpDailyReviewData = { stats, boardCount: board.length, anchor: this.data.anchor, yesterday, hasReplay: Boolean(replay) };
+    window.__wpDailyReviewData = { stats, boardCount: board.length, anchor: this.data.anchor, yesterday, hasReplay: Boolean(replay), triviaId: triviaItem?.id || null };
     return this.data;
   }
 
@@ -432,9 +441,17 @@ class DailyReviewTV {
     }
     steps.push({
       id: 'topic',
-      render: () => this.renderAnchorLine(t('tv.todayTopic', { topic: d.topicLabel }), d.topicSub),
+      render: () => {
+        const stool = localizeStool(STOOL_TYPES[d.daily.stool]);
+        const toilet = localizeToilet(TOILET_DESIGNS[d.daily.toilet]);
+        const topicLabel = stool.emoji + ' ' + stool.name + ' × ' + toilet.emoji + ' ' + toilet.name;
+        this.renderAnchorLine(t('tv.todayTopic', { topic: topicLabel }), t('tv.topicSub'));
+      },
     });
     steps.push({ id: 'thanks', render: () => this.renderAnchorLine(t('tv.thanks')) });
+    if (d.triviaItem) {
+      steps.push({ id: 'triviaAd', render: () => this.renderTriviaAd() });
+    }
     steps.push({ id: 'off', render: () => this.renderPowerOff() });
     this.steps = steps;
   }
@@ -627,12 +644,21 @@ class DailyReviewTV {
     const canvas = document.getElementById('game-canvas');
     if (!canvas || !this.setEl) return;
 
-    // Remember the normal gameplay size before the canvas leaves the app shell.
+    // Match the recorded champion viewport size when available so cross-device replays
+    // keep the exact aspect ratio and deterministic physics; fall back to viewer shell.
+    const meta = d.replay?.meta || {};
+    const recW = Number(meta.viewW);
+    const recH = Number(meta.viewH);
+    const hasRecSize = Number.isFinite(recW) && Number.isFinite(recH) && recW > 0 && recH > 0;
+    this._replayHasFixedRecSize = hasRecSize;
+
     if (!this._replayCanvasParent || canvas.parentElement === this._replayCanvasParent) {
       this._replayCanvasParent = canvas.parentElement;
       const shell = document.getElementById('app-shell');
       const r = shell ? shell.getBoundingClientRect() : canvas.getBoundingClientRect();
-      this._replayGameSize = { w: r.width, h: r.height };
+      this._replayGameSize = hasRecSize ? { w: recW, h: recH } : { w: r.width, h: r.height };
+    } else if (hasRecSize) {
+      this._replayGameSize = { w: recW, h: recH };
     }
     if (game && this._replayGameSize) game.replayViewSize = { ...this._replayGameSize };
 
@@ -652,14 +678,16 @@ class DailyReviewTV {
     if (!this._replayResize) {
       this._replayResize = () => {
         if (this.root.getAttribute('data-tv-step') !== 'replay') return;
-        const shell = document.getElementById('app-shell');
-        const r = shell ? shell.getBoundingClientRect() : null;
-        if (r && r.width > 0 && r.height > 0) {
-          this._replayGameSize = { w: r.width, h: r.height };
-          if (game) game.replayViewSize = { ...this._replayGameSize };
+        if (!this._replayHasFixedRecSize) {
+          const shell = document.getElementById('app-shell');
+          const r = shell ? shell.getBoundingClientRect() : null;
+          if (r && r.width > 0 && r.height > 0) {
+            this._replayGameSize = { w: r.width, h: r.height };
+            if (game) game.replayViewSize = { ...this._replayGameSize };
+          }
+          try { game?.resize?.(); } catch (_) {}
         }
         this.layoutReplayFloat();
-        try { game?.resize?.(); } catch (_) {}
       };
       window.addEventListener('resize', this._replayResize);
     }
@@ -785,11 +813,15 @@ class DailyReviewTV {
   restoreReplayEventOverlays() {
     for (const item of this._replayOverlayHome || []) {
       item.node.classList.remove('tv-replay-event-overlay');
+      item.node.classList.add('hidden');
       item.node.style.transform = '';
+      item.node.style.transformOrigin = '';
       item.node.style.width = '';
+      item.node.style.maxWidth = '';
       item.node.style.left = '';
       item.node.style.right = '';
       item.node.style.bottom = '';
+      item.node.style.zIndex = '';
       if (item.next && item.next.parentElement === item.parent) item.parent.insertBefore(item.node, item.next);
       else item.parent.appendChild(item.node);
     }
@@ -799,9 +831,9 @@ class DailyReviewTV {
   restoreReplayCanvas() {
     this.restoreReplayEventOverlays();
     const canvas = document.getElementById('game-canvas');
-    // Move the canvas out before the float frame is removed, or it leaves the DOM.
+    // Move the canvas back to its original first-child position before removing the float frame.
     if (canvas && this._replayCanvasParent && canvas.parentElement !== this._replayCanvasParent) {
-      this._replayCanvasParent.appendChild(canvas);
+      this._replayCanvasParent.insertBefore(canvas, this._replayCanvasParent.firstChild);
     }
     this.setEl?.querySelectorAll('.tv-replay-float').forEach((f) => f.remove());
     if (this._replayResize) {
@@ -817,7 +849,9 @@ class DailyReviewTV {
       canvas.style.transform = '';
       canvas.style.transformOrigin = '';
       const parent = this._replayCanvasParent;
-      if (parent && canvas.parentElement !== parent) parent.appendChild(canvas);
+      if (parent && canvas.parentElement !== parent) {
+        parent.insertBefore(canvas, parent.firstChild);
+      }
     }
     const game = window.__wpGame || window.wellPoopGame;
     try { game?.stopDailyReplay?.({ silent: true }); } catch (_) {}
@@ -934,6 +968,89 @@ class DailyReviewTV {
     this.setGlass(n, 'on');
   }
 
+  renderTriviaAd() {
+    const item = this.data?.triviaItem;
+    const tv = item ? getTriviaTvData(item) : null;
+    if (!tv) {
+      this.renderPowerOff();
+      return;
+    }
+    const n = el('div', 'tv-cm-screen');
+
+    // Vintage broadcast Commercial Break top bar
+    const top = el('div', 'tv-cm-top');
+    top.appendChild(el('span', 'tv-cm-live', tv.cmBadge));
+    const cat = el('span', 'tv-cm-cat', tv.catLabel);
+    cat.style.background = tv.catBg;
+    cat.style.color = tv.catFg;
+    top.appendChild(cat);
+    top.appendChild(el('span', 'tv-cm-num', tv.numLabel));
+    n.appendChild(top);
+
+    // Center hero artwork + headline + concise fact
+    const main = el('div', 'tv-cm-main');
+    const artWrap = el('div', 'tv-cm-art');
+    const img = document.createElement('img');
+    img.src = tv.artUrl;
+    img.alt = tv.title;
+    artWrap.appendChild(img);
+    main.appendChild(artWrap);
+
+    const copy = el('div', 'tv-cm-copy');
+    copy.appendChild(el('div', 'tv-cm-title', tv.title));
+    copy.appendChild(el('div', 'tv-cm-body', tv.body));
+    main.appendChild(copy);
+    n.appendChild(main);
+
+    // Bottom sponsor / share bar (clicks on buttons do NOT advance TV)
+    const bar = el('div', 'tv-cm-bar');
+    const brand = el('span', 'tv-cm-brand', tv.badge);
+    const statusEl = el('span', 'tv-cm-status hidden');
+    const actions = el('div', 'tv-cm-actions');
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'tv-cm-btn tv-cm-save hidden';
+    saveBtn.textContent = tv.saveBtn;
+    saveBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const ok = downloadTriviaPng(item);
+      if (ok) {
+        statusEl.textContent = '✅ PNG';
+        statusEl.classList.remove('hidden');
+        brand.classList.add('hidden');
+      }
+    });
+
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'tv-cm-btn tv-cm-share';
+    shareBtn.textContent = tv.shareBtn;
+    shareBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      shareTriviaFromTv(item, {
+        onStatus: (msg) => {
+          statusEl.textContent = msg;
+          statusEl.classList.remove('hidden');
+          brand.classList.add('hidden');
+        },
+        onFallback: () => {
+          saveBtn.classList.remove('hidden');
+        },
+      });
+    });
+
+    actions.appendChild(saveBtn);
+    actions.appendChild(shareBtn);
+    bar.appendChild(brand);
+    bar.appendChild(statusEl);
+    bar.appendChild(actions);
+    n.appendChild(bar);
+
+    this.setGlass(n, 'on');
+    this.setHint(tv.hint);
+  }
+
   renderPowerOff() {
     this.state = 'off';
     const n = el('div', 'tv-off-screen tv-shutting');
@@ -984,7 +1101,7 @@ class DailyReviewTV {
     this.state = s.id === 'off' ? 'off' : (s.id === 'power' ? 'power' : 'on');
     this.root.setAttribute('data-tv-step', s.id);
     s.render();
-    if (s.id !== 'replay') {
+    if (s.id !== 'replay' && s.id !== 'triviaAd') {
       this.setHint(s.id === 'off' ? t('tv.tapToMenu') : t('tv.tapNext'));
     }
   }

@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.10.0';
-const GAME_BUILD = '20261221v1100';
+const GAME_VERSION = 'v1.10.1-beta.1';
+const GAME_BUILD = '20261221tvad1';
 
 class WellPoopGame {
   constructor() {
@@ -2651,6 +2651,7 @@ class WellPoopGame {
     this.dom.resultModal.classList.add('hidden');
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
     if (this.dom.noPaperChoices) this.dom.noPaperChoices.classList.add('hidden');
+    if (this.dom.btnMenu) this.dom.btnMenu.classList.remove('hidden');
     if (this.dom.btnFlush) this.dom.btnFlush.classList.remove('hidden');
     this.dom.hud.classList.remove('hidden');
     this.dom.hud.classList.toggle('dark-theme', Boolean(this.toilet.hasDarkInterior));
@@ -6157,9 +6158,11 @@ class WellPoopGame {
           this._dailyRecorder = null;
           // Restore Math.random before leaderboard nickname / other UI randomness.
           this._restoreReplayRng();
-          Promise.resolve(submitPromise).then(async () => {
+          const standingPromise = Promise.resolve(submitPromise).then(() =>
+            window.__wpLeaderboard.fetchMyStanding(dayKey).catch(() => null)
+          );
+          standingPromise.then(async (standing) => {
             try {
-              const standing = await window.__wpLeaderboard.fetchMyStanding(dayKey);
               let breakdown = null;
               try { breakdown = this.snapshotScoreBreakdown(sc); } catch (_) {}
               // Post-poop scoring flags (no-paper +66, no-water +75, clog) can change
@@ -6188,9 +6191,8 @@ class WellPoopGame {
           if (lbLine) {
             lbLine.textContent = tr('🏆 排行榜更新緊…');
             lbLine.classList.remove('hidden');
-            Promise.resolve(submitPromise).then(async () => {
+            standingPromise.then((standing) => {
               try {
-                const standing = await window.__wpLeaderboard.fetchMyStanding(dayKey);
                 if (standing) {
                   const hasName = (this.saveData.playerName || '').trim().length > 0;
                   const shownName = standing.name || submitName;
@@ -12342,6 +12344,12 @@ class WellPoopGame {
     this._fixedAcc = 0;
     this._restoreReplayRng();
     if (this.replayHideUi) this.replayHideUi = false;
+    if (this.dom.btnMenu) this.dom.btnMenu.classList.remove('hidden');
+    if (this.dom.btnFlush) this.dom.btnFlush.classList.remove('hidden');
+    if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
+    if (this.dom.quakeBanner) this.dom.quakeBanner.classList.add('hidden');
+    if (this.dom.phoneCatchBtn) this.dom.phoneCatchBtn.classList.add('hidden');
+    if (this.dom.doorKickBtn) this.dom.doorKickBtn.classList.add('hidden');
     if (was && !silent) {
       this.state = 'menu';
       if (this.dom.menuScreen) this.dom.menuScreen.classList.remove('hidden');
