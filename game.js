@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.11.0-beta.2';
-const GAME_BUILD = '20261222v1110b2';
+const GAME_VERSION = 'v1.11.0-beta.3';
+const GAME_BUILD = '20261222v1110b3';
 
 class WellPoopGame {
   constructor() {

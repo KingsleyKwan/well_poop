@@ -16,7 +16,7 @@
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.10.1`** | 2026-12-21 | 電視台「📺 廣告時間」播埋廁所豆知識（完咗先熄電視，唔再雙重彈出）＋修復 6 個重播／挑機／返回掣 Bug |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.11.0-beta.2`** | 2026-12-22 | 宣傳大使 Ceci（屎屎）薄荷綠棒球外套全線統一配色（主介面、遊戲、故事模式、稱號圖鑑、所有分享圖卡及 `preview.jpg`） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.11.0-beta.3`** | 2026-12-22 | 宣傳大使 Ceci（屎屎）薄荷綠棒球外套全站統一配色（含主介面、遊戲、故事模式、稱號圖鑑、今日排行榜、小問卷彈窗與所有分享預覽圖） |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。

@@ -1149,8 +1149,8 @@ body {
   height: 34px;
   border-radius: 50%;
   border: 1.5px solid var(--border-soft);
-  background: #FAF8F5;
-  color: #57534E;
+  background: #F2FAF7;
+  color: #2A524D;
   font-size: 17px;
   font-weight: 700;
   line-height: 1;
@@ -1207,7 +1207,7 @@ body {
   font-size: 12px;
   font-weight: 800;
   background: var(--surface-soft);
-  color: #57534E;
+  color: #365853;
   padding: 3px 9px;
   border-radius: 999px;
 }
@@ -1252,8 +1252,8 @@ body {
   justify-content: space-between;
   padding: 7px 10px;
   border-radius: 11px;
-  background: #FAF8F5;
-  border: 1px solid #EFEAE2;
+  background: #F4FAF8;
+  border: 1px solid #D2EAE3;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -3310,7 +3310,7 @@ html[lang="ja"] .coach-skip-btn {
   padding: 13px 14px;
   border-radius: 12px;
   border: 1.5px solid var(--border-soft);
-  background: #FAF8F5;
+  background: #F2FAF7;
   color: var(--text-main);
   font-size: 15px;
   font-weight: 800;
@@ -3319,21 +3319,21 @@ html[lang="ja"] .coach-skip-btn {
 }
 
 .poll-option-btn:active {
-  background: #FEF3C7;
-  border-color: var(--accent-amber);
+  background: #DCF4EE;
+  border-color: var(--accent-water);
 }
 
 .poll-bar-row {
   margin-bottom: 10px;
   padding: 9px 10px;
   border-radius: 12px;
-  border: 1.5px solid #EFEAE2;
-  background: #FAF8F5;
+  border: 1.5px solid #D2EAE3;
+  background: #F4FAF8;
 }
 
 .poll-bar-row.poll-bar-mine {
-  border-color: var(--accent-amber);
-  background: #FFFBEB;
+  border-color: var(--accent-water);
+  background: #E6F7F3;
 }
 
 .poll-bar-head {
@@ -3352,7 +3352,7 @@ html[lang="ja"] .coach-skip-btn {
 .poll-mine-tag {
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--accent-amber);
+  background: var(--accent-water-dark);
   color: #FFFFFF;
   font-size: 10.5px;
   font-weight: 900;
@@ -3369,19 +3369,19 @@ html[lang="ja"] .coach-skip-btn {
   margin-top: 6px;
   height: 10px;
   border-radius: 999px;
-  background: #E7E5E4;
+  background: #D8EEE8;
   overflow: hidden;
 }
 
 .poll-bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent-water) 0%, var(--accent-water-dark) 100%);
+  background: linear-gradient(90deg, #9AD8CE 0%, #5EBDAE 100%);
   transition: width 0.45s ease;
 }
 
 .poll-bar-mine .poll-bar-fill {
-  background: linear-gradient(90deg, var(--accent-amber) 0%, var(--accent-coral) 100%);
+  background: linear-gradient(90deg, #4DC6B6 0%, #21897D 100%);
 }
 
 .poll-bar-count {
@@ -3444,7 +3444,7 @@ html[lang="ja"] .coach-skip-btn {
 }
 
 .poll-note.poll-warn {
-  color: #B45309;
+  color: #8C5332;
   font-weight: 800;
 }
 
@@ -3458,17 +3458,18 @@ html[lang="ja"] .coach-skip-btn {
   flex: 1;
   padding: 8px 0;
   border-radius: 999px;
-  border: 2px solid var(--border, #E7DFD2);
-  background: transparent;
+  border: 1.5px solid #C2E3DA;
+  background: #F2FAF7;
   font-weight: 900;
   font-size: 14px;
   color: var(--text-muted);
   cursor: pointer;
 }
 .lb-tab.active {
-  background: #F5B301;
-  border-color: #F5B301;
-  color: #3A2E00;
+  background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
+  border-color: #21897D;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(33, 137, 125, 0.24);
 }
 .lb-day-label {
   font-size: 13px;
@@ -3487,11 +3488,13 @@ html[lang="ja"] .coach-skip-btn {
   gap: 10px;
   padding: 9px 12px;
   border-radius: 12px;
-  background: rgba(0, 0, 0, 0.04);
+  background: #F2FAF7;
+  border: 1px solid #D8EEE8;
 }
 .lb-row-me {
-  background: #FFF3C4;
-  outline: 2px solid #F5B301;
+  background: #DCF4EE;
+  border-color: #4DC6B6;
+  outline: 2px solid #3BB4A4;
 }
 .lb-pos {
   width: 30px;
@@ -3502,12 +3505,14 @@ html[lang="ja"] .coach-skip-btn {
 .lb-name {
   flex: 1;
   font-weight: 800;
+  color: var(--text-main);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .lb-score {
   font-weight: 900;
+  color: #196B61;
   font-variant-numeric: tabular-nums;
 }
 .lb-empty, .lb-loading {
@@ -3521,24 +3526,27 @@ html[lang="ja"] .coach-skip-btn {
   text-align: center;
   font-weight: 900;
   font-size: 14px;
+  color: #196B61;
 }
 .lb-name-editor {
   display: flex;
   gap: 8px;
-  margin-top: 14px;
+  margin: 10px 0 12px;
   flex-wrap: wrap;
 }
 .lb-name-label {
   width: 100%;
   font-weight: 900;
   font-size: 14px;
-  color: #B45309;
+  color: #196B61;
 }
 .lb-name-input {
   flex: 1;
   padding: 9px 12px;
   border-radius: 12px;
-  border: 2px solid var(--border, #E7DFD2);
+  border: 1.5px solid #C2E3DA;
+  background: #F7FCFA;
+  color: var(--text-main);
   font-size: 14px;
   font-weight: 700;
   min-width: 0;
@@ -3547,11 +3555,12 @@ html[lang="ja"] .coach-skip-btn {
   padding: 9px 14px;
   border-radius: 12px;
   border: none;
-  background: #F5B301;
-  color: #3A2E00;
+  background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
+  color: #FFFFFF;
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(33, 137, 125, 0.24);
 }
 
 .unit-card-head {
