@@ -1,21 +1,21 @@
-/* Well Poop (順暢大師) - Warm Ceramic Spa Aesthetic, Mobile-First */
+/* Well Poop (順暢大師) - Ceci Varsity Mint Ceramic Aesthetic, Mobile-First */
 
 :root {
-  --bg-cream: #FBF8F3;
-  --bg-tile: #EFE9DF;
+  --bg-cream: #F1FAF7;
+  --bg-tile: #DDF0EA;
   --surface: #FFFFFF;
-  --surface-soft: #F6F2EB;
-  --border-soft: #E5DDD2;
-  --text-main: #292524;
-  --text-muted: #78716C;
-  --accent-water: #0EA5E9;
-  --accent-water-dark: #0284C7;
-  --accent-amber: #F59E0B;
-  --accent-coral: #F97316;
-  --accent-green: #10B981;
+  --surface-soft: #ECF7F4;
+  --border-soft: #C2E3DA;
+  --text-main: #1A3330;
+  --text-muted: #52706C;
+  --accent-water: #3BB4A4;
+  --accent-water-dark: #21897D;
+  --accent-amber: #EAB308;
+  --accent-coral: #9C5A35;
+  --accent-green: #2CAE96;
   --accent-danger: #EF4444;
-  --shadow-sm: 0 2px 8px rgba(41, 37, 36, 0.06);
-  --shadow-md: 0 10px 30px rgba(41, 37, 36, 0.10);
+  --shadow-sm: 0 2px 8px rgba(26, 51, 48, 0.06);
+  --shadow-md: 0 10px 30px rgba(26, 51, 48, 0.10);
   --radius-md: 14px;
   --radius-lg: 20px;
 }
@@ -67,7 +67,19 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--bg-cream);
-  box-shadow: 0 0 40px rgba(41, 37, 36, 0.08);
+  box-shadow: 0 0 40px rgba(26, 51, 48, 0.09);
+}
+
+#app-shell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #6EC4B7 0 28px, #FFFFFF 28px 34px, #A5DDD4 34px 42px, #FFFFFF 42px 48px);
+  z-index: 80;
+  pointer-events: none;
 }
 
 #game-canvas {
@@ -124,8 +136,8 @@ body {
 }
 
 .flush-btn {
-  background: var(--accent-water);
-  border-color: var(--accent-water-dark);
+  background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
+  border-color: #1A7066;
   color: #FFFFFF;
   padding: 0 9px;
 }
@@ -282,7 +294,7 @@ body {
 .bar-track {
   height: 7px;
   border-radius: 999px;
-  background: #EAE4DC;
+  background: #D8EEE8;
   overflow: hidden;
 }
 
@@ -294,12 +306,12 @@ body {
 }
 
 .progress-fill {
-  background: linear-gradient(90deg, #D97706, #92400E);
+  background: linear-gradient(90deg, #B87248, #7E4526);
 }
 
 .dryness-fill {
   width: 100%;
-  background: linear-gradient(90deg, #38BDF8, #0284C7);
+  background: linear-gradient(90deg, #62D5C6, #21897D);
 }
 
 .dryness-fill.danger {
@@ -310,9 +322,9 @@ body {
   text-align: center;
   font-size: 11px;
   font-weight: 600;
-  color: #57534E;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(120, 113, 108, 0.14);
+  color: #2A524D;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(122, 200, 189, 0.48);
   border-radius: 999px;
   padding: 3px 10px;
   align-self: center;
@@ -384,7 +396,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: 20;
-  background: linear-gradient(180deg, rgba(251, 248, 243, 0.97) 0%, rgba(239, 233, 223, 0.97) 100%);
+  background: linear-gradient(180deg, rgba(242, 250, 247, 0.98) 0%, rgba(219, 241, 234, 0.98) 100%);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
@@ -443,13 +455,13 @@ body {
   margin: 0;
   border-radius: 11px;
   background: var(--surface);
-  border: 1.5px solid #FFFFFF;
+  border: 2px solid #9CD8CE;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
-  box-shadow: 0 3px 10px rgba(14, 165, 233, 0.18), 0 1px 4px rgba(41, 37, 36, 0.08);
+  box-shadow: 0 3px 10px rgba(45, 163, 148, 0.25), 0 1px 4px rgba(26, 51, 48, 0.08);
 }
 
 .hero-emblem img {
@@ -524,13 +536,13 @@ body {
 }
 
 .left-key {
-  background: #FEF3C7;
-  color: #B45309;
+  background: #F6E6D8;
+  color: #7D4425;
 }
 
 .right-key {
-  background: #D1FAE5;
-  color: #047857;
+  background: #DCF4EE;
+  color: #196B61;
 }
 
 .guide-desc {
@@ -544,17 +556,17 @@ body {
   align-items: stretch;
   gap: 4px;
   padding: 7px 9px 7px;
-  background: linear-gradient(180deg, #FFFDF9 0%, #FAF5EC 100%);
-  border-color: #E6D8C3;
+  background: linear-gradient(180deg, #FFFFFF 0%, #EEF8F5 100%);
+  border-color: #BBE0D7;
 }
 
 .two-hand-banner {
   align-self: center;
   font-size: 11.5px;
   font-weight: 900;
-  color: #92400E;
-  background: #FEF3C7;
-  border: 1px solid #FCD34D;
+  color: #875000;
+  background: #FFF7D6;
+  border: 1px solid #F2C94C;
   border-radius: 999px;
   padding: 1.5px 10px;
   letter-spacing: 0.2px;
@@ -601,7 +613,7 @@ body {
   height: auto;
   display: block;
   border-radius: 16px;
-  border: 1.5px solid #E8DCC9;
+  border: 1.5px solid #C2E3DA;
 }
 
 .guide-onehand-note {
@@ -617,7 +629,7 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 5px;
-  background: #EAE3D8;
+  background: #D5ECE6;
   padding: 4px;
   border-radius: 14px;
 }
@@ -670,8 +682,8 @@ body {
 .daily-date-pill {
   font-size: 11px;
   font-weight: 900;
-  color: #0369A1;
-  background: #E0F2FE;
+  color: #196B61;
+  background: #DCF4EE;
   padding: 3px 9px;
   border-radius: 999px;
   white-space: nowrap;
@@ -680,8 +692,8 @@ body {
 .daily-best-badge {
   font-size: 11px;
   font-weight: 900;
-  color: #B45309;
-  background: #FEF3C7;
+  color: #8C5332;
+  background: #FFF7D6;
   padding: 3px 9px;
   border-radius: 999px;
   white-space: nowrap;
@@ -762,14 +774,14 @@ body {
 .share-btn {
   width: 100%;
   margin-top: 8px;
-  border: 1.5px solid #BAE6FD;
+  border: 1.5px solid #A6DCD2;
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 13.5px;
   font-weight: 800;
   font-family: inherit;
-  color: #0369A1;
-  background: #F0F9FF;
+  color: #196B61;
+  background: #EFF9F6;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -927,7 +939,7 @@ body {
   font-size: 13px;
   font-weight: 900;
   color: var(--accent-water-dark);
-  background: #E0F2FE;
+  background: #DCF4EE;
   padding: 6px 10px;
   border-radius: 10px;
 }
@@ -989,9 +1001,9 @@ body {
 }
 
 .choice-chip.selected {
-  background: #E0F2FE;
+  background: #DCF4EE;
   border-color: var(--accent-water);
-  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.18);
+  box-shadow: 0 2px 8px rgba(33, 137, 125, 0.18);
 }
 
 .chip-emoji {
@@ -1028,7 +1040,7 @@ body {
 }
 
 .depth-chip.selected {
-  background: #E0F2FE;
+  background: #DCF4EE;
   border-color: var(--accent-water);
   color: var(--accent-water-dark);
 }
@@ -1042,8 +1054,8 @@ body {
   font-weight: 900;
   font-family: inherit;
   color: #FFFFFF;
-  background: linear-gradient(135deg, #0EA5E9, #0284C7);
-  box-shadow: 0 6px 18px rgba(14, 165, 233, 0.30);
+  background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
+  box-shadow: 0 6px 18px rgba(33, 137, 125, 0.30);
   cursor: pointer;
   transition: transform 0.12s ease;
 }
@@ -1176,7 +1188,7 @@ body {
 }
 
 .rank-Splus { background: #FEF3C7; color: #B45309; border: 2px solid #F59E0B; }
-.rank-S { background: #E0F2FE; color: #0369A1; border: 2px solid #0EA5E9; }
+.rank-S { background: #DCF4EE; color: #196B61; border: 2px solid #3BB4A4; }
 .rank-A { background: #D1FAE5; color: #047857; border: 2px solid #10B981; }
 .rank-B { background: #F3E8FF; color: #7E22CE; }
 .rank-C { background: #F5F5F4; color: #57534E; }
@@ -1268,8 +1280,8 @@ body {
 }
 
 .bonus-row {
-  background: #F0F9FF;
-  border-color: #BAE6FD;
+  background: #EFF9F6;
+  border-color: #A6DCD2;
 }
 
 .rip-row {
@@ -1445,7 +1457,7 @@ body {
 }
 
 .res-vs-card.vs-tie {
-  background: #F0F9FF;
+  background: #EFF9F6;
   border-color: #7DD3FC;
 }
 
@@ -1467,7 +1479,7 @@ body {
 }
 
 .res-vs-card.vs-tie .res-vs-verdict {
-  color: #0369A1;
+  color: #196B61;
 }
 
 .res-vs-card.vs-lose .res-vs-verdict {
@@ -1508,7 +1520,7 @@ body {
 }
 
 .res-vs-me .res-vs-score {
-  color: #0284C7;
+  color: #21897D;
 }
 
 .res-vs-opp .res-vs-score {
@@ -1562,15 +1574,15 @@ body {
 }
 
 .res-vs-btn-img {
-  background: linear-gradient(135deg, #0EA5E9, #2563EB);
+  background: linear-gradient(135deg, #4DC6B6, #21897D);
   color: #FFFFFF;
   box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
 }
 
 .res-vs-btn-link {
   background: #FFFFFF;
-  border-color: #93C5FD;
-  color: #0369A1;
+  border-color: #9AD6CC;
+  color: #196B61;
 }
 
 .res-vs-card.vs-win .res-vs-btn-img {
@@ -1656,7 +1668,7 @@ body {
 
 .share-name-input:focus {
   border-color: var(--accent-water);
-  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.16);
+  box-shadow: 0 0 0 2px rgba(33, 137, 125, 0.16);
 }
 
 .share-btn-row {
@@ -1670,7 +1682,7 @@ body {
 }
 
 .share-primary-btn {
-  background: linear-gradient(135deg, #0EA5E9, #2563EB);
+  background: linear-gradient(135deg, #4DC6B6, #21897D);
   border-color: transparent;
   color: #FFFFFF;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
@@ -1678,8 +1690,8 @@ body {
 
 .share-copy-btn {
   background: #FFFFFF;
-  border-color: #BAE6FD;
-  color: #0369A1;
+  border-color: #A6DCD2;
+  color: #196B61;
 }
 
 .share-status {
@@ -1708,7 +1720,7 @@ body {
 }
 
 .hud-par-tag.paused {
-  color: #0284C7;
+  color: #21897D;
   font-weight: 800;
 }
 
@@ -1804,9 +1816,9 @@ body {
 }
 
 .ritual-step.active {
-  color: #0369A1;
-  background: #E0F2FE;
-  box-shadow: 0 0 0 1.5px #38BDF8;
+  color: #196B61;
+  background: #DCF4EE;
+  box-shadow: 0 0 0 1.5px #5FD3C4;
 }
 
 .ritual-step.done {
@@ -1849,8 +1861,8 @@ body {
 }
 
 .ritual-action-btn.step-flush-btn {
-  background: linear-gradient(135deg, #0EA5E9, #0284C7);
-  box-shadow: 0 6px 18px rgba(14, 165, 233, 0.34);
+  background: linear-gradient(135deg, #4DC6B6, #21897D);
+  box-shadow: 0 6px 18px rgba(33, 137, 125, 0.34);
 }
 
 .ritual-step.alert {
@@ -1883,7 +1895,7 @@ body {
 }
 
 .nopaper-rescue {
-  background: linear-gradient(135deg, #0EA5E9, #0284C7);
+  background: linear-gradient(135deg, #4DC6B6, #21897D);
   border-color: transparent;
   color: #FFFFFF;
 }
@@ -1955,7 +1967,7 @@ body {
 }
 
 .result-badge.tier-legend { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; }
-.result-badge.tier-master { background: #E0F2FE; color: #0369A1; border: 1px solid #38BDF8; }
+.result-badge.tier-master { background: #DCF4EE; color: #196B61; border: 1px solid #5FD3C4; }
 .result-badge.tier-style { background: #ECFDF5; color: #047857; border: 1px solid #6EE7B7; }
 .result-badge.tier-funny { background: #FEF2F2; color: #B91C1C; border: 1px solid #FCA5A5; }
 .result-badge.tier-egg { background: #F5F3FF; color: #6D28D9; border: 1px solid #C4B5FD; }
@@ -2049,7 +2061,7 @@ body {
 }
 
 .title-item.unlocked.tier-legend { background: #FFFBEB; border-color: #FCD34D; }
-.title-item.unlocked.tier-master { background: #F0F9FF; border-color: #BAE6FD; }
+.title-item.unlocked.tier-master { background: #EFF9F6; border-color: #A6DCD2; }
 .title-item.unlocked.tier-style { background: #ECFDF5; border-color: #A7F3D0; }
 .title-item.unlocked.tier-funny { background: #FEF2F2; border-color: #FECACA; }
 .title-item.unlocked.tier-egg { background: #F5F3FF; border-color: #DDD6FE; }
@@ -2199,7 +2211,7 @@ body {
 }
 
 .ritual-action-btn.step-bidet-btn {
-  background: linear-gradient(135deg, #06B6D4, #0284C7);
+  background: linear-gradient(135deg, #4DC6B6, #21897D);
   box-shadow: 0 6px 18px rgba(6, 182, 212, 0.34);
 }
 
@@ -2224,7 +2236,7 @@ body {
   margin-bottom: 8px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1.5px solid #E5DDD2;
+  border: 1.5px solid #C2E3DA;
   background: #FAF8F5;
   box-shadow: 0 4px 12px rgba(41, 37, 36, 0.08);
 }
@@ -2612,9 +2624,9 @@ body {
 }
 
 .guide-trigger-btn {
-  background: #F0FDFA;
-  border-color: #5EEAD4;
-  color: #0F766E;
+  background: #E2F6F1;
+  border-color: #8AD0C5;
+  color: #196B61;
 }
 
 /* ---- Live Interactive 3-Step Tutorial Coach (Non-blocking!) ---- */
@@ -2639,7 +2651,7 @@ body {
 }
 
 .tutorial-coach.step-pinch {
-  border-color: #0EA5E9;
+  border-color: #3BB4A4;
 }
 
 .coach-top {
@@ -2665,7 +2677,7 @@ body {
 }
 
 .tutorial-coach.step-pinch .coach-step-pill {
-  background: #E0F2FE;
+  background: #DCF4EE;
   color: #075985;
 }
 
@@ -2745,7 +2757,7 @@ html[lang="ja"] .coach-skip-btn {
 
 .guide-step-num.left-badge { background: linear-gradient(135deg, #F59E0B, #EA580C); }
 .guide-step-num.right-badge { background: linear-gradient(135deg, #10B981, #059669); }
-.guide-step-num.dive-badge { background: linear-gradient(135deg, #0EA5E9, #2563EB); }
+.guide-step-num.dive-badge { background: linear-gradient(135deg, #4DC6B6, #21897D); }
 .guide-step-num.ritual-badge { background: linear-gradient(135deg, #8B5CF6, #6D28D9); }
 
 .guide-step-body {
@@ -2773,9 +2785,9 @@ html[lang="ja"] .coach-skip-btn {
 
 /* ---- Cloud Account Trigger Button & Status Dot ---- */
 .account-trigger-btn {
-  background: #EFF6FF;
-  border-color: #93C5FD;
-  color: #1D4ED8;
+  background: #F2FBF8;
+  border-color: #9ED8CE;
+  color: #1F776C;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -2979,7 +2991,7 @@ html[lang="ja"] .coach-skip-btn {
 }
 
 .account-input:focus {
-  border-color: #0284C7;
+  border-color: #21897D;
   box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 }
 
@@ -3003,7 +3015,7 @@ html[lang="ja"] .coach-skip-btn {
 }
 
 .email-send-btn {
-  background: #0284C7;
+  background: #21897D;
   color: #FFFFFF;
 }
 
@@ -3019,8 +3031,8 @@ html[lang="ja"] .coach-skip-btn {
 }
 
 .otp-step {
-  background: #F0F9FF;
-  border: 1.5px solid #BAE6FD;
+  background: #EFF9F6;
+  border: 1.5px solid #A6DCD2;
   border-radius: 12px;
   padding: 9px 10px;
   display: flex;
@@ -3031,7 +3043,7 @@ html[lang="ja"] .coach-skip-btn {
 .otp-hint {
   font-size: 11.5px;
   font-weight: 700;
-  color: #0369A1;
+  color: #196B61;
   line-height: 1.4;
 }
 
@@ -3075,7 +3087,7 @@ html[lang="ja"] .coach-skip-btn {
   width: 42px;
   height: 42px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #0284C7, #2563EB);
+  background: linear-gradient(135deg, #3BB4A4, #1B756B);
   color: #FFFFFF;
   font-size: 18px;
   font-weight: 900;
@@ -3111,8 +3123,8 @@ html[lang="ja"] .coach-skip-btn {
   font-weight: 800;
   padding: 2px 7px;
   border-radius: 999px;
-  background: #E0F2FE;
-  color: #0369A1;
+  background: #DCF4EE;
+  color: #196B61;
 }
 
 .acc-email-text {
@@ -3192,7 +3204,7 @@ html[lang="ja"] .coach-skip-btn {
 }
 
 .account-footer-links a {
-  color: #0284C7;
+  color: #21897D;
   font-weight: 700;
   text-decoration: none;
 }
@@ -3234,9 +3246,9 @@ html[lang="ja"] .coach-skip-btn {
   width: 100%;
   padding: 10px 14px;
   border-radius: var(--radius-md);
-  border: 1.5px solid #FDE68A;
-  background: linear-gradient(90deg, #FFFBEB 0%, #FEF3C7 100%);
-  color: #92400E;
+  border: 1.5px solid #ECCD6B;
+  background: linear-gradient(135deg, #FFFDF4 0%, #FFF6DA 100%);
+  color: #7A4B16;
   font-size: 14.5px;
   font-weight: 900;
   cursor: pointer;
@@ -3572,7 +3584,7 @@ html[lang="ja"] .coach-skip-btn {
   color: #0f172a;
   margin: 14px 2px 8px;
   padding: 8px 10px;
-  background: rgba(14, 165, 233, 0.12);
+  background: rgba(33, 137, 125, 0.12);
   border-radius: 10px;
 }
 
@@ -3659,7 +3671,7 @@ html[lang="ja"] .hud-title {
 .share-alt {
   margin-top: 7px;
   padding: 8px;
-  border: 1.5px solid #E5DDD2;
+  border: 1.5px solid #C2E3DA;
   border-radius: 10px;
   background: #FFFBF5;
   text-align: left;
@@ -3681,10 +3693,10 @@ html[lang="ja"] .hud-title {
   flex: 1 1 auto;
   min-height: 36px;
   padding: 6px 10px;
-  border: 1.5px solid #BAE6FD;
+  border: 1.5px solid #A6DCD2;
   border-radius: 9px;
   background: #FFFFFF;
-  color: #0369A1;
+  color: #196B61;
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
@@ -3695,7 +3707,7 @@ html[lang="ja"] .hud-title {
   color: #FFFFFF;
 }
 .share-alt-btn.share-alt-minor {
-  border-color: #E5DDD2;
+  border-color: #C2E3DA;
   color: #78716C;
   font-weight: 700;
 }
@@ -3764,7 +3776,7 @@ html[lang="ja"] .hud-title {
   height: 32px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1.5px solid #E5DDD2;
+  border: 1.5px solid #C2E3DA;
   background: #FFFFFF;
   color: #57534E;
   font-size: 12px;
@@ -3874,7 +3886,7 @@ html[lang="ja"] .hud-title {
   max-width: 240px;
   margin: 0 auto 8px;
   border-radius: 12px;
-  border: 1.5px solid #E5DDD2;
+  border: 1.5px solid #C2E3DA;
   box-shadow: 0 6px 18px rgba(28, 25, 23, 0.12);
   -webkit-touch-callout: default;
 }
@@ -4393,7 +4405,7 @@ html[lang="ja"] .hud-title {
   pointer-events: none;
   border-radius: 14px;
   border: 3px solid #F59E0B;
-  background: #FBF8F3;
+  background: #F1FAF7;
   box-shadow: 0 14px 30px rgba(0,0,0,0.5);
 }
 .tv-news-replay .tv-replay-banner { margin-top: 1%; }
@@ -4613,7 +4625,7 @@ html[lang="ja"] .hud-title {
 }
 .tv-cm-btn:active { transform: scale(0.95); }
 .tv-cm-share {
-  background: linear-gradient(135deg, #0284C7, #0EA5E9);
+  background: linear-gradient(135deg, #21897D, #4DC6B6);
   color: #FFFFFF;
   box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
 }

@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.10.1';
-const GAME_BUILD = '20261221v1101';
+const GAME_VERSION = 'v1.11.0-beta.1';
+const GAME_BUILD = '20261222v1110b1';
 
 class WellPoopGame {
   constructor() {
@@ -8374,28 +8374,28 @@ class WellPoopGame {
       ctx.textAlign = prevAlign;
     };
 
-    // Warm spa backdrop
+    // Ceci Varsity Mint ceramic backdrop
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-    bgGrad.addColorStop(0, '#FBF7F0');
-    bgGrad.addColorStop(1, '#EFE5D7');
+    bgGrad.addColorStop(0, '#F1FAF7');
+    bgGrad.addColorStop(1, '#DDF0EA');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
     const g1 = ctx.createRadialGradient(W - 90, 70, 10, W - 90, 70, 260);
-    g1.addColorStop(0, 'rgba(245, 158, 11, 0.22)');
-    g1.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    g1.addColorStop(0, 'rgba(242, 201, 76, 0.22)');
+    g1.addColorStop(1, 'rgba(242, 201, 76, 0)');
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, W, H);
 
     const g2 = ctx.createRadialGradient(110, H - 60, 10, 110, H - 60, 240);
-    g2.addColorStop(0, 'rgba(14, 165, 233, 0.14)');
-    g2.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    g2.addColorStop(0, 'rgba(59, 180, 164, 0.18)');
+    g2.addColorStop(1, 'rgba(59, 180, 164, 0)');
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, W, H);
 
     // Main white card
     ctx.save();
-    ctx.shadowColor = 'rgba(41, 37, 36, 0.12)';
+    ctx.shadowColor = 'rgba(26, 51, 48, 0.12)';
     ctx.shadowBlur = 28;
     ctx.shadowOffsetY = 10;
     rr(34, 28, W - 68, H - 56, 30);
@@ -8404,7 +8404,7 @@ class WellPoopGame {
     ctx.restore();
 
     rr(34, 28, W - 68, H - 56, 30);
-    ctx.strokeStyle = '#E6DACB';
+    ctx.strokeStyle = '#C2E3DA';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -8412,7 +8412,7 @@ class WellPoopGame {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.font = '800 30px ' + canvasFontStack() + ', -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = '#292524';
+    ctx.fillStyle = '#1A3330';
     ctx.fillText(tr('🚽 順暢大師 Well Poop'), 68, 76);
 
     const pillFit = fitText(headerRightPill, 400, 21, 16, '800');
@@ -10060,13 +10060,13 @@ class WellPoopGame {
       return;
     }
 
-    grad.addColorStop(0, '#FBF8F3');
-    grad.addColorStop(1, '#EFE9DF');
+    grad.addColorStop(0, '#F2FAF7');
+    grad.addColorStop(1, '#DFF1EB');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // Subtle warm ceramic wall tiles
-    ctx.strokeStyle = 'rgba(180, 165, 148, 0.16)';
+    // Subtle Ceci Varsity Mint ceramic wall tiles
+    ctx.strokeStyle = 'rgba(98, 170, 159, 0.18)';
     ctx.lineWidth = 1;
     const tile = 44;
     ctx.beginPath();
