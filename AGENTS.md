@@ -24,12 +24,12 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 | File | Purpose |
 | :--- | :--- |
 | `index.html` | App shell, full-bleed `<canvas>`, HUD, ritual controls, 3-step live tutorial coach, modals (Result, Story Briefing, Title Collection, Universal Share Card, How-To-Play Guide, Cloud Account Login/Sync, Leaderboard, Weekly Poll, Toilet Trivia, Daily Review TV), OG meta tags. |
-| `style.css` | Mobile-first responsive styling, touch-action / text-selection lock (`user-select: none` globally, `text` inside inputs), warm paper-beige palette, modal cards, Daily Review TV styling, toast notifications. |
-| `levels.js` | Game data catalogs: **5 stool types**, **9 toilet designs**, **3 water depths**, **Story Mode** (Ch. 1 `《普通香港人嘅如廁日常》` 10 levels + Ch. 2 `《旅行唔好痾塞酒店廁所》` 5 levels), **52 unlockable titles** (`TITLE_CATALOG`), HKT-pinned deterministic daily challenge (`getDailyChallenge`), instant random (`getRandomChallenge`). |
+| `style.css` | Mobile-first responsive styling, touch-action / text-selection lock (`user-select: none` globally, `text` inside inputs), **Ceci Varsity Mint ceramic palette** (`#F1FAF7`/`#DDF0EA`, `#4DC6B6→#21897D`, caramel `#9C5A35`, star gold `#F2C94C`), modal cards, Daily Review TV styling, toast notifications. |
+| `levels.js` | Game data catalogs: **5 stool types**, **9 toilet designs**, **3 water depths**, **Story Mode** (Ch. 1 `《普通香港人嘅如廁日常》` 10 levels + Ch. 2 `《旅行唔好痾塞酒店廁所》` 5 levels + Ch. 3 `《偷懶時去痾屎》` 5 levels), **52 unlockable titles** (`TITLE_CATALOG`), HKT-pinned deterministic daily challenge (`getDailyChallenge`), instant random (`getRandomChallenge`). |
 | `audio.js` | Procedural Web Audio API sound effects (`SoundEngine`) — zero external audio files. |
 | `game.js` | Main `WellPoopGame` class: Canvas 2D cutaway toilet & silhouette renderer (including `1.35s–1.55s` constant-speed `READY → SET → START!` animation), stool/water/splash/diving-rip/S-trap flush physics, deterministic 60Hz replay recording & playback hooks, 13+ hidden Easter eggs (incl. pre-quake omen roach combo), interactive tutorial coach, scoring engine, canvas scorecard & VS comparison image generator, URL challenge & share system, and Cloud Account UI bindings. |
 | `i18n.js` & `i18n-messages.js` | Shared tri-lingual (`zh-HK` / `ja` / `en`) localization singleton & message packs. **All modules importing `i18n.js` must keep matching `?v=` query strings so they share one singleton instance.** |
-| `daily-review.js` | **Daily Review TV (`📺 屎屎電視台`)**: first-open-each-HKT-day TV news recap with rotating anchors, yesterday's stats, Friday poll results, and embedded first-place replay playback. |
+| `daily-review.js` | **Daily Review TV (`📺 屎屎電視台`)**: first-open-each-HKT-day TV news recap with rotating anchors, yesterday's stats, Friday poll results, embedded first-place replay playback, and commercial-break Toilet Trivia ad. |
 | `replay.js` | **Daily First-Place 60Hz Replay Engine**: deterministic Mulberry32 PRNG + 60Hz lever sampler/encoder (`REPLAY_VERSION = 2`), Supabase RPC uploader (`well_poop_submit_daily_replay`), and `localStorage` fallback. |
 | `trivia.js` & `trivia-data.js` | Startup **Toilet Trivia (`💡 廁所豆知識`)** modal with **99 tri-lingual facts (`#01/99`–`#99/99`)**, bespoke Canvas 2D illustrations, and 1080×1080 shareable PNG card + text + URL sharing. |
 | `leaderboard.js` | HKT-pinned Daily Challenge Leaderboard with auto-assigned fun random nicknames for unnamed players and private-browsing fallback guest key. |
@@ -42,12 +42,13 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
 | `worker.js` | Cloudflare Worker entry point serving `/c/<code>` short links, `/p/<packed>` offline fallback links, `/og/<code>.jpg` dynamic 1200×630 scene+stool+score OG preview images, and `HTMLRewriter` metadata/payload injection. |
 | `wrangler.jsonc` | Cloudflare Workers static assets config (`run_worker_first` on `/`, `/index.html`, `/c/*`, `/p/*`, `/og/*`). |
 | `_headers` | Cloudflare response headers (`X-Content-Type-Options`, `Referrer-Policy`, strict CSP, `X-Robots-Tag` on `/analytics.html`, cache durations). |
-| `.assetsignore` | Excludes non-web files (`worker.js`, `wrangler.jsonc`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `supabase-setup.sql`, `supabase-daily-replays.sql`, `.git`) from Cloudflare static assets. |
+| `.assetsignore` | Excludes non-web files (`worker.js`, `wrangler.jsonc`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `supabase-setup.sql`, `supabase-daily-replays.sql`, `brand/`, `.git`) from Cloudflare static assets. |
 | `CHANGELOG.md` | Release history in Hong Kong Cantonese (`zh-HK`); updated alongside every GitHub Release. |
 | `privacy.html` | Cantonese + English Privacy Policy & User Data Deletion page (required for Google & Meta/Facebook OAuth apps). |
 | `supabase-setup.sql` | Idempotent SQL script creating `public.well_poop_saves`, `public.well_poop_shares`, `public.well_poop_poll_votes`, `public.well_poop_stats_events`, and `public.well_poop_daily_leaderboard` with RLS & `GRANT`s. |
 | `supabase-daily-replays.sql` | Idempotent SQL script creating `public.well_poop_daily_replays` (public read, write-only via `SECURITY DEFINER` RPC `well_poop_submit_daily_replay` enforcing first-place & today/yesterday retention). |
-| `manifest.json` & `assets/` | PWA manifest, cute poop mascot app icons (`icon.png`, `icon-192.png`), social preview (`preview.jpg`). |
+| `manifest.json` & `assets/` | PWA manifest, cute poop mascot app icons (`icon.png`, `icon-192.png`), mint-tiled social preview (`preview.jpg`). |
+| `brand/ceci/` | **Official Brand Ambassador Character Bible (`CECI_CHARACTER_BIBLE.md`)** & visual identity-lock reference sheets (`01_master_portrait.jpg`, `02_turnaround_sheet.jpg`, `03_expressions_sheet.jpg`) for **Ceci（屎屎）**. Excluded from Cloudflare static bundle via `.assetsignore`. |
 
 ---
 
@@ -100,6 +101,10 @@ Players control two vertical touch sliders (or keyboard) to manage stool extrusi
   - Keep the deliberate title **`屎滴加`** as-is.
   - Keep Chapter 7 official name **`渣打香港馬拉松`**.
   - Keep Story Mode pass gate at **B rank (`1,350` pts)**.
+- **Brand Ambassador Ceci（屎屎）Visual Identity Lock**:
+  - Whenever generating or editing ANY image or video featuring brand ambassador **Ceci（屎屎）**, ALWAYS read `brand/ceci/CECI_CHARACTER_BIBLE.md` first and attach `brand/ceci/01_master_portrait.jpg` (plus `02_turnaround_sheet.jpg` / `03_expressions_sheet.jpg` as needed).
+  - Strictly preserve her 3 custom mascot accessories (left-side glossy poop-with-golden-star hairclip, mint varsity jacket left-chest embroidered poop-with-golden-star shield patch, right-wrist thin silver poop-with-golden-star charm bracelet), ultra-light sheer blush, slim fitted white ribbed crop top + white pleated skirt, gentle shy vibe, and **small dainty mouth movements (NEVER open mouth wide)**.
+  - Keep UI palette unified with Ceci's varsity jacket (`#F1FAF7`/`#DDF0EA`, mint-teal `#4DC6B6→#21897D`, caramel `#9C5A35`, star gold `#F2C94C`).
 - **Mobile Viewport Hygiene**: Always test at `390×844`. Avoid HUD overlap, ensure canvas action zone stays unobstructed, and keep touch sliders responsive without triggering browser text selection or scroll bounce.
 
 ---
