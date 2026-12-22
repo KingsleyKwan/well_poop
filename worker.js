@@ -264,7 +264,7 @@ export default {
       const meta = row ? buildMetaFromRecord(row.kind, row.payload) : null;
       const ogImageUrl = row?.has_image
         ? `${url.origin}/og/${code}.jpg`
-        : `${url.origin}/assets/preview.jpg?v=2`;
+        : `${url.origin}/assets/preview.jpg?v=3`;
       const shareInject = row ? { kind: row.kind, payload: row.payload, code } : null;
       return rewriteHtmlResponse(assetRes, {
         meta,
@@ -281,7 +281,7 @@ export default {
       const decoded = decodeCompactChallenge(packedMatch[1]);
       const assetRes = await env.ASSETS.fetch(new Request(new URL('/', url.origin), request));
       const meta = decoded ? buildMetaFromRecord('challenge', decoded) : null;
-      const ogImageUrl = `${url.origin}/assets/preview.jpg?v=2`;
+      const ogImageUrl = `${url.origin}/assets/preview.jpg?v=3`;
       const shareInject = decoded ? { kind: 'challenge', payload: decoded } : null;
       return rewriteHtmlResponse(assetRes, {
         meta,
@@ -306,7 +306,7 @@ export default {
     return rewriteHtmlResponse(response, {
       meta,
       pageUrl: url.toString(),
-      ogImageUrl: `${url.origin}/assets/preview.jpg?v=2`,
+      ogImageUrl: `${url.origin}/assets/preview.jpg?v=3`,
       injectBase: false,
       shareInject: null,
     });

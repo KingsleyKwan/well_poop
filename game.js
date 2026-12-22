@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.11.0-beta.1';
-const GAME_BUILD = '20261222v1110b1';
+const GAME_VERSION = 'v1.11.0-beta.2';
+const GAME_BUILD = '20261222v1110b2';
 
 class WellPoopGame {
   constructor() {
@@ -6782,8 +6782,8 @@ class WellPoopGame {
       bgGrad.addColorStop(0, '#F5F5F4');
       bgGrad.addColorStop(1, '#E7E5E4');
     } else {
-      bgGrad.addColorStop(0, '#FFFBEB');
-      bgGrad.addColorStop(1, '#F5EFE6');
+      bgGrad.addColorStop(0, '#F2FAF7');
+      bgGrad.addColorStop(1, '#DFF1EB');
     }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(x, y, w, h);
@@ -6841,9 +6841,9 @@ class WellPoopGame {
     // 2. Floor / Ground Base
     const floorY = y + h - 38;
     if (tId !== 'seaside') {
-      ctx.fillStyle = isDark ? '#334155' : tId === 'oldschool' ? '#99F6E4' : '#E7DED0';
+      ctx.fillStyle = isDark ? '#334155' : tId === 'oldschool' ? '#99F6E4' : '#D2EAE3';
       ctx.fillRect(x, floorY, w, h - (floorY - y));
-      ctx.strokeStyle = isDark ? '#475569' : '#D6C7B2';
+      ctx.strokeStyle = isDark ? '#475569' : '#B5DDD3';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x, floorY); ctx.lineTo(x + w, floorY); ctx.stroke();
     }
@@ -7161,7 +7161,7 @@ class WellPoopGame {
 
     // Outer frame border of diorama
     rr(x, y, w, h, 24);
-    ctx.strokeStyle = isDark ? '#334155' : '#E2D6C5';
+    ctx.strokeStyle = isDark ? '#334155' : '#C2E3DA';
     ctx.lineWidth = 2;
     ctx.stroke();
   }
@@ -7223,7 +7223,7 @@ class WellPoopGame {
       american: ['#F0F9FF', '#E0F2FE', 'rgba(14, 165, 233, 0.22)', 'rgba(245, 158, 11, 0.14)'],
     };
     const [bg1, bg2, glow1, glow2] = backdropThemes[this.toilet.id] || [
-      '#FBF7F0', '#EFE5D7', 'rgba(245, 158, 11, 0.22)', 'rgba(14, 165, 233, 0.14)',
+      '#F1FAF7', '#DDF0EA', 'rgba(242, 201, 76, 0.22)', 'rgba(59, 180, 164, 0.20)',
     ];
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
     bgGrad.addColorStop(0, bg1);
@@ -7254,7 +7254,7 @@ class WellPoopGame {
     ctx.restore();
 
     rr(34, 26, W - 68, H - 52, 30);
-    ctx.strokeStyle = '#E6DACB';
+    ctx.strokeStyle = '#C2E3DA';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -7262,7 +7262,7 @@ class WellPoopGame {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.font = '800 30px ' + canvasFontStack() + ', -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = '#292524';
+    ctx.fillStyle = '#1A3330';
     ctx.fillText(tr('🚽 順暢大師 Well Poop'), 68, 74);
 
     const modeTag = this.mode === 'daily'
@@ -7277,19 +7277,19 @@ class WellPoopGame {
     const modeFit = fitText(modeTag, 400, 21, 16, '800');
     const modeW = Math.min(440, ctx.measureText(modeFit.text).width + 42);
     rr(W - 68 - modeW, 51, modeW, 46, 23);
-    ctx.fillStyle = '#FEF3C7';
+    ctx.fillStyle = '#DCF4EE';
     ctx.fill();
-    ctx.strokeStyle = '#FCD34D';
+    ctx.strokeStyle = '#8ED2C7';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = '#92400E';
+    ctx.fillStyle = '#196B61';
     drawCentered(modeFit.text, W - 68 - modeW / 2, 74);
 
     // Header divider
     ctx.beginPath();
     ctx.moveTo(68, 112);
     ctx.lineTo(W - 68, 112);
-    ctx.strokeStyle = '#F2EAE0';
+    ctx.strokeStyle = '#D8EEE8';
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -7312,9 +7312,9 @@ class WellPoopGame {
         }
         : diff === 0
           ? {
-            bg: '#F0F9FF',
-            border: '#7DD3FC',
-            verdictCol: '#0369A1',
+            bg: '#EFF9F6',
+            border: '#8ED2C7',
+            verdictCol: '#196B61',
             verdict: customName
               ? i18nT('res.vsDrawNamed', { me: customName, name: oppName, score: sc.total })
               : i18nT('res.vsDraw', { name: oppName, score: sc.total }),
@@ -7413,7 +7413,7 @@ class WellPoopGame {
         name: myName,
         score: sc.total,
         rank: sc.rank,
-        scoreColor: '#0284C7',
+        scoreColor: '#21897D',
         winBorder: '#34D399',
         winner: diff > 0,
         elapsedStr: (sc.elapsedCs / 100).toFixed(2),
@@ -7428,7 +7428,7 @@ class WellPoopGame {
         name: oppName,
         score: ch.score,
         rank: ch.rank,
-        scoreColor: '#D97706',
+        scoreColor: '#9C5A35',
         winBorder: '#F59E0B',
         winner: diff < 0,
         elapsedStr: ch.elapsed.toFixed(2),
@@ -7445,13 +7445,13 @@ class WellPoopGame {
       ctx.save();
       ctx.beginPath();
       ctx.arc(vsCx, vsCy, 34, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFEDD5';
+      ctx.fillStyle = '#DCF4EE';
       ctx.fill();
-      ctx.strokeStyle = '#FDBA74';
+      ctx.strokeStyle = '#8AD0C5';
       ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.font = '900 26px ' + canvasFontStack() + ', -apple-system, sans-serif';
-      ctx.fillStyle = '#9A3412';
+      ctx.fillStyle = '#196B61';
       drawCentered('VS', vsCx, vsCy + 1);
       ctx.restore();
 
@@ -7459,9 +7459,9 @@ class WellPoopGame {
       const depthPart = this.toilet.isDryPit ? '' : ` · ${this.waterDepth.name}`;
       const sceneText = `📍 ${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}（${Math.round(this.targetGrams)}g${depthPart}）`;
       rr(boxX, 462, boxW, 54, 16);
-      ctx.fillStyle = '#F7F3EC';
+      ctx.fillStyle = '#EFF9F6';
       ctx.fill();
-      ctx.strokeStyle = '#E6DACB';
+      ctx.strokeStyle = '#C2E3DA';
       ctx.lineWidth = 1.6;
       ctx.stroke();
       const sceneFit = fitText(sceneText, boxW - 44, 24, 17, '800');
@@ -7536,20 +7536,20 @@ class WellPoopGame {
     const badgeFit = fitText(sc.badge || tr('🏅 順暢高手'), 475, 22, 16, '800');
     const badgeW = Math.min(510, ctx.measureText(badgeFit.text).width + 36);
     rr(heroX, 260, badgeW, 38, 19);
-    ctx.fillStyle = '#FFF7ED';
+    ctx.fillStyle = '#FFF7D6';
     ctx.fill();
-    ctx.strokeStyle = '#FDBA74';
+    ctx.strokeStyle = '#F2C94C';
     ctx.lineWidth = 1.6;
     ctx.stroke();
-    ctx.fillStyle = '#C2410C';
+    ctx.fillStyle = '#8C5332';
     ctx.fillText(badgeFit.text, heroX + 18, 279);
 
     // 5. Scene Strip (under Rank Box + Title Pill, x = 68 .. 756)
     const sceneText = `📍 ${this.stool.emoji} ${this.stool.name} × ${this.toilet.emoji} ${this.toilet.name}`;
     rr(68, 310, centerRightX - 68, 56, 16);
-    ctx.fillStyle = '#F7F3EC';
+    ctx.fillStyle = '#EFF9F6';
     ctx.fill();
-    ctx.strokeStyle = '#E6DDD0';
+    ctx.strokeStyle = '#C2E3DA';
     ctx.lineWidth = 1.6;
     ctx.stroke();
     const sceneFit = fitText(sceneText, centerRightX - 104, 24, 17, '800');
@@ -7565,16 +7565,16 @@ class WellPoopGame {
       {
         label: tr('⏱️ 用時'),
         val: `${(sc.elapsedCs / 100).toFixed(2)}s`,
-        bg: '#F8FAFC',
-        border: '#CBD5E1',
-        valCol: '#0F172A',
+        bg: '#F4FAF8',
+        border: '#C2E3DA',
+        valCol: '#1A3330',
       },
       {
         label: tr('💩 排量'),
         val: `${Math.round(sc.volRatio * 100)}%`,
-        bg: '#F8FAFC',
-        border: '#CBD5E1',
-        valCol: '#0F172A',
+        bg: '#F4FAF8',
+        border: '#C2E3DA',
+        valCol: '#1A3330',
       },
       {
         label: this.splashHits === 0 ? tr('💧 乾爽度') : tr('💦 水花'),
@@ -8418,19 +8418,19 @@ class WellPoopGame {
     const pillFit = fitText(headerRightPill, 400, 21, 16, '800');
     const pillW = Math.min(436, ctx.measureText(pillFit.text).width + 40);
     rr(W - 68 - pillW, 53, pillW, 46, 23);
-    ctx.fillStyle = '#FEF3C7';
+    ctx.fillStyle = '#DCF4EE';
     ctx.fill();
-    ctx.strokeStyle = '#FCD34D';
+    ctx.strokeStyle = '#8ED2C7';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = '#92400E';
+    ctx.fillStyle = '#196B61';
     drawCentered(pillFit.text, W - 68 - pillW / 2, 76);
 
     // Header divider
     ctx.beginPath();
     ctx.moveTo(68, 114);
     ctx.lineTo(W - 68, 114);
-    ctx.strokeStyle = '#F2EAE0';
+    ctx.strokeStyle = '#D8EEE8';
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -8450,8 +8450,8 @@ class WellPoopGame {
       bg.addColorStop(0, '#E0F2FE');
       bg.addColorStop(1, '#BAE6FD');
     } else {
-      bg.addColorStop(0, '#FFFBEB');
-      bg.addColorStop(1, '#F5EFE6');
+      bg.addColorStop(0, '#F2FAF7');
+      bg.addColorStop(1, '#DFF1EB');
     }
     ctx.fillStyle = bg;
     ctx.fillRect(x, y, w, h);
@@ -8549,7 +8549,7 @@ class WellPoopGame {
     ctx.restore();
 
     rr(x, y, w, h, 22);
-    ctx.strokeStyle = unit === 2 ? '#FDBA74' : unit === 3 ? '#7DD3FC' : '#E6D5BE';
+    ctx.strokeStyle = unit === 2 ? '#F2C94C' : unit === 3 ? '#7CC9BE' : '#C2E3DA';
     ctx.lineWidth = 2;
     ctx.stroke();
   }
@@ -8613,12 +8613,12 @@ class WellPoopGame {
     const stFit = fitText(statusLabel, (unit === 2 || unit === 3) ? 600 : 710, 22, 16, '800');
     const stW = Math.min(750, ctx.measureText(stFit.text).width + 34);
     rr(hx, 256, stW, 40, 20);
-    ctx.fillStyle = st.isAllCleared ? '#FFF7ED' : '#F0FDFA';
+    ctx.fillStyle = st.isAllCleared ? '#FFF7D6' : '#DCF4EE';
     ctx.fill();
-    ctx.strokeStyle = st.isAllCleared ? '#FDBA74' : '#99F6E4';
+    ctx.strokeStyle = st.isAllCleared ? '#F2C94C' : '#8ED2C7';
     ctx.lineWidth = 1.6;
     ctx.stroke();
-    ctx.fillStyle = st.isAllCleared ? '#C2410C' : '#0F766E';
+    ctx.fillStyle = st.isAllCleared ? '#8C5332' : '#196B61';
     ctx.fillText(stFit.text, hx + 17, 276);
 
     // 10-Chapter Mini-Grid (2 rows x 5 cols)
@@ -8635,9 +8635,9 @@ class WellPoopGame {
       const cy = gridY + row * (cellH + gapY);
 
       rr(cx, cy, cellW, cellH, 14);
-      ctx.fillStyle = ch.cleared ? '#FAF7F2' : '#F8FAFC';
+      ctx.fillStyle = ch.cleared ? '#EFF9F6' : '#F6FBFA';
       ctx.fill();
-      ctx.strokeStyle = ch.cleared ? '#E6D5BE' : '#E2E8F0';
+      ctx.strokeStyle = ch.cleared ? '#A8DACF' : '#DCEEE8';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
@@ -8693,10 +8693,10 @@ class WellPoopGame {
 
     // Left hero completion box
     const boxGrad = ctx.createLinearGradient(68, 134, 232, 274);
-    boxGrad.addColorStop(0, '#F59E0B');
-    boxGrad.addColorStop(1, '#EA580C');
+    boxGrad.addColorStop(0, '#4DC6B6');
+    boxGrad.addColorStop(1, '#21897D');
     ctx.save();
-    ctx.shadowColor = 'rgba(234, 88, 12, 0.24)';
+    ctx.shadowColor = 'rgba(33, 137, 125, 0.26)';
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
     rr(68, 134, 168, 140, 26);
@@ -8722,18 +8722,18 @@ class WellPoopGame {
     // Progress bar
     const barW = W - 68 - hx;
     rr(hx, 186, barW, 20, 10);
-    ctx.fillStyle = '#F1EAE0';
+    ctx.fillStyle = '#DCEEE8';
     ctx.fill();
     if (pct > 0) {
       rr(hx, 186, Math.max(20, barW * (count / Math.max(1, total))), 20, 10);
-      ctx.fillStyle = '#F59E0B';
+      ctx.fillStyle = '#3BB4A4';
       ctx.fill();
     }
 
     // Tier breakdown pills
     const tiers = [
       { key: 'legend', label: tr('👑傳奇'), bg: '#FFFBEB', border: '#FCD34D', col: '#92400E' },
-      { key: 'master', label: tr('🏆專精'), bg: '#F0F9FF', border: '#BAE6FD', col: '#0369A1' },
+      { key: 'master', label: tr('🏆專精'), bg: '#EFF9F6', border: '#9ED8CE', col: '#196B61' },
       { key: 'style', label: tr('✨風格'), bg: '#ECFDF5', border: '#A7F3D0', col: '#047857' },
       { key: 'funny', label: tr('🤡惡搞'), bg: '#FEF2F2', border: '#FECACA', col: '#B91C1C' },
       { key: 'egg', label: tr('🥚彩蛋'), bg: '#F5F3FF', border: '#DDD6FE', col: '#6D28D9' },
@@ -8760,9 +8760,9 @@ class WellPoopGame {
     const sorted = [...unlockedList].sort((a, b) => (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9));
 
     rr(68, 296, W - 136, 212, 20);
-    ctx.fillStyle = '#FAF7F2';
+    ctx.fillStyle = '#F2FAF7';
     ctx.fill();
-    ctx.strokeStyle = '#E8DEC8';
+    ctx.strokeStyle = '#C2E3DA';
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
@@ -8821,7 +8821,7 @@ class WellPoopGame {
 
     const tierMeta = {
       legend: { name: tr('👑 傳奇稱號'), c1: '#F59E0B', c2: '#EA580C', bg: '#FFFBEB', border: '#FCD34D', text: '#92400E' },
-      master: { name: tr('🏆 專精稱號'), c1: '#0EA5E9', c2: '#2563EB', bg: '#F0F9FF', border: '#93C5FD', text: '#0369A1' },
+      master: { name: tr('🏆 專精稱號'), c1: '#4DC6B6', c2: '#21897D', bg: '#EFF9F6', border: '#8ED2C7', text: '#196B61' },
       style: { name: tr('✨ 風格稱號'), c1: '#10B981', c2: '#059669', bg: '#ECFDF5', border: '#6EE7B7', text: '#047857' },
       funny: { name: tr('🤡 惡搞稱號'), c1: '#F43F5E', c2: '#DC2626', bg: '#FEF2F2', border: '#FCA5A5', text: '#B91C1C' },
       egg: { name: tr('🥚 隱藏彩蛋稱號'), c1: '#8B5CF6', c2: '#6D28D9', bg: '#F5F3FF', border: '#C4B5FD', text: '#5B21B6' },
@@ -8875,14 +8875,14 @@ class WellPoopGame {
 
     // Achievement Story / Condition Box
     rr(68, 366, W - 136, 126, 20);
-    ctx.fillStyle = '#FAF7F2';
+    ctx.fillStyle = '#F2FAF7';
     ctx.fill();
-    ctx.strokeStyle = '#E6DACB';
+    ctx.strokeStyle = '#C2E3DA';
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
     ctx.font = '800 20px ' + canvasFontStack() + ', sans-serif';
-    ctx.fillStyle = '#A16207';
+    ctx.fillStyle = '#21897D';
     ctx.fillText(i18nT('canvas.achieveHow'), 94, 400);
 
     const hintFit = fitText(t.hint || '', W - 188, 28, 19, '800');

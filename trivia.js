@@ -48,7 +48,7 @@ const UI_STRINGS = {
     cmCopied: '✅ 已複製文字＋網址',
     cmHint: '按任意處關電視（或撳分享）',
     cats: {
-      science: { label: '🔬 科學冷知識', bg: '#E0F2FE', fg: '#0369A1', accent: '#0284C7' },
+      science: { label: '🔬 科學冷知識', bg: '#DCF4EE', fg: '#196B61', accent: '#21897D' },
       history: { label: '🏛️ 廁所歷史', bg: '#FEF3C7', fg: '#B45309', accent: '#D97706' },
       animal: { label: '🐾 動物奇觀', bg: '#DCFCE7', fg: '#15803D', accent: '#16A34A' },
       health: { label: '💡 如廁健康', bg: '#FCE7F3', fg: '#BE185D', accent: '#DB2777' },
@@ -91,7 +91,7 @@ const UI_STRINGS = {
     cmCopied: '✅ 文章＋URLコピー済',
     cmHint: 'タップでテレビを消す（またはシェア）',
     cats: {
-      science: { label: '🔬 科学トリビア', bg: '#E0F2FE', fg: '#0369A1', accent: '#0284C7' },
+      science: { label: '🔬 科学トリビア', bg: '#DCF4EE', fg: '#196B61', accent: '#21897D' },
       history: { label: '🏛️ トイレの歴史', bg: '#FEF3C7', fg: '#B45309', accent: '#D97706' },
       animal: { label: '🐾 どうぶつ雑学', bg: '#DCFCE7', fg: '#15803D', accent: '#16A34A' },
       health: { label: '💡 快腸のコツ', bg: '#FCE7F3', fg: '#BE185D', accent: '#DB2777' },
@@ -134,7 +134,7 @@ const UI_STRINGS = {
     cmCopied: '✅ Text & URL copied',
     cmHint: 'Tap anywhere to turn off TV (or Share)',
     cats: {
-      science: { label: '🔬 Poop Science', bg: '#E0F2FE', fg: '#0369A1', accent: '#0284C7' },
+      science: { label: '🔬 Poop Science', bg: '#DCF4EE', fg: '#196B61', accent: '#21897D' },
       history: { label: '🏛️ Toilet History', bg: '#FEF3C7', fg: '#B45309', accent: '#D97706' },
       animal: { label: '🐾 Wild Animals', bg: '#DCFCE7', fg: '#15803D', accent: '#16A34A' },
       health: { label: '💡 Gut Health', bg: '#FCE7F3', fg: '#BE185D', accent: '#DB2777' },
@@ -1943,15 +1943,15 @@ function buildShareCardCanvas(item) {
       ? '"Noto Sans JP", "Noto Sans", system-ui, -apple-system, sans-serif'
       : '"Noto Sans TC", "Noto Sans", system-ui, -apple-system, sans-serif';
 
-  // Warm paper-cream backdrop
+  // Ceci Varsity Mint porcelain backdrop
   const bg = ctx.createLinearGradient(0, 0, S, S);
-  bg.addColorStop(0, '#FFFDF9');
-  bg.addColorStop(1, '#F5EFE6');
+  bg.addColorStop(0, '#F1FAF7');
+  bg.addColorStop(1, '#DDF0EA');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, S, S);
 
-  // Subtle playful polka accents in corners
-  ctx.fillStyle = 'rgba(217, 119, 6, 0.06)';
+  // Subtle mint & star-gold accents in corners
+  ctx.fillStyle = 'rgba(59, 180, 164, 0.09)';
   ctx.beginPath();
   ctx.arc(90, 90, 170, 0, Math.PI * 2);
   ctx.arc(S - 80, S - 90, 210, 0, Math.PI * 2);
@@ -1960,7 +1960,7 @@ function buildShareCardCanvas(item) {
   // Outer card frame
   const pad = 42;
   ctx.save();
-  ctx.shadowColor = 'rgba(41, 37, 36, 0.10)';
+  ctx.shadowColor = 'rgba(26, 51, 48, 0.10)';
   ctx.shadowBlur = 28;
   ctx.shadowOffsetY = 10;
   ctx.fillStyle = '#FFFFFF';
@@ -1968,7 +1968,7 @@ function buildShareCardCanvas(item) {
   ctx.fill();
   ctx.restore();
 
-  ctx.strokeStyle = '#E7DDD0';
+  ctx.strokeStyle = '#C2E3DA';
   ctx.lineWidth = 3;
   roundRectPath(ctx, pad, pad, S - pad * 2, S - pad * 2, 42);
   ctx.stroke();
@@ -1978,10 +1978,10 @@ function buildShareCardCanvas(item) {
 
   // Top Header Strip: Badge + Category Pill + Issue #
   const topY = pad + 38;
-  ctx.fillStyle = '#FEF3C7';
+  ctx.fillStyle = '#FFF7D6';
   roundRectPath(ctx, innerX, topY, 270, 52, 26);
   ctx.fill();
-  ctx.fillStyle = '#B45309';
+  ctx.fillStyle = '#8C5332';
   ctx.font = `900 26px ${fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1997,7 +1997,7 @@ function buildShareCardCanvas(item) {
   ctx.fillText(catStyle.label, innerX + 286 + catW / 2, topY + 27);
 
   // Fact number on right
-  ctx.fillStyle = '#A8A29E';
+  ctx.fillStyle = '#52706C';
   ctx.font = `900 26px ${fontFamily}`;
   ctx.textAlign = 'right';
   ctx.fillText(`#${String(item.num).padStart(2, '0')} / ${TRIVIA_BANK.length}`, innerX + innerW, topY + 27);
@@ -2011,7 +2011,7 @@ function buildShareCardCanvas(item) {
   let curY = artY + artH + 46;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#1C1917';
+  ctx.fillStyle = '#1A3330';
   const titleFontSize = loc === 'en' ? 38 : 42;
   ctx.font = `900 ${titleFontSize}px ${fontFamily}`;
   const titleLines = wrapCanvasText(ctx, content.title, innerW, 2);
@@ -2029,7 +2029,7 @@ function buildShareCardCanvas(item) {
   curY += 24;
 
   // Body Text
-  ctx.fillStyle = '#44403C';
+  ctx.fillStyle = '#365853';
   const bodyFontSize = loc === 'en' ? 28 : 30;
   ctx.font = `600 ${bodyFontSize}px ${fontFamily}`;
   const bodyLines = wrapCanvasText(ctx, content.body, innerW, 4);
@@ -2042,8 +2042,8 @@ function buildShareCardCanvas(item) {
   // Bottom Branding & Call-To-Action Strip
   const footH = 122;
   const footY = S - pad - footH - 22;
-  ctx.fillStyle = '#FBF7F0';
-  ctx.strokeStyle = '#E7DDD0';
+  ctx.fillStyle = '#EFF9F6';
+  ctx.strokeStyle = '#C2E3DA';
   ctx.lineWidth = 2.5;
   roundRectPath(ctx, innerX, footY, innerW, footH, 26);
   ctx.fill();
@@ -2060,7 +2060,7 @@ function buildShareCardCanvas(item) {
     ctx.drawImage(mascotImg, iconX, iconY, iconSz, iconSz);
     ctx.restore();
   } else {
-    ctx.fillStyle = '#FEF3C7';
+    ctx.fillStyle = '#FFF7D6';
     roundRectPath(ctx, iconX, iconY, iconSz, iconSz, 18);
     ctx.fill();
     drawCutePoop(ctx, iconX + iconSz / 2, iconY + iconSz / 2 + 4, iconSz * 0.72);
@@ -2070,15 +2070,15 @@ function buildShareCardCanvas(item) {
   const textX = iconX + iconSz + 22;
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#1C1917';
+  ctx.fillStyle = '#1A3330';
   ctx.font = `900 30px ${fontFamily}`;
   ctx.fillText(u.cardBrand, textX, footY + 18);
 
-  ctx.fillStyle = '#78716C';
+  ctx.fillStyle = '#52706C';
   ctx.font = `700 22px ${fontFamily}`;
   ctx.fillText(u.cardSub, textX, footY + 56);
 
-  ctx.fillStyle = '#0284C7';
+  ctx.fillStyle = '#21897D';
   ctx.font = `800 22px ${fontFamily}`;
   ctx.fillText(u.cardFooterUrl, textX, footY + 86);
 

@@ -825,25 +825,25 @@ body {
 }
 
 .level-card.locked {
-  opacity: 0.56;
-  background: #F5F2EC;
+  opacity: 0.62;
+  background: #EDF6F3;
   border-style: dashed;
-  border-color: #D6D3D1;
+  border-color: #B9DCD3;
   cursor: not-allowed;
   box-shadow: none;
 }
 
 .level-card.locked:hover,
 .level-card.locked:active {
-  border-color: #D6D3D1;
+  border-color: #B9DCD3;
   transform: none;
 }
 
 .lock-badge {
   font-size: 11px;
   font-weight: 800;
-  color: #78716C;
-  background: #E7E5E4;
+  color: #52706C;
+  background: #DCEEE8;
   padding: 4px 8px;
   border-radius: 999px;
   white-space: nowrap;
@@ -2237,8 +2237,8 @@ body {
   border-radius: 12px;
   overflow: hidden;
   border: 1.5px solid #C2E3DA;
-  background: #FAF8F5;
-  box-shadow: 0 4px 12px rgba(41, 37, 36, 0.08);
+  background: #F2FAF7;
+  box-shadow: 0 4px 12px rgba(26, 51, 48, 0.08);
 }
 
 .share-card-preview-img {
@@ -2250,20 +2250,20 @@ body {
 .share-img-btn {
   width: 100%;
   margin-bottom: 7px;
-  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
   color: #FFFFFF;
   border: none;
-  box-shadow: 0 6px 14px rgba(234, 88, 12, 0.26);
+  box-shadow: 0 6px 14px rgba(33, 137, 125, 0.26);
 }
 
 /* ---- Story Mode Summary Card & Chapter Enhancements ---- */
 .story-summary-card {
-  background: linear-gradient(135deg, #FFFBEB, #FFF7ED);
-  border: 1.5px solid #FDBA74;
+  background: linear-gradient(135deg, #FFFFFF 0%, #E8F6F2 100%);
+  border: 1.5px solid #A8DACF;
   border-radius: 16px;
   padding: 13px 14px;
   margin-bottom: 10px;
-  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.08);
+  box-shadow: 0 4px 14px rgba(33, 137, 125, 0.09);
 }
 
 .story-summary-top {
@@ -2277,7 +2277,7 @@ body {
 .story-summary-title {
   font-size: 14px;
   font-weight: 900;
-  color: #9A3412;
+  color: #1A3330;
 }
 
 .story-summary-badge {
@@ -2285,19 +2285,19 @@ body {
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #FFEDD5;
-  color: #C2410C;
+  background: #DCF4EE;
+  color: #196B61;
   white-space: nowrap;
 }
 
 .story-summary-badge.cleared {
-  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  background: linear-gradient(135deg, #4DC6B6, #21897D);
   color: #FFFFFF;
 }
 
 .story-summary-sub {
   font-size: 11.5px;
-  color: #78716C;
+  color: #52706C;
   line-height: 1.4;
   margin-bottom: 8px;
 }
@@ -2307,8 +2307,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid #FED7AA;
+  background: rgba(255, 255, 255, 0.90);
+  border: 1px solid #C2E3DA;
   border-radius: 11px;
   padding: 8px 11px;
   margin-bottom: 9px;
@@ -2317,13 +2317,13 @@ body {
 .story-summary-score {
   font-size: 18px;
   font-weight: 900;
-  color: #1C1917;
+  color: #1A3330;
 }
 
 .story-summary-score span {
   font-size: 11px;
   font-weight: 700;
-  color: #78716C;
+  color: #52706C;
   margin-right: 4px;
 }
 
@@ -2335,23 +2335,23 @@ body {
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  background: linear-gradient(135deg, #F59E0B, #EA580C);
+  background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.24);
+  box-shadow: 0 4px 12px rgba(33, 137, 125, 0.24);
 }
 
 .story-summary-share-btn:disabled {
-  opacity: 0.55;
+  opacity: 0.62;
   cursor: not-allowed;
-  background: #D6D3D1;
-  color: #57534E;
+  background: #D7EAE4;
+  color: #52706C;
   box-shadow: none;
 }
 
 .story-card-timeplace {
   font-size: 10.5px;
   font-weight: 700;
-  color: #B45309;
+  color: #21897D;
   margin-bottom: 2px;
 }
 
@@ -2372,9 +2372,9 @@ body {
   display: inline-block;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #FEF3C7;
-  border: 1px solid #FCD34D;
-  color: #92400E;
+  background: #DCF4EE;
+  border: 1px solid #8AD0C5;
+  color: #196B61;
   font-size: 12px;
   font-weight: 900;
 }
@@ -2382,7 +2382,7 @@ body {
 .story-time-place {
   font-size: 12px;
   font-weight: 700;
-  color: #B45309;
+  color: #21897D;
   margin-bottom: 3px;
 }
 
@@ -2398,8 +2398,8 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  background: #FBF7F0;
-  border: 1.5px solid #EAE0D2;
+  background: #F1FAF7;
+  border: 1.5px solid #C2E3DA;
   border-radius: 14px;
   padding: 11px 12px;
   margin-bottom: 10px;
@@ -2415,7 +2415,7 @@ body {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.58;
-  color: #292524;
+  color: #1A3330;
   font-weight: 600;
 }
 
@@ -2423,7 +2423,8 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #F5F2EC;
+  background: #ECF7F4;
+  border: 1px solid #D1EAE3;
   border-radius: 12px;
   padding: 9px 11px;
   margin-bottom: 8px;
@@ -2437,7 +2438,7 @@ body {
 
 .story-combo-icons span {
   font-size: 12px;
-  color: #78716C;
+  color: #52706C;
   margin: 0 2px;
 }
 
@@ -2465,15 +2466,15 @@ body {
   padding: 1px 6px;
   border-radius: 999px;
   background: #FFFFFF;
-  border: 1px solid #E2DDD5;
-  color: #57534E;
+  border: 1px solid #C2E3DA;
+  color: #365853;
 }
 
 .story-tip {
   font-size: 11.5px;
-  color: #0F766E;
-  background: #F0FDFA;
-  border: 1px solid #99F6E4;
+  color: #176359;
+  background: #E6F7F3;
+  border: 1px solid #8FD3C7;
   border-radius: 10px;
   padding: 7px 10px;
   margin-bottom: 9px;
@@ -2484,7 +2485,7 @@ body {
 .story-best-row {
   font-size: 12px;
   font-weight: 800;
-  color: #B45309;
+  color: #8C5332;
   text-align: center;
   margin-bottom: 8px;
 }
@@ -2511,8 +2512,8 @@ body {
   width: 100%;
   max-width: 340px;
   height: auto;
-  background: #FFFBEB;
-  border: 1.5px solid #FDE68A;
+  background: #F4FAF8;
+  border: 1.5px solid #B5DDD3;
   border-radius: 14px;
   margin-bottom: 10px;
 }
@@ -2521,7 +2522,7 @@ body {
   font-size: 14px;
   line-height: 1.6;
   font-weight: 700;
-  color: #292524;
+  color: #1A3330;
 }
 .clog-warning-confirm-btn {
   width: 100%;
@@ -2531,8 +2532,8 @@ body {
 .story-finale-cta {
   width: 100%;
   margin-bottom: 10px;
-  background: linear-gradient(135deg, #F59E0B, #EA580C);
-  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.28);
+  background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
+  box-shadow: 0 6px 16px rgba(33, 137, 125, 0.28);
 }
 
 /* ---- Title Collection Whole Share Bar & Per-Achievement Share Button ---- */
@@ -2563,9 +2564,9 @@ body {
 }
 
 .title-share-mini-btn {
-  border: 1px solid #F59E0B;
-  background: #FFFBEB;
-  color: #B45309;
+  border: 1px solid #4DC6B6;
+  background: #EFF9F6;
+  color: #196B61;
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 800;
@@ -3569,7 +3570,7 @@ html[lang="ja"] .coach-skip-btn {
 .unit-chevron {
   font-size: 16px;
   font-weight: 900;
-  color: #C2410C;
+  color: #21897D;
   flex-shrink: 0;
 }
 .unit-chapters {
@@ -3581,10 +3582,10 @@ html[lang="ja"] .coach-skip-btn {
 .unit-heading {
   font-weight: 800;
   font-size: 15px;
-  color: #0f172a;
+  color: #1A3330;
   margin: 14px 2px 8px;
   padding: 8px 10px;
-  background: rgba(33, 137, 125, 0.12);
+  background: rgba(59, 180, 164, 0.14);
   border-radius: 10px;
 }
 
@@ -3597,8 +3598,8 @@ html[lang="ja"] .coach-skip-btn {
   margin-right: 0;
   padding: 2px 3px;
   border-radius: 999px;
-  background: rgba(255, 253, 249, 0.92);
-  border: 1.5px solid #E7E5E4;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #C2E3DA;
   flex-shrink: 0;
 }
 .lang-switcher-label {
