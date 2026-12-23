@@ -1,4 +1,4 @@
-import { t, tr, getLocale, onLocaleChange } from './i18n.js?v=20261223v1121';
+import { t, tr, getLocale, onLocaleChange } from './i18n.js?v=20261223v1130b1';
 /**
  * Well Poop (順暢大師) - 每日挑戰排行榜 (Daily Challenge Leaderboard)
  * Top 10 by score for each HKT day's daily challenge. One row per player per
@@ -144,23 +144,117 @@ async function myKey() {
   return myKeyCache;
 }
 
-async function submitDaily({ day, score, rank, name }) {
+let breakdownColAvailable = true;
+
+const BREAKDOWN_NUM_KEYS = [
+  'total', 'elapsedCs', 'parCs', 'savedCs', 'baseTimePts', 'speedBonusPts',
+  'volRatio', 'volPts', 'outputGrams', 'targetGrams', 'splashHits', 'splashPts',
+  'ripPts', 'techBonusPts', 'perfectDryBonus', 'eggBonusPts',
+  'clogPenalty', 'clogPumpsDone', 'falseStartPenalty',
+];
+
+function compactBreakdown(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = {};
+  for (const k of BREAKDOWN_NUM_KEYS) {
+    const v = Number(raw[k]);
+    if (Number.isFinite(v)) out[k] = v;
+  }
+  if (typeof raw.rank === 'string' && ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(raw.rank)) {
+    out.rank = raw.rank;
+  }
+  if (raw.untimed) out.untimed = true;
+  if (raw.isDryPit) out.isDryPit = true;
+  if (raw.isDryLandingMode) out.isDryLandingMode = true;
+  return Object.keys(out).length >= 3 ? out : null;
+}
+
+function isValidBreakdown(b) {
+  return Boolean(b && typeof b === 'object' && (Number.isFinite(Number(b.baseTimePts)) || Number.isFinite(Number(b.volPts))));
+}
+
+function buildBreakdownRows(b) {
+  const rows = [];
+  const sign = (v) => (v < 0 ? String(v) : `+${v}`);
+  const sec = (cs) => ((Number(cs) || 0) / 100).toFixed(2);
+  rows.push([
+    t('res.row.time'),
+    sign(Number(b.baseTimePts) || 0),
+    Number.isFinite(Number(b.elapsedCs)) ? `${sec(b.elapsedCs)}s` : '',
+  ]);
+  if (!b.untimed && Number(b.savedCs) > 0) {
+    rows.push([t('res.row.speed'), sign(Number(b.speedBonusPts) || 0), '']);
+  }
+  rows.push([
+    t('res.row.vol'),
+    sign(Number(b.volPts) || 0),
+    Number.isFinite(Number(b.volRatio)) ? `${Math.round(Number(b.volRatio) * 100)}%` : '',
+  ]);
+  const splashSub = Number(b.splashHits) > 0 ? t('lb.splashHitsShort', { n: Number(b.splashHits) }) : '';
+  rows.push([t('res.row.splash'), sign(Number(b.splashPts) || 0), splashSub]);
+  rows.push([t('res.row.rip'), sign(Number(b.ripPts) || 0), '']);
+  if (Number(b.techBonusPts) > 0) rows.push([t('res.row.techBonus'), sign(Number(b.techBonusPts)), '']);
+  if (Number(b.perfectDryBonus) > 0) rows.push([t('res.row.bonus'), sign(Number(b.perfectDryBonus)), '']);
+  if (Number(b.eggBonusPts) > 0) rows.push([t('res.row.egg'), sign(Number(b.eggBonusPts)), '']);
+  if (Number(b.clogPenalty) > 0) rows.push([t('res.row.clog'), `-${Number(b.clogPenalty)}`, '']);
+  if (Number(b.falseStartPenalty) > 0) rows.push([t('res.row.false'), `-${Number(b.falseStartPenalty)}`, '']);
+  return rows;
+}
+
+function buildDemoBreakdown(score, rank) {
+  const total = Number(score) || 2400;
+  const baseTimePts = 400;
+  const volPts = 600;
+  const splashPts = 600;
+  const perfectDryBonus = 500;
+  const ripPts = 210;
+  const speedBonusPts = Math.max(0, total - (baseTimePts + volPts + splashPts + perfectDryBonus + ripPts));
+  return {
+    total,
+    rank: rank || 'S',
+    elapsedCs: Math.max(250, 1400 - speedBonusPts),
+    savedCs: speedBonusPts,
+    baseTimePts,
+    speedBonusPts,
+    volRatio: 1,
+    volPts,
+    splashHits: 0,
+    splashPts,
+    ripPts,
+    perfectDryBonus,
+  };
+}
+
+function isBreakdownDemoMode() {
+  try { return new URLSearchParams(location.search).get('lbBreakdownDemo') === '1'; } catch (_) { return false; }
+}
+
+async function submitDaily({ day, score, rank, name, breakdown }) {
   try {
     const playerKey = await myKey();
     if (!playerKey || !day || !Number.isFinite(score)) return false;
     const finalName = (name || currentDisplayName()).trim().slice(0, 12) || getAutoName();
-    const res = await fetch(`${restBase()}?on_conflict=day,player_key`, {
+    const basePayload = {
+      day,
+      player_key: playerKey,
+      name: finalName,
+      score: Math.round(score),
+      rank: ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(rank) ? rank : 'F',
+    };
+    const cleanBd = compactBreakdown(breakdown);
+    const tryWithBd = Boolean(breakdownColAvailable && cleanBd);
+    const bodyObj = tryWithBd ? { ...basePayload, breakdown: cleanBd } : basePayload;
+    const post = (obj) => fetch(`${restBase()}?on_conflict=day,player_key`, {
       method: 'POST',
       headers: restHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify({
-        day,
-        player_key: playerKey,
-        name: finalName,
-        score: Math.round(score),
-        rank: ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(rank) ? rank : 'F',
-      }),
+      body: JSON.stringify(obj),
       keepalive: true,
     });
+    let res = await post(bodyObj);
+    if (!res.ok && tryWithBd && (res.status === 400 || res.status === 404)) {
+      breakdownColAvailable = false;
+      res = await post(basePayload);
+    }
     return res.ok;
   } catch (_) {
     return false;
@@ -171,10 +265,20 @@ async function fetchTop(day) {
   // Load the whole day so a tie on the 10th rank can still include everyone
   // who shares that score. The board then keeps every row whose competition
   // rank is 10 or better, which can be more than 10 names.
-  const res = await fetch(
-    `${restBase()}?select=name,score,rank,player_key&day=eq.${encodeURIComponent(day)}&order=score.desc,created_at.asc`,
+  const selectCols = breakdownColAvailable
+    ? 'name,score,rank,player_key,breakdown'
+    : 'name,score,rank,player_key';
+  let res = await fetch(
+    `${restBase()}?select=${selectCols}&day=eq.${encodeURIComponent(day)}&order=score.desc,created_at.asc`,
     { headers: restHeaders() },
   );
+  if (!res.ok && breakdownColAvailable && res.status === 400) {
+    breakdownColAvailable = false;
+    res = await fetch(
+      `${restBase()}?select=name,score,rank,player_key&day=eq.${encodeURIComponent(day)}&order=score.desc,created_at.asc`,
+      { headers: restHeaders() },
+    );
+  }
   if (!res.ok) throw new Error(`leaderboard fetch ${res.status}`);
   return topTiedRows(await res.json());
 }
@@ -226,6 +330,22 @@ function el(tag, className, text) {
   return node;
 }
 
+function renderBreakdownPanel(b, rowRank, rowScore) {
+  const panel = el('div', 'lb-bd-panel hidden');
+  for (const [label, pts, sub] of buildBreakdownRows(b)) {
+    const r = el('div', 'lb-bd-row');
+    r.appendChild(el('span', 'lb-bd-label', label + (sub ? ` · ${sub}` : '')));
+    r.appendChild(el('span', `lb-bd-pts${String(pts).startsWith('-') ? ' neg' : ''}`, pts));
+    panel.appendChild(r);
+  }
+  const totalRow = el('div', 'lb-bd-row lb-bd-total');
+  const rankBadge = b.rank || rowRank || '';
+  totalRow.appendChild(el('span', 'lb-bd-label', t('tv.breakdownTotal') + (rankBadge ? ` · ${rankBadge}` : '')));
+  totalRow.appendChild(el('span', 'lb-bd-pts', Number(b.total ?? rowScore ?? 0).toLocaleString()));
+  panel.appendChild(totalRow);
+  return panel;
+}
+
 async function renderLeaderboard() {
   const body = document.getElementById('leaderboard-body');
   if (!body) return;
@@ -256,18 +376,62 @@ async function renderLeaderboard() {
       myKey(),
     ]);
     listWrap.textContent = '';
+    const demoBd = isBreakdownDemoMode();
     if (!rows.length) {
       listWrap.appendChild(
         el('div', 'lb-empty', activeTab === 'today' ? t('lb.emptyToday') : t('lb.emptyYesterday')),
       );
     } else {
-      rows.forEach((row, i) => {
-        const line = el('div', `lb-row${row.player_key === key ? ' lb-row-me' : ''}`);
+      const enriched = rows.map((row) => ({
+        ...row,
+        _bd: isValidBreakdown(row.breakdown)
+          ? row.breakdown
+          : (demoBd ? buildDemoBreakdown(row.score, row.rank) : null),
+      }));
+      if (enriched.some((r) => r._bd)) {
+        listWrap.appendChild(el('div', 'lb-bd-hint', t('lb.tapBreakdownHint')));
+      }
+      let openPanel = null;
+      let openLine = null;
+      enriched.forEach((row, i) => {
+        const hasBd = Boolean(row._bd);
+        const item = el('div', 'lb-item');
+        const line = el(
+          hasBd ? 'button' : 'div',
+          `lb-row${row.player_key === key ? ' lb-row-me' : ''}${hasBd ? ' lb-row-expandable' : ''}`,
+        );
         const place = Number(row.place) || i + 1;
+        const displayName = row.name || tr('無名大師');
+        if (hasBd) {
+          line.type = 'button';
+          line.setAttribute('aria-expanded', 'false');
+          line.setAttribute('aria-label', t('lb.breakdownToggleAria', { name: displayName }));
+        }
         line.appendChild(el('span', 'lb-pos', MEDALS[place - 1] || `${place}`));
-        line.appendChild(el('span', 'lb-name', row.name || tr('無名大師')));
+        line.appendChild(el('span', 'lb-name', displayName));
         line.appendChild(el('span', 'lb-score', t('lb.scorePts', { score: Number(row.score).toLocaleString() })));
-        listWrap.appendChild(line);
+        if (hasBd) {
+          line.appendChild(el('span', 'lb-chevron', '▾'));
+        }
+        item.appendChild(line);
+        if (hasBd) {
+          const panel = renderBreakdownPanel(row._bd, row.rank, row.score);
+          item.appendChild(panel);
+          line.addEventListener('click', () => {
+            const willOpen = panel.classList.contains('hidden');
+            if (openPanel && openPanel !== panel) {
+              openPanel.classList.add('hidden');
+              openLine?.classList.remove('is-open');
+              openLine?.setAttribute('aria-expanded', 'false');
+            }
+            panel.classList.toggle('hidden', !willOpen);
+            line.classList.toggle('is-open', willOpen);
+            line.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            openPanel = willOpen ? panel : null;
+            openLine = willOpen ? line : null;
+          });
+        }
+        listWrap.appendChild(item);
       });
     }
     if (standing) {

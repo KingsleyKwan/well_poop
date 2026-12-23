@@ -343,10 +343,13 @@ create table if not exists public.well_poop_daily_leaderboard (
   name text not null check (char_length(name) between 1 and 12),
   score integer not null check (score between -2000 and 5000),
   rank text not null check (rank in ('S+','S','A','B','C','D','F')),
+  breakdown jsonb check (breakdown is null or (jsonb_typeof(breakdown) = 'object' and pg_column_size(breakdown) <= 4096)),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (day, player_key)
 );
+alter table public.well_poop_daily_leaderboard
+  add column if not exists breakdown jsonb check (breakdown is null or (jsonb_typeof(breakdown) = 'object' and pg_column_size(breakdown) <= 4096));
 create index if not exists well_poop_daily_lb_day_score_idx
   on public.well_poop_daily_leaderboard (day, score desc);
 
@@ -364,7 +367,7 @@ drop policy if exists "anon update leaderboard" on public.well_poop_daily_leader
 create policy "anon update leaderboard" on public.well_poop_daily_leaderboard
   for update to anon using (true) with check (true);
 
--- Only today / yesterday (HKT) may be written; keep the best score per day.
+-- Only today / yesterday (HKT) may be written; keep the best score & breakdown per day.
 create or replace function public.well_poop_daily_lb_guard()
 returns trigger
 language plpgsql
@@ -377,9 +380,16 @@ begin
   end if;
   new.name := left(trim(new.name), 12);
   if tg_op = 'UPDATE' then
-    if new.score <= old.score then
+    if new.score < old.score then
       new.score := old.score;
       new.rank := old.rank;
+      new.breakdown := old.breakdown;
+    elsif new.score = old.score then
+      new.score := old.score;
+      new.rank := old.rank;
+      if old.breakdown is not null or new.breakdown is null then
+        new.breakdown := old.breakdown;
+      end if;
     end if;
     new.updated_at := now();
   end if;

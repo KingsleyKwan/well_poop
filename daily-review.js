@@ -1,15 +1,15 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261223v1121';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261223v1121';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261223v1130b1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261223v1130b1';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261223v1121';
-import { getPollWeek } from './poll.js?v=20261223v1121';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261223v1130b1';
+import { getPollWeek } from './poll.js?v=20261223v1130b1';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261223v1121';
+} from './trivia.js?v=20261223v1130b1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
@@ -143,10 +143,16 @@ async function fetchYesterdayLeaderboard(day) {
   const cfg = supabaseCfg();
   if (!cfg) return [];
   try {
-    const res = await fetch(
-      cfg.base + '/rest/v1/well_poop_daily_leaderboard?day=eq.' + encodeURIComponent(day) + '&select=name,score,rank&order=score.desc,created_at.asc&limit=40',
+    let res = await fetch(
+      cfg.base + '/rest/v1/well_poop_daily_leaderboard?day=eq.' + encodeURIComponent(day) + '&select=name,score,rank,breakdown&order=score.desc,created_at.asc&limit=40',
       { headers: restHeaders() },
     );
+    if (!res.ok && res.status === 400) {
+      res = await fetch(
+        cfg.base + '/rest/v1/well_poop_daily_leaderboard?day=eq.' + encodeURIComponent(day) + '&select=name,score,rank&order=score.desc,created_at.asc&limit=40',
+        { headers: restHeaders() },
+      );
+    }
     if (!res.ok) return [];
     const rows = await res.json();
     if (!Array.isArray(rows)) return [];
@@ -154,6 +160,7 @@ async function fetchYesterdayLeaderboard(day) {
       name: String(row.name || '').slice(0, 12),
       score: Number(row.score) || 0,
       rank: row.rank || 'F',
+      breakdown: row.breakdown && typeof row.breakdown === 'object' ? row.breakdown : null,
       place: competitionPlace(rows, i),
     }));
   } catch (_) {
@@ -714,6 +721,35 @@ class DailyReviewTV {
         row.appendChild(el('span', 'tv-place-name', reviewMask() ? '●●●' : r.name));
         row.appendChild(el('span', 'tv-place-score', t('tv.scorePts', { score: r.score })));
         board.appendChild(row);
+      }
+      const primaryBd = rows.length === 1 && rows[0].breakdown
+        && (Number.isFinite(Number(rows[0].breakdown.baseTimePts)) || Number.isFinite(Number(rows[0].breakdown.volPts)))
+        ? rows[0].breakdown
+        : null;
+      if (primaryBd) {
+        board.classList.add('has-bd');
+        const bdBox = el('div', 'tv-place-bd');
+        const b = primaryBd;
+        const sign = (v) => (v < 0 ? String(v) : '+' + v);
+        const sec = (cs) => ((Number(cs) || 0) / 100).toFixed(2);
+        const items = [];
+        items.push([t('res.row.time'), sign(Number(b.baseTimePts) || 0), Number.isFinite(Number(b.elapsedCs)) ? sec(b.elapsedCs) + 's' : '']);
+        if (!b.untimed && Number(b.savedCs) > 0) items.push([t('res.row.speed'), sign(Number(b.speedBonusPts) || 0), '']);
+        items.push([t('res.row.vol'), sign(Number(b.volPts) || 0), Number.isFinite(Number(b.volRatio)) ? Math.round(Number(b.volRatio) * 100) + '%' : '']);
+        items.push([t('res.row.splash'), sign(Number(b.splashPts) || 0), '']);
+        items.push([t('res.row.rip'), sign(Number(b.ripPts) || 0), '']);
+        if (Number(b.techBonusPts) > 0) items.push([t('res.row.techBonus'), sign(Number(b.techBonusPts)), '']);
+        if (Number(b.perfectDryBonus) > 0) items.push([t('res.row.bonus'), sign(Number(b.perfectDryBonus)), '']);
+        if (Number(b.eggBonusPts) > 0) items.push([t('res.row.egg'), sign(Number(b.eggBonusPts)), '']);
+        if (Number(b.clogPenalty) > 0) items.push([t('res.row.clog'), '-' + Number(b.clogPenalty), '']);
+        if (Number(b.falseStartPenalty) > 0) items.push([t('res.row.false'), '-' + Number(b.falseStartPenalty), '']);
+        for (const [label, pts, sub] of items) {
+          const rEl = el('div', 'tv-score-row');
+          rEl.appendChild(el('span', 'tv-score-label', label + (sub ? ' · ' + sub : '')));
+          rEl.appendChild(el('span', 'tv-score-pts' + (String(pts).startsWith('-') ? ' neg' : ''), pts));
+          bdBox.appendChild(rEl);
+        }
+        board.appendChild(bdBox);
       }
     }
     n.querySelector('.tv-studio').appendChild(board);

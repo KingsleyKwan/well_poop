@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261223v1121';
-import { SoundEngine } from './audio.js?v=20261223v1121';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261223v1130b1';
+import { SoundEngine } from './audio.js?v=20261223v1130b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1121';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1121';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1130b1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1130b1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.12.1';
-const GAME_BUILD = '20261223v1121';
+const GAME_VERSION = 'v1.13.0-beta.1';
+const GAME_BUILD = '20261223v1130b1';
 
 class WellPoopGame {
   constructor() {
@@ -6412,11 +6412,14 @@ class WellPoopGame {
           const dayKey = this.dailyChallenge?.dateKey || window.__wpLeaderboard.todayKey();
           const customName = (this.saveData.playerName || '').trim().slice(0, 12);
           const submitName = customName || window.__wpLeaderboard.getDisplayName?.() || tr('無名大師');
+          let breakdown = null;
+          try { breakdown = this.snapshotScoreBreakdown(sc); } catch (_) {}
           const submitPromise = window.__wpLeaderboard.submitDaily({
             day: dayKey,
             score: sc.total,
             rank: sc.rank,
             name: submitName,
+            breakdown,
           });
           const recorder = this._dailyRecorder;
           this._dailyRecorder = null;
@@ -6427,8 +6430,6 @@ class WellPoopGame {
           );
           standingPromise.then(async (standing) => {
             try {
-              let breakdown = null;
-              try { breakdown = this.snapshotScoreBreakdown(sc); } catch (_) {}
               // Post-poop scoring flags (no-paper +66, no-water +75, clog) can change
               // after the recorded end. Store them so replay scoring can reproduce them.
               try {
