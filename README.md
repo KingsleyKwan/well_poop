@@ -16,7 +16,7 @@
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.11.0`** | 2026-12-22 | 宣傳大使 Ceci（屎屎）薄荷綠棒球外套全站統一配色（主介面、遊戲瓷磚牆、HUD、故事模式、稱號圖鑑、今日排行榜、小問卷彈窗、所有分享圖卡及 `preview.jpg`） |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.11.0`** | 2026-12-22 | 同正式版同步 |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.11.1-beta.1`** | 2026-12-23 | 修正「屎屎電視台」廣告時間豆知識插畫上下裁切問題（`920×310` 闊屏原圖＋`object-fit: contain` 完整顯示） |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。

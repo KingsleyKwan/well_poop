@@ -1454,9 +1454,9 @@ function drawTriviaScene(ctx, x, y, w, h, item) {
       ctx.fillRect(x, y + h * 0.08, w * 0.44, h * 0.74);
       ctx.strokeRect(x, y + h * 0.08, w * 0.44, h * 0.74);
       // Battlements
-      for (let i = 0; i < 4; i++) {
-        ctx.fillRect(x + i * u * 0.2, y + h * 0.02, u * 0.12, h * 0.08);
-        ctx.strokeRect(x + i * u * 0.2, y + h * 0.02, u * 0.12, h * 0.08);
+      for (let bx = x; bx + u * 0.12 <= x + w * 0.44 + 1; bx += u * 0.2) {
+        ctx.fillRect(bx, y + h * 0.02, u * 0.12, h * 0.08);
+        ctx.strokeRect(bx, y + h * 0.02, u * 0.12, h * 0.08);
       }
       // Overhanging garderobe box
       ctx.fillStyle = '#CBD5E1';
@@ -1917,12 +1917,12 @@ function wrapCanvasText(ctx, text, maxWidth, maxLines) {
 
 // ---- Build Banner Preview (for Modal) & Full 1080x1080 Share Card ----
 
-function buildArtBannerDataUrl(item) {
+function buildArtBannerDataUrl(item, width = 760, height = 380) {
   const canvas = document.createElement('canvas');
-  canvas.width = 760;
-  canvas.height = 380;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
-  drawTriviaScene(ctx, 0, 0, 760, 380, item);
+  drawTriviaScene(ctx, 0, 0, width, height, item);
   return canvas.toDataURL('image/png');
 }
 
@@ -2456,6 +2456,14 @@ let _tvShareCache = { key: null, file: null, dataUrl: null };
 let _tvProbeFile = null;
 
 export function pickTriviaForTv() {
+  try {
+    const q = new URLSearchParams(window.location.search || '');
+    const forcedNum = Number(q.get('tvTrivia'));
+    if (Number.isInteger(forcedNum) && forcedNum >= 1 && forcedNum <= TRIVIA_BANK.length) {
+      const exact = TRIVIA_BANK.find((item) => item.num === forcedNum);
+      if (exact) return exact;
+    }
+  } catch (_) {}
   return pickNextTrivia(null);
 }
 
@@ -2481,7 +2489,7 @@ export function getTriviaTvData(item) {
     catAccent: catStyle.accent,
     title: content.title,
     body: content.body,
-    artUrl: buildArtBannerDataUrl(item),
+    artUrl: buildArtBannerDataUrl(item, 920, 310),
     shareBtn: u.cmShareBtn,
     saveBtn: u.cmSaveBtn,
     hint: u.cmHint,
