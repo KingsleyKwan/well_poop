@@ -4570,6 +4570,30 @@ html[lang="ja"] .hud-title {
   background: #F1FAF7;
   box-shadow: 0 14px 30px rgba(0,0,0,0.5);
 }
+.tv-replay-disclaimer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9;
+  padding: 4px 8px;
+  background: rgba(15, 23, 42, 0.84);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.45);
+  color: #FEF3C7;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+.tv-replay-banner-note {
+  margin-top: 2px;
+  font-size: clamp(8px, 2.7cqh, 10.5px);
+  font-weight: 700;
+  color: rgba(254, 243, 199, 0.9);
+  line-height: 1.25;
+}
 .tv-news-replay .tv-replay-banner { margin-top: 1%; }
 .tv-news-replay .tv-ticker {
   margin: 2% -3.1% 0;
@@ -4583,22 +4607,22 @@ html[lang="ja"] .hud-title {
 .tv-score-board {
   position: absolute;
   right: 2%;
-  top: 3%;
+  top: 2.5%;
   width: 64%;
-  max-height: 94%;
-  overflow: hidden;
+  max-height: 95%;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1.5px;
   background: rgba(255, 251, 235, 0.95);
   border: 2px solid #B45309;
   border-radius: 10px;
-  padding: 5px 7px;
+  padding: 4px 6px;
   color: #292524;
   z-index: 3;
 }
 .tv-score-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-.tv-score-title { font-size: clamp(9px, 3.8cqh, 13px); font-weight: 900; color: #92400E; }
+.tv-score-title { font-size: clamp(9px, 3.6cqh, 13px); font-weight: 900; color: #92400E; }
 .tv-score-demo {
   font-size: clamp(8px, 3cqh, 10px);
   font-weight: 800;
@@ -4611,17 +4635,101 @@ html[lang="ja"] .hud-title {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: clamp(8px, 3.2cqh, 11px);
+  font-size: clamp(8px, 3.1cqh, 11px);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.26;
   border-top: 1px solid rgba(180, 83, 9, 0.18);
   padding-top: 1px;
 }
 .tv-score-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-score-pts { font-weight: 900; color: #B45309; white-space: nowrap; }
 .tv-score-pts.neg { color: #DC2626; }
-.tv-score-total { border-top: 2px solid #B45309; margin-top: 1px; font-size: clamp(9px, 3.6cqh, 12px); }
+.tv-score-total { border-top: 2px solid #B45309; margin-top: 1px; font-size: clamp(9px, 3.5cqh, 12px); }
 .tv-score-missing { font-size: clamp(8px, 3.2cqh, 11px); font-weight: 700; color: #78716C; }
+.tv-score-disclaimer {
+  margin-top: 2px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(254, 243, 199, 0.92);
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  font-size: clamp(7.5px, 2.65cqh, 10px);
+  font-weight: 700;
+  line-height: 1.25;
+  color: #92400E;
+}
+
+/* Score gap broadcast board (shown when replay diverges >100 pts from #1) */
+.tv-gap-board {
+  position: absolute;
+  right: 2.5%;
+  top: 5%;
+  width: 61%;
+  max-height: 90%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(255, 251, 235, 0.96);
+  border: 2px solid #B45309;
+  border-radius: 10px;
+  padding: 6px 8px;
+  color: #292524;
+  z-index: 3;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+.tv-gap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tv-gap-title {
+  font-size: clamp(9px, 3.7cqh, 13px);
+  font-weight: 900;
+  color: #92400E;
+}
+.tv-gap-badge {
+  font-size: clamp(8px, 2.9cqh, 10.5px);
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(135deg, #21897D, #4DC6B6);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.tv-gap-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  background: #FFF;
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  border-radius: 7px;
+  padding: 4px 7px;
+}
+.tv-gap-row-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tv-gap-label {
+  font-size: clamp(8.5px, 3.3cqh, 12px);
+  font-weight: 900;
+  color: #292524;
+  white-space: nowrap;
+}
+.tv-gap-subscores {
+  font-size: clamp(7.5px, 2.6cqh, 10px);
+  font-weight: 700;
+  color: #78716C;
+}
+.tv-gap-val {
+  font-size: clamp(9.5px, 3.8cqh, 13.5px);
+  font-weight: 900;
+  color: #B45309;
+  white-space: nowrap;
+}
 
 .tv-replay-float .tv-replay-event-overlay {
   position: absolute;

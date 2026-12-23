@@ -16,7 +16,7 @@
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.12.0`** | 2026-12-23 | 新增「❄️ 凍凍廁板」系統（微凍／凍／超凍，7 秒線性解凍＋雙滑桿動態結冰＋日式暖板免疫＋4 個新稱號共 56 個）、12/24 平安夜超凍廁板首發日，及香港實時氣溫（HKO／Open-Meteo）連動每日凍板機率 |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.12.0`** | 2026-12-23 | 與正式版同步（凍凍廁板系統＋香港實時氣溫連動＋12/24 平安夜首發特別題） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.12.1-beta.1`** | 2026-12-23 | 屎屎電視台新增第一名重播分數差額核對（差 >100 分自動略過改播三甲分差速報＋多句形容；差 ≤100 分於重播及得分表加註即時重現誤差提示） |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。

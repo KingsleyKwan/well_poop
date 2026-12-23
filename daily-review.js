@@ -1,15 +1,15 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261223v1120';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261223v1120';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261223v1121b1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261223v1121b1';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261223v1120';
-import { getPollWeek } from './poll.js?v=20261223v1120';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261223v1121b1';
+import { getPollWeek } from './poll.js?v=20261223v1121b1';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261223v1120';
+} from './trivia.js?v=20261223v1121b1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
@@ -17,6 +17,7 @@ import {
  */
 
 const SEEN_KEY = 'well_poop_daily_review_seen_v1';
+const REPLAY_MAX_SCORE_DIFF = 100;
 const ANCHORS = ['male', 'female', 'poop'];
 // 10 praise lines; one per HKT day, same all day.
 const PRAISE_KEYS = Array.from({ length: 10 }, (_, i) => 'tv.praise' + (i + 1));
@@ -398,6 +399,7 @@ class DailyReviewTV {
     const forced = qs().get('tvAnchor');
     let triviaItem = null;
     try { triviaItem = pickTriviaForTv(); } catch (_) { triviaItem = null; }
+    const replayCheck = this.evaluateReplayAccuracy(board, replay);
     this.data = {
       today,
       yesterday,
@@ -405,16 +407,102 @@ class DailyReviewTV {
       board,
       poll,
       replay,
+      replayCheck,
       daily,
       triviaItem,
       anchor: ANCHORS.includes(forced) ? forced : pickAnchorForDay(today),
     };
-    window.__wpDailyReviewData = { stats, boardCount: board.length, anchor: this.data.anchor, yesterday, hasReplay: Boolean(replay), triviaId: triviaItem?.id || null };
+    window.__wpDailyReviewData = {
+      stats,
+      boardCount: board.length,
+      anchor: this.data.anchor,
+      yesterday,
+      hasReplay: Boolean(replay),
+      replayCheck: {
+        status: replayCheck.status,
+        reason: replayCheck.reason || null,
+        refScore: replayCheck.refScore ?? null,
+        replayScore: replayCheck.replayScore ?? null,
+        diff: replayCheck.diff ?? null,
+      },
+      triviaId: triviaItem?.id || null,
+    };
     return this.data;
+  }
+
+  evaluateReplayAccuracy(board, replay) {
+    if (qs().get('tvReplaySkip') === '1') {
+      return { status: 'too_far', reason: 'forced_skip', refScore: null, replayScore: null, diff: 999 };
+    }
+    if (!replay || !replay.samples || !replay.samples.length) {
+      return { status: 'none', reason: 'no_replay' };
+    }
+    if (replay.meta?.demo) {
+      return { status: 'ok', reason: 'demo', refScore: replay.score ?? null, replayScore: replay.score ?? null, diff: 0, precheckBreakdown: null };
+    }
+    const top1Rows = rowsAtPlace(board || [], 1);
+    const boardTop1Score = top1Rows.length && Number.isFinite(Number(top1Rows[0].score))
+      ? Number(top1Rows[0].score)
+      : null;
+    const storedScore = Number.isFinite(Number(replay.score)) ? Number(replay.score) : null;
+    const refScore = boardTop1Score != null ? boardTop1Score : storedScore;
+
+    // Fast reject if stored replay score itself is already >100 pts away from #1 on the leaderboard.
+    if (boardTop1Score != null && storedScore != null) {
+      const storedDiff = Math.abs(storedScore - boardTop1Score);
+      if (storedDiff > REPLAY_MAX_SCORE_DIFF) {
+        return {
+          status: 'too_far',
+          reason: 'stored_diff',
+          refScore: boardTop1Score,
+          replayScore: storedScore,
+          diff: storedDiff,
+        };
+      }
+    }
+
+    // Dry-run the fixed-60Hz physics replay silently to verify its actual re-simulated score.
+    const game = window.__wpGame || window.wellPoopGame;
+    if (game && typeof game.precheckDailyReplay === 'function') {
+      const sim = game.precheckDailyReplay(replay);
+      if (sim && Number.isFinite(Number(sim.score))) {
+        const simScore = Number(sim.score);
+        const diff = refScore != null ? Math.abs(simScore - refScore) : 0;
+        if (diff > REPLAY_MAX_SCORE_DIFF) {
+          return {
+            status: 'too_far',
+            reason: 'sim_diff',
+            refScore,
+            replayScore: simScore,
+            diff,
+          };
+        }
+        return {
+          status: 'ok',
+          reason: 'sim_ok',
+          refScore,
+          replayScore: simScore,
+          diff,
+          precheckBreakdown: sim.breakdown || null,
+        };
+      }
+    }
+
+    return {
+      status: 'ok',
+      reason: 'unchecked',
+      refScore,
+      replayScore: storedScore,
+      diff: 0,
+      precheckBreakdown: null,
+    };
   }
 
   buildSteps() {
     const d = this.data;
+    if (d.replayCheck?.reason === 'unchecked') {
+      d.replayCheck = this.evaluateReplayAccuracy(d.board, d.replay);
+    }
     const steps = [];
     steps.push({ id: 'power', render: () => this.renderPowerOn() });
     steps.push({ id: 'station', render: () => this.renderStationLogo() });
@@ -431,11 +519,18 @@ class DailyReviewTV {
     steps.push({ id: 'lb3', render: () => this.renderPlace(3, rowsAtPlace(d.board, 3)) });
     steps.push({ id: 'lb2', render: () => this.renderPlace(2, rowsAtPlace(d.board, 2)) });
     steps.push({ id: 'lb1', render: () => this.renderPlace(1, rowsAtPlace(d.board, 1)) });
-    if (d.replay && d.replay.samples && d.replay.samples.length) {
+    const replayStatus = d.replayCheck?.status || 'none';
+    if (replayStatus === 'ok' && d.replay && d.replay.samples && d.replay.samples.length) {
       steps.push({ id: 'replay', render: () => this.renderReplay() });
+      steps.push({ id: 'praise', render: () => this.renderPraise() });
+    } else if (replayStatus === 'too_far' && rowsAtPlace(d.board, 1).length > 0) {
+      // Replay score diverged >100 pts from #1: skip replay and report #1 vs #2/#3 gaps with commentary.
+      steps.push({ id: 'gapReport', render: () => this.renderScoreGapReport() });
+      steps.push({ id: 'gapComment', render: () => this.renderScoreGapComment() });
+    } else {
+      // No stored replay (or empty leaderboard): skip straight to anchor praise.
+      steps.push({ id: 'praise', render: () => this.renderPraise() });
     }
-    // If yesterday has no stored first-place replay, skip straight to praise.
-    steps.push({ id: 'praise', render: () => this.renderPraise() });
     if (this.includeFriday) {
       steps.push({ id: 'poll', render: () => this.renderFridayPoll() });
     }
@@ -635,6 +730,7 @@ class DailyReviewTV {
     banner.appendChild(el('div', 'tv-replay-sub', t('tv.replaySub', {
       score: Number.isFinite(score) ? Number(score).toLocaleString() : '—',
     })));
+    banner.appendChild(el('div', 'tv-replay-banner-note', t('tv.replayDisclaimer')));
     n.appendChild(banner);
     n.appendChild(this.ticker());
     this.setGlass(n, 'on');
@@ -671,6 +767,7 @@ class DailyReviewTV {
     this.setEl.appendChild(frame);
     frame.appendChild(canvas);
     canvas.classList.add('tv-replay-canvas');
+    frame.appendChild(el('div', 'tv-replay-disclaimer', t('tv.replayDisclaimer')));
     this.mountReplayEventOverlays(frame);
     this._replayStopped = false;
     this.layoutReplayFloat();
@@ -739,38 +836,43 @@ class DailyReviewTV {
     const view = this.root.getBoundingClientRect();
     const hintRect = this.hint ? this.hint.getBoundingClientRect() : null;
 
-    // Same scale rule as before (based on the full gameplay picture), so cropping
-    // the empty top/bottom never enlarges or stretches what remains.
+    // Reserve top band for the live-replay disclaimer bar so it never overlaps
+    // the left/right lever labels on the canvas.
+    const noteEl = frame.querySelector('.tv-replay-disclaimer');
+    const estNoteH = noteEl ? 34 : 0;
     let picW = Math.min(glassRect.width * 0.96, view.width - 24);
     let picH = picW / ratio;
     const topLimit = view.top + 8;
     const bottomLimit = (hintRect && hintRect.height ? hintRect.top : view.bottom) - 8;
-    const maxH = Math.max(120, bottomLimit - topLimit);
-    if (picH > maxH) {
-      picH = maxH;
+    const maxH = Math.max(140, bottomLimit - topLimit);
+    const maxPicH = Math.max(100, maxH - estNoteH);
+    if (picH > maxPicH) {
+      picH = maxPicH;
       picW = picH * ratio;
     }
     const scale = picW / this._replayGameSize.w;
 
+    frame.style.width = picW + 'px';
+    const noteH = noteEl ? Math.ceil(noteEl.getBoundingClientRect().height || estNoteH) : 0;
+
     const crop = this.replayCropBounds();
-    const frameH = (crop.bottom - crop.top) * scale;
-    this._replayCrop = { ...crop, scale };
+    const frameH = Math.min(maxH, (crop.bottom - crop.top) * scale + noteH);
+    this._replayCrop = { ...crop, scale, noteH };
 
     let centerY = cabRect.top + cabRect.height / 2;
     if (centerY - frameH / 2 < topLimit) centerY = topLimit + frameH / 2;
     if (centerY + frameH / 2 > bottomLimit) centerY = bottomLimit - frameH / 2;
     const centerX = glassRect.left + glassRect.width / 2;
 
-    frame.style.width = picW + 'px';
     frame.style.height = frameH + 'px';
     frame.style.left = (centerX - setRect.left - picW / 2) + 'px';
     frame.style.top = (centerY - setRect.top - frameH / 2) + 'px';
 
-    // Uniform scale, then shift up by the cropped top band (clip only, no reshape).
+    // Uniform scale, then shift below the disclaimer bar and crop off empty top band.
     canvas.style.width = this._replayGameSize.w + 'px';
     canvas.style.height = this._replayGameSize.h + 'px';
     canvas.style.transformOrigin = 'top left';
-    canvas.style.transform = 'translateY(' + (-crop.top * scale) + 'px) scale(' + scale + ')';
+    canvas.style.transform = 'translateY(' + (noteH - crop.top * scale) + 'px) scale(' + scale + ')';
 
     // Keep event overlays inside the visible cropped picture, scaled like the canvas.
     const overlays = frame.querySelectorAll('.tv-replay-event-overlay');
@@ -867,15 +969,17 @@ class DailyReviewTV {
     this._replayCanvasParent = null;
   }
 
-  // Breakdown to show: stored with the replay (real first-place run), or for the
-  // demo the breakdown computed by the demo playback itself (labelled demo).
+  // Breakdown to show: computed by the replay playback itself (or its identical
+  // silent pre-check when the viewer skips ahead early).
   praiseBreakdown() {
     const rp = this.data?.replay;
-    if (!rp) return null;
-    // After playback, show the score the replay itself computed.
-    // Do not replace it with the stored first-place breakdown.
+    if (!rp || this.data?.replayCheck?.status !== 'ok') return null;
     if (this._replayComputed && typeof this._replayComputed === 'object') {
       return { data: this._replayComputed, demo: Boolean(rp.meta?.demo) };
+    }
+    const pre = this.data?.replayCheck?.precheckBreakdown;
+    if (pre && typeof pre === 'object') {
+      return { data: pre, demo: Boolean(rp.meta?.demo) };
     }
     return null;
   }
@@ -886,7 +990,7 @@ class DailyReviewTV {
     const line = t(key);
     const bd = this.praiseBreakdown();
     window.__wpDailyReviewPraise = { key, line, hasBreakdown: Boolean(bd), demo: Boolean(bd?.demo) };
-    if (!d.replay || !d.replay.samples?.length) {
+    if (d.replayCheck?.status !== 'ok' || !d.replay || !d.replay.samples?.length) {
       this.renderAnchorLine(line);
       return;
     }
@@ -924,8 +1028,112 @@ class DailyReviewTV {
       total.appendChild(el('span', 'tv-score-pts', String(b.total)));
       board.appendChild(total);
     }
+    board.appendChild(el('div', 'tv-score-disclaimer', t('tv.replayDisclaimer')));
     n.querySelector('.tv-studio').appendChild(board);
     this.setGlass(n, 'on');
+  }
+
+  computeScoreGapInfo(board) {
+    const p1 = rowsAtPlace(board || [], 1);
+    const p2 = rowsAtPlace(board || [], 2);
+    const p3 = rowsAtPlace(board || [], 3);
+    const s1 = p1.length ? Number(p1[0].score) : null;
+    const s2 = p2.length ? Number(p2[0].score) : null;
+    const s3 = p3.length ? Number(p3[0].score) : null;
+    const name1 = reviewMask() ? '●●●' : formatNames(p1);
+    const diff12 = (s1 != null && s2 != null) ? Math.max(0, s1 - s2) : null;
+    const diff13 = (s1 != null && s3 != null) ? Math.max(0, s1 - s3) : null;
+    const diff23 = (s2 != null && s3 != null) ? Math.max(0, s2 - s3) : null;
+
+    let kind = 'solo';
+    if (p1.length > 1 && s2 == null) {
+      kind = s3 != null ? 'tie1_with3' : 'tie1_only';
+    } else if (diff12 != null && diff13 != null) {
+      kind = 'both';
+    } else if (diff12 != null) {
+      kind = 'second_only';
+    }
+
+    let tier = 'Solo';
+    if (kind === 'tie1_with3' || kind === 'tie1_only') {
+      tier = 'Tie';
+    } else if (diff12 != null) {
+      if (diff12 <= 30) tier = 'Photo';
+      else if (diff12 <= 100) tier = 'Close';
+      else if (diff12 <= 250) tier = 'Solid';
+      else tier = 'Dominant';
+    }
+
+    let mainLine = '';
+    if (kind === 'both') {
+      mainLine = t('tv.gapMainBoth', { name1, diff12, diff13 });
+    } else if (kind === 'second_only') {
+      mainLine = t('tv.gapMainSecondOnly', { name1, diff12 });
+    } else if (kind === 'tie1_with3') {
+      mainLine = t('tv.gapMainTie1With3', { n: p1.length, s1, diff13 });
+    } else if (kind === 'tie1_only') {
+      mainLine = t('tv.gapMainTie1Only', { n: p1.length, s1 });
+    } else {
+      mainLine = t('tv.gapMainSolo', { name1, s1: s1 ?? 0 });
+    }
+
+    const subLine = t('tv.gapSub' + tier);
+    const badge = t('tv.gapBadge' + tier);
+    const commentKey = (kind === 'second_only') ? 'No3' : tier;
+    const commentMain = t('tv.gapComment' + commentKey + 'Main');
+    const commentSub = t('tv.gapComment' + commentKey + 'Sub');
+
+    return {
+      p1, p2, p3, s1, s2, s3, name1, diff12, diff13, diff23,
+      kind, tier, badge, mainLine, subLine, commentMain, commentSub,
+    };
+  }
+
+  renderScoreGapReport() {
+    const info = this.computeScoreGapInfo(this.data?.board);
+    const n = this.studioBeat(this.caption(info.mainLine, info.subLine), 'tv-news-gap');
+    const board = el('div', 'tv-gap-board');
+    const head = el('div', 'tv-gap-head');
+    head.appendChild(el('span', 'tv-gap-title', '📊 ' + t('tv.gapTitle')));
+    head.appendChild(el('span', 'tv-gap-badge', info.badge));
+    board.appendChild(head);
+
+    const addRow = (label, valText, subText) => {
+      const row = el('div', 'tv-gap-row');
+      const left = el('div', 'tv-gap-row-left');
+      left.appendChild(el('span', 'tv-gap-label', label));
+      if (subText) left.appendChild(el('span', 'tv-gap-subscores', subText));
+      row.appendChild(left);
+      row.appendChild(el('span', 'tv-gap-val', valText));
+      board.appendChild(row);
+    };
+
+    if (info.kind === 'tie1_with3' || info.kind === 'tie1_only') {
+      addRow(t('tv.gapTie1Row', { n: info.p1.length }), t('tv.scorePts', { score: info.s1 }));
+      if (info.diff13 != null) {
+        addRow(t('tv.gapVs3'), t('tv.gapDiffPts', { diff: info.diff13 }), `${info.s1} vs ${info.s3}`);
+      }
+    } else if (info.kind === 'solo') {
+      addRow(t('tv.gapSoloRow'), t('tv.scorePts', { score: info.s1 ?? 0 }), info.name1);
+    } else {
+      if (info.diff12 != null) {
+        addRow(t('tv.gapVs2'), t('tv.gapDiffPts', { diff: info.diff12 }), `${info.s1} vs ${info.s2}`);
+      }
+      if (info.diff13 != null) {
+        addRow(t('tv.gapVs3'), t('tv.gapDiffPts', { diff: info.diff13 }), `${info.s1} vs ${info.s3}`);
+      }
+      if (info.diff23 != null) {
+        addRow(t('tv.gap2Vs3'), t('tv.gapDiffPts', { diff: info.diff23 }), `${info.s2} vs ${info.s3}`);
+      }
+    }
+
+    n.querySelector('.tv-studio').appendChild(board);
+    this.setGlass(n, 'on');
+  }
+
+  renderScoreGapComment() {
+    const info = this.computeScoreGapInfo(this.data?.board);
+    this.renderAnchorLine(info.commentMain, info.commentSub);
   }
 
   renderAnchorLine(text, sub) {

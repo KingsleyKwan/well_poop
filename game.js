@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261223v1120';
-import { SoundEngine } from './audio.js?v=20261223v1120';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261223v1121b1';
+import { SoundEngine } from './audio.js?v=20261223v1121b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1120';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1120';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1121b1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1121b1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.12.0';
-const GAME_BUILD = '20261223v1120';
+const GAME_VERSION = 'v1.12.1-beta.1';
+const GAME_BUILD = '20261223v1121b1';
 
 class WellPoopGame {
   constructor() {
@@ -2643,12 +2643,14 @@ class WellPoopGame {
     this.elapsed = 0;
     this.allOutSince = null;
     this._statsCompleteCounted = false;
-    try {
-      window.__wpStats?.track('round_start', {
-        mode: this.mode,
-        chapter: this.mode === 'campaign' ? this.currentLevelIdx + 1 : null,
-      });
-    } catch (_) {}
+    if (!this.replayMode && !this._replayPrecheck) {
+      try {
+        window.__wpStats?.track('round_start', {
+          mode: this.mode,
+          chapter: this.mode === 'campaign' ? this.currentLevelIdx + 1 : null,
+        });
+      } catch (_) {}
+    }
     this.outputGrams = 0;
     this.remainingGrams = targetGrams;
     this.dryness = 100;
@@ -9305,6 +9307,7 @@ class WellPoopGame {
   }
 
   updateHud() {
+    if (this._replayPrecheck) return;
     const pct = Math.min(100, Math.round((this.outputGrams / this.targetGrams) * 100));
     const remTime = Math.max(0, this.timeLimit - this.elapsed);
     const waitingReady = this.ritualPhase === 'poop' && this.prepPhase === 'ready';
@@ -13034,6 +13037,56 @@ class WellPoopGame {
       if (this.dom.menuScreen) this.dom.menuScreen.classList.remove('hidden');
       if (this.dom.hud) this.dom.hud.classList.add('hidden');
     }
+  }
+
+  // Silently dry-run a recorded daily replay at fixed 60Hz to obtain its exact
+  // simulated score & breakdown before deciding whether to broadcast it on TV.
+  precheckDailyReplay(payload) {
+    if (!payload?.samples?.length) return null;
+    const prevSoundEnabled = this.sound ? this.sound.enabled : true;
+    const prevState = this.state;
+    const prevReplayViewSize = this.replayViewSize ? { ...this.replayViewSize } : null;
+    const menuWasHidden = this.dom?.menuScreen ? this.dom.menuScreen.classList.contains('hidden') : true;
+    const hudWasHidden = this.dom?.hud ? this.dom.hud.classList.contains('hidden') : true;
+    const prevMode = this.mode;
+    const prevIncoming = this.incomingChallenge;
+    const prevDismissed = this.challengeDismissed;
+    let result = null;
+    try {
+      if (this.sound) this.sound.enabled = false;
+      this._replayPrecheck = true;
+      const ok = this.startDailyReplay(payload, {
+        hideHud: true,
+        onDone: (info) => { result = info; },
+      });
+      if (!ok) return null;
+      this.resize();
+      const STEP = (typeof REPLAY_FIXED_DT === 'number' && REPLAY_FIXED_DT > 0) ? REPLAY_FIXED_DT : (1 / 60);
+      let steps = 0;
+      const MAX_STEPS = 4800; // 80s safety cap
+      while (this.replayMode && this.state === 'playing' && steps < MAX_STEPS) {
+        this.update(STEP);
+        steps += 1;
+      }
+      if (this.replayMode) {
+        this._finishReplayRound();
+      }
+    } catch (_) {
+      result = null;
+    } finally {
+      this._replayPrecheck = false;
+      try { this.stopDailyReplay({ silent: true }); } catch (_) {}
+      this.replayViewSize = prevReplayViewSize;
+      this.mode = prevMode;
+      this.incomingChallenge = prevIncoming;
+      this.challengeDismissed = prevDismissed;
+      if (this.sound) this.sound.enabled = prevSoundEnabled;
+      this.state = prevState === 'playing' ? 'menu' : prevState;
+      if (this.dom?.menuScreen) this.dom.menuScreen.classList.toggle('hidden', menuWasHidden);
+      if (this.dom?.hud) this.dom.hud.classList.toggle('hidden', hudWasHidden);
+      try { this.resize(); } catch (_) {}
+    }
+    return result;
   }
 
   // Compact copy of the result-screen score breakdown, stored with a first-place replay.
