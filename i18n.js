@@ -3,7 +3,7 @@
  * Priority: localStorage choice > URL ?lang= > zh-HK (Cantonese).
  * URL only sets the default; an in-game choice overrides it later.
  */
-import { MESSAGES } from './i18n-messages.js?v=20261223v1120b2';
+import { MESSAGES } from './i18n-messages.js?v=20261223v1120';
 
 export const LANG_STORAGE_KEY = 'well_poop_lang';
 export const SUPPORTED_LOCALES = ['zh-HK', 'ja', 'en'];
