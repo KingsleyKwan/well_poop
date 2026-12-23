@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261223v1111" />
+  <link rel="stylesheet" href="./style.css?v=20261223v1120b1" />
 </head>
 <body>
   <main id="app-shell">
@@ -88,6 +88,9 @@
 
       <div id="hud-tip" class="hud-tip" data-i18n="hud.tip">🙌 左手控開合 · 右手綠區慢慢落！</div>
     </header>
+
+    <!-- Cold Toilet Seat Frost / Thaw Live Status Pill -->
+    <div id="cold-seat-pill" class="cold-seat-pill hidden" role="status"></div>
 
     <!-- Airplane Severe Turbulence PA Alert Banner (Hidden Easter Egg!) -->
     <div id="turb-banner" class="turb-banner hidden" role="status">
@@ -176,7 +179,7 @@
             </div>
 
             <button id="open-titles-btn" class="titles-trigger-btn" type="button" title="稱號圖鑑" data-i18n-title="titles.aria">
-              🏅<span id="titles-progress-pill" class="titles-progress-pill">0/52</span>
+              🏅<span id="titles-progress-pill" class="titles-progress-pill">0/56</span>
             </button>
             <button id="open-guide-btn" class="titles-trigger-btn guide-trigger-btn" type="button" data-i18n="menu.howtoBtn" data-i18n-title="menu.guideTitle" title="圖解玩法">🖼️玩法</button>
             <button id="open-account-btn" class="titles-trigger-btn account-trigger-btn" type="button" title="雲端儲檔" data-i18n-title="acc.triggerTitle">
@@ -314,6 +317,12 @@
           <div class="custom-section">
             <div class="custom-label"><span data-i18n="menu.custom3">3. 水深</span></div>
             <div id="depth-options" class="depth-row"></div>
+          </div>
+
+          <div class="custom-section">
+            <div class="custom-label"><span data-i18n="menu.custom4">4. 廁板溫度（凍凍廁板）</span></div>
+            <div id="seat-temp-options" class="seat-temp-row"></div>
+            <div id="seat-temp-note" class="seat-temp-note hidden"></div>
           </div>
 
           <button id="start-custom-btn" class="primary-cta" type="button" data-i18n="menu.customStart">開坐！開始挑戰 🚽</button>
@@ -860,11 +869,11 @@
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="./stats.js?v=20261221replay1"></script>
-  <script type="module" src="./game.js?v=20261223v1111"></script>
-  <script type="module" src="./poll.js?v=20261221replay1"></script>
-  <script type="module" src="./leaderboard.js?v=20261221replay1"></script>
-  <script type="module" src="./trivia.js?v=20261223v1111"></script>
-  <script type="module" src="./daily-review.js?v=20261223v1111"></script>
+  <script type="module" src="./stats.js?v=20261223v1120b1"></script>
+  <script type="module" src="./game.js?v=20261223v1120b1"></script>
+  <script type="module" src="./poll.js?v=20261223v1120b1"></script>
+  <script type="module" src="./leaderboard.js?v=20261223v1120b1"></script>
+  <script type="module" src="./trivia.js?v=20261223v1120b1"></script>
+  <script type="module" src="./daily-review.js?v=20261223v1120b1"></script>
 </body>
 </html>

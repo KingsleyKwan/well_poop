@@ -971,4 +971,71 @@ export class SoundEngine {
     osc.start(now + 0.04);
     osc.stop(now + 0.46);
   }
+
+  // Crisp icy shiver chime when sitting onto a chilly/cold/freezing toilet seat!
+  playSeatFreezeShock(coldLevel = 2) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const lvl = Math.max(1, Math.min(3, Number(coldLevel) || 1));
+    const notes = lvl >= 3
+      ? [1180, 1560, 1320, 1760, 1480]
+      : lvl === 2
+        ? [1040, 1380, 1220]
+        : [920, 1180];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.055;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.12, t + 0.09);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.075 + lvl * 0.022, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    });
+  }
+
+  // Tiny crystalline "tink" when sliding into the frozen upper section of a lever
+  playIceTap() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.lastIceTapSound && now - this.lastIceTapSound < 0.28) return;
+    this.lastIceTapSound = now;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1680 + Math.random() * 240, now);
+    osc.frequency.exponentialRampToValueAtTime(1120, now + 0.06);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.065, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  // Warm pleasant chime when the 7-second seat thaw reaches 100%
+  playThawComplete() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25].forEach((freq, idx) => {
+      const t = now + idx * 0.075;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.08, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
 }

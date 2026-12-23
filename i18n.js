@@ -3,7 +3,7 @@
  * Priority: localStorage choice > URL ?lang= > zh-HK (Cantonese).
  * URL only sets the default; an in-game choice overrides it later.
  */
-import { MESSAGES } from './i18n-messages.js?v=20261221replay1';
+import { MESSAGES } from './i18n-messages.js?v=20261223v1120b1';
 
 export const LANG_STORAGE_KEY = 'well_poop_lang';
 export const SUPPORTED_LOCALES = ['zh-HK', 'ja', 'en'];
@@ -301,6 +301,16 @@ export function localizeDepth(depth) {
   return {
     ...depth,
     name: hasMessage(`depth.${id}.name`) ? t(`depth.${id}.name`) : depth.name,
+  };
+}
+
+export function localizeSeatTemp(seatTemp) {
+  if (!seatTemp?.id) return seatTemp;
+  const id = seatTemp.id;
+  return {
+    ...seatTemp,
+    name: hasMessage(`seat.${id}.name`) ? t(`seat.${id}.name`) : seatTemp.name,
+    shortLabel: hasMessage(`seat.${id}.short`) ? t(`seat.${id}.short`) : seatTemp.shortLabel,
   };
 }
 

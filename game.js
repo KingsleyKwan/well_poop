@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge } from './levels.js?v=20261217hkt';
-import { SoundEngine } from './audio.js?v=20261213plop2';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge } from './levels.js?v=20261223v1120b1';
+import { SoundEngine } from './audio.js?v=20261223v1120b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261221replay1';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261221replay2';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1120b1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1120b1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.11.1';
-const GAME_BUILD = '20261223v1111';
+const GAME_VERSION = 'v1.12.0-beta.1';
+const GAME_BUILD = '20261223v1120b1';
 
 class WellPoopGame {
   constructor() {
@@ -77,6 +77,7 @@ class WellPoopGame {
       stool: 'banana',
       toilet: 'classic',
       waterDepth: 'medium',
+      seatTemp: 'normal',
       targetGrams: 200,
     };
 
@@ -85,6 +86,20 @@ class WellPoopGame {
     this.stool = localizeStool(STOOL_TYPES.banana);
     this.toilet = TOILET_DESIGNS.classic;
     this.waterDepth = WATER_DEPTHS.medium;
+    this.seatTemp = localizeSeatTemp(SEAT_TEMPS.normal);
+    this.seatThawElapsed = 0;
+    this.seatThawedAnnounced = false;
+    this.seatThawedBannerTimer = 0;
+    this.seatShockTimer = 0;
+    this.iceBlockFlashLeft = 0;
+    this.iceBlockFlashRight = 0;
+    this.lastIceBlockWarnAt = -10;
+    this.rawLeftSliderVal = 0;
+    this.rawRightSliderVal = 0;
+    this.coldSnowflakes = [];
+    this.coldBreathPuffs = [];
+    this.coldMeltDrops = [];
+    this.coldBreathTimer = 0;
     this.targetGrams = 180;
     this.parTime = 16;
     this.timeLimit = 45;
@@ -362,6 +377,7 @@ class WellPoopGame {
     if (!Number.isFinite(score)) return null;
 
     const waterDepth = WATER_DEPTHS[raw.waterDepth] ? raw.waterDepth : 'medium';
+    const seatTemp = resolveSeatTemp(raw.seatTemp || 'normal', toiletId);
     const parsedGrams = Number.parseInt(String(raw.targetGrams ?? 200), 10);
     const targetGrams = Number.isFinite(parsedGrams) ? Math.max(100, Math.min(400, parsedGrams)) : 200;
 
@@ -406,6 +422,7 @@ class WellPoopGame {
       stool: stoolId,
       toilet: toiletId,
       waterDepth,
+      seatTemp,
       targetGrams,
       parTime,
       timeLimit,
@@ -454,6 +471,7 @@ class WellPoopGame {
         stoolId,
         toiletId,
         waterDepth: params.get('w') || 'medium',
+        seatTemp: params.get('ct') || 'normal',
         targetGrams: params.get('g') || '200',
         parTime: params.get('pt'),
         timeLimit: params.get('tl'),
@@ -506,7 +524,10 @@ class WellPoopGame {
       stoolOptions: document.getElementById('stool-options'),
       toiletOptions: document.getElementById('toilet-options'),
       depthOptions: document.getElementById('depth-options'),
+      seatTempOptions: document.getElementById('seat-temp-options'),
+      seatTempNote: document.getElementById('seat-temp-note'),
       startCustomBtn: document.getElementById('start-custom-btn'),
+      coldSeatPill: document.getElementById('cold-seat-pill'),
 
       // HUD
       hudLevelTitle: document.getElementById('hud-level-title'),
@@ -1280,10 +1301,14 @@ class WellPoopGame {
     }
 
     const isLeft = localX < rect.width * 0.5;
+    const seatCap = this.getSeatCap();
 
     if (isLeft && this.leftPointerId === null) {
       this.leftPointerId = e.pointerId;
-      const val = this.yToSliderVal(e.clientY);
+      const raw = this.yToSliderVal(e.clientY);
+      this.rawLeftSliderVal = raw;
+      if (raw > seatCap + 0.03) this.triggerIceBlocked('left');
+      const val = Math.min(seatCap, raw);
       // Pulling or tapping near the very bottom (<12%) snaps cleanly shut to pinch off!
       this.targetAperture = val < 0.12 ? 0 : val;
       try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1292,7 +1317,10 @@ class WellPoopGame {
       this.rightPointerId = e.pointerId;
       this.rightPointerDownAt = performance.now();
       this.rightTapHoldTimer = 0;
-      const val = this.yToSliderVal(e.clientY);
+      const raw = this.yToSliderVal(e.clientY);
+      this.rawRightSliderVal = raw;
+      if (raw > seatCap + 0.03) this.triggerIceBlocked('right');
+      const val = Math.min(seatCap, raw);
       this.targetForce = val < 0.08 ? 0 : val;
       try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
       this.hideControlsHint();
@@ -1303,11 +1331,18 @@ class WellPoopGame {
     if (this.replayMode) return;
     if (this.state !== 'playing' || this.flushing) return;
     if (this.ritualPhase !== 'poop') return;
+    const seatCap = this.getSeatCap();
     if (e.pointerId === this.leftPointerId) {
-      const val = this.yToSliderVal(e.clientY);
+      const raw = this.yToSliderVal(e.clientY);
+      this.rawLeftSliderVal = raw;
+      if (raw > seatCap + 0.04) this.triggerIceBlocked('left');
+      const val = Math.min(seatCap, raw);
       this.targetAperture = val < 0.12 ? 0 : val;
     } else if (e.pointerId === this.rightPointerId) {
-      const val = this.yToSliderVal(e.clientY);
+      const raw = this.yToSliderVal(e.clientY);
+      this.rawRightSliderVal = raw;
+      if (raw > seatCap + 0.04) this.triggerIceBlocked('right');
+      const val = Math.min(seatCap, raw);
       this.targetForce = val < 0.08 ? 0 : val;
     }
   }
@@ -1331,6 +1366,7 @@ class WellPoopGame {
 
     if (e.pointerId === this.leftPointerId) {
       this.leftPointerId = null;
+      this.rawLeftSliderVal = this.targetAperture;
       // Keep left aperture sticky on both touch and mouse so one-handed players can tap Left to open,
       // then push Right! Drag/tap down below 12% cleanly snaps shut to pinch off.
       if (this.targetAperture < 0.12) {
@@ -1338,6 +1374,7 @@ class WellPoopGame {
       }
     } else if (e.pointerId === this.rightPointerId) {
       this.rightPointerId = null;
+      this.rawRightSliderVal = 0;
       const heldMs = performance.now() - (this.rightPointerDownAt || 0);
       // Quick tap on right force slider triggers a smooth 0.65s push pulse so tapping works too;
       // holding & dragging relaxes immediately on release for precision control!
@@ -1347,6 +1384,61 @@ class WellPoopGame {
         this.rightTapHoldTimer = 0;
         this.targetForce = 0;
       }
+    }
+  }
+
+  // ---- Cold Toilet Seat (凍凍廁板) Helpers ----
+  getSeatCap() {
+    const cfg = this.seatTemp;
+    if (!cfg || (cfg.coldLevel || 0) <= 0) return 1;
+    const dur = cfg.thawSeconds || 7.0;
+    const p = Math.max(0, Math.min(1, (this.seatThawElapsed || 0) / dur));
+    return Math.min(1, cfg.startCap + (1 - cfg.startCap) * p);
+  }
+
+  // Remaining frost intensity (0..1): starts at 1.0 during freeze, gently recedes as seat warms
+  getColdFrostProgress() {
+    const cfg = this.seatTemp;
+    if (!cfg || (cfg.coldLevel || 0) <= 0) return 0;
+    const dur = cfg.thawSeconds || 7.0;
+    const p = Math.max(0, Math.min(1, (this.seatThawElapsed || 0) / dur));
+    return 1 - p;
+  }
+
+  triggerIceBlocked(side) {
+    if (!this.seatTemp || (this.seatTemp.coldLevel || 0) <= 0) return;
+    const cap = this.getSeatCap();
+    if (cap >= 0.995) return;
+    if (side === 'left') this.iceBlockFlashLeft = 0.28;
+    else this.iceBlockFlashRight = 0.28;
+    this.sound.playIceTap();
+    // Spawn tiny crystalline ice spark particles right at the freeze line!
+    const { railBottom, railHeight, leftX, rightX } = this.getSliderGeometry();
+    const sx = side === 'left' ? leftX : rightX;
+    const sy = railBottom - cap * railHeight;
+    for (let i = 0; i < 4; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 28 + Math.random() * 55;
+      this.particles.push({
+        x: sx + (Math.random() - 0.5) * 14,
+        y: sy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        r: 2 + Math.random() * 2.2,
+        color: i % 2 === 0 ? '#E0F2FE' : '#38BDF8',
+        life: 0.26 + Math.random() * 0.16,
+        maxLife: 0.42,
+        isRipple: false,
+      });
+    }
+    if (this.elapsed - this.lastIceBlockWarnAt >= 1.45) {
+      this.lastIceBlockWarnAt = this.elapsed;
+      this.addFloatingText(
+        this.width * 0.5,
+        Math.max(150, railBottom - railHeight * 0.72),
+        i18nT('seat.iceBlocked', { cap: Math.round(cap * 100) }),
+        '#0369A1'
+      );
     }
   }
 
@@ -1558,9 +1650,15 @@ class WellPoopGame {
 
     const stoolShortTag = stool.tag.includes('·') ? stool.tag.split('·')[1].trim() : stool.tag;
     const depthLabel = toilet.isDryPit ? tr('無水乾坑') : depth.name;
+    const chSeatId = resolveSeatTemp(ch.seatTemp || 'normal', toilet.id);
+    const chSeatObj = localizeSeatTemp(SEAT_TEMPS[chSeatId]);
+    const chSeatTag = chSeatObj.coldLevel > 0
+      ? `<span class="${chSeatObj.coldLevel >= 3 ? 'tag-cold-3' : 'tag-cold'}">${chSeatObj.emoji} ${chSeatObj.shortLabel}</span>`
+      : (toilet.hasBidet ? `<span class="tag-warm">${i18nT('seat.warmPill')}</span>` : '');
     this.dom.challengeComboTags.innerHTML = `
       <span>${stoolShortTag}</span>
       <span>${depthLabel}</span>
+      ${chSeatTag}
       <span>${i18nT('meta.target', { g: ch.targetGrams })}</span>
       <span>🎯 ${i18nT('meta.par', { s: ch.parTime })}</span>
       <span>⏳ ${i18nT('meta.limit', { s: ch.timeLimit })}</span>
@@ -1580,9 +1678,15 @@ class WellPoopGame {
 
     const stoolShortTag = stool.tag.includes('·') ? stool.tag.split('·')[1].trim() : stool.tag;
     const depthLabel = toilet.isDryPit ? tr('無水乾坑') : depth.name;
+    const dailySeatId = resolveSeatTemp(d.seatTemp || 'normal', toilet.id);
+    const dailySeatObj = localizeSeatTemp(SEAT_TEMPS[dailySeatId]);
+    const dailySeatTag = dailySeatObj.coldLevel > 0
+      ? `<span class="${dailySeatObj.coldLevel >= 3 ? 'tag-cold-3' : 'tag-cold'}">${dailySeatObj.emoji} ${dailySeatObj.shortLabel}</span>`
+      : (toilet.hasBidet ? `<span class="tag-warm">${i18nT('seat.warmPill')}</span>` : '');
     this.dom.dailyComboTags.innerHTML = `
       <span>${stoolShortTag}</span>
       <span>${depthLabel}</span>
+      ${dailySeatTag}
       <span>${i18nT('meta.target', { g: d.targetGrams })}</span>
       <span>🎯 ${i18nT('meta.par', { s: d.parTime })}</span>
       <span>⏳ ${i18nT('meta.limit', { s: d.timeLimit })}</span>
@@ -1644,6 +1748,42 @@ class WellPoopGame {
       });
       this.dom.depthOptions.appendChild(btn);
     });
+
+    // Seat temperature (凍凍廁板) options
+    if (this.dom.seatTempOptions) {
+      const selectedToilet = TOILET_DESIGNS[this.customConfig.toilet];
+      const supportsCold = toiletSupportsColdSeat(this.customConfig.toilet);
+      const effectiveTemp = resolveSeatTemp(this.customConfig.seatTemp, this.customConfig.toilet);
+      this.dom.seatTempOptions.innerHTML = '';
+      Object.values(SEAT_TEMPS).forEach((raw) => {
+        const st = localizeSeatTemp(raw);
+        const isDisabled = !supportsCold && st.coldLevel > 0;
+        const isSelected = effectiveTemp === st.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = isDisabled;
+        btn.className = `seat-temp-chip cold-lvl-${st.coldLevel} ${isSelected ? 'selected' : ''}`;
+        const subText = st.coldLevel > 0 ? `0–${Math.round(st.startCap * 100)}%` : '0–100%';
+        btn.innerHTML = `<span>${st.emoji} ${st.name}</span><span class="seat-chip-sub">${subText}</span>`;
+        btn.addEventListener('click', () => {
+          if (isDisabled) return;
+          this.customConfig.seatTemp = st.id;
+          this.renderCustomSelectors();
+        });
+        this.dom.seatTempOptions.appendChild(btn);
+      });
+      if (this.dom.seatTempNote) {
+        if (selectedToilet?.hasBidet) {
+          this.dom.seatTempNote.textContent = i18nT('seat.warmNote');
+          this.dom.seatTempNote.className = 'seat-temp-note is-warm';
+        } else if (selectedToilet?.posture === 'squat') {
+          this.dom.seatTempNote.textContent = i18nT('seat.squatNote');
+          this.dom.seatTempNote.className = 'seat-temp-note is-squat';
+        } else {
+          this.dom.seatTempNote.className = 'seat-temp-note hidden';
+        }
+      }
+    }
   }
 
   openMenu() {
@@ -1651,6 +1791,7 @@ class WellPoopGame {
     this.dom.menuScreen.classList.remove('hidden');
     this.dom.hud.classList.add('hidden');
     this.dom.controlsHint.classList.add('hidden');
+    if (this.dom.coldSeatPill) this.dom.coldSeatPill.classList.add('hidden');
     if (this.dom.ritualPanel) this.dom.ritualPanel.classList.add('hidden');
     if (this.dom.turbBanner) this.dom.turbBanner.classList.add('hidden');
     if (this.dom.quakeBanner) this.dom.quakeBanner.classList.add('hidden');
@@ -2324,6 +2465,7 @@ class WellPoopGame {
       stoolId: stool.id,
       toiletId: toilet.id,
       waterDepthId: depth.id,
+      seatTempId: ch.seatTemp || 'normal',
       targetGrams: ch.targetGrams,
       parTime: ch.parTime,
       timeLimit: ch.timeLimit,
@@ -2343,6 +2485,7 @@ class WellPoopGame {
       stoolId: stool.id,
       toiletId: toilet.id,
       waterDepthId: depth.id,
+      seatTempId: d.seatTemp || 'normal',
       targetGrams: d.targetGrams,
       parTime: d.parTime,
       timeLimit: d.timeLimit,
@@ -2362,6 +2505,7 @@ class WellPoopGame {
       stoolId: stool.id,
       toiletId: toilet.id,
       waterDepthId: depth.id,
+      seatTempId: cfg.seatTemp || 'normal',
       targetGrams: cfg.targetGrams,
       parTime: cfg.parTime,
       timeLimit: cfg.timeLimit,
@@ -2378,6 +2522,7 @@ class WellPoopGame {
       stoolId: lvl.stool,
       toiletId: lvl.toilet,
       waterDepthId: lvl.waterDepth,
+      seatTempId: lvl.seatTemp || 'normal',
       targetGrams: lvl.targetGrams,
       parTime: lvl.parTime,
       timeLimit: lvl.timeLimit,
@@ -2395,6 +2540,7 @@ class WellPoopGame {
       stoolId: stool.id,
       toiletId: toilet.id,
       waterDepthId: depth.id,
+      seatTempId: this.customConfig.seatTemp || 'normal',
       targetGrams: this.customConfig.targetGrams,
       parTime: 14,
       timeLimit: 55,
@@ -2416,7 +2562,7 @@ class WellPoopGame {
     }
   }
 
-  setupRound({ title, stoolId, toiletId, waterDepthId, targetGrams, parTime, timeLimit, tip }) {
+  setupRound({ title, stoolId, toiletId, waterDepthId, seatTempId = 'normal', targetGrams, parTime, timeLimit, tip }) {
     // Faithful daily replay: pin sim RNG before any event rolls.
     if (!this.replayMode && this.mode === 'daily') {
       this._installReplayRng(freshReplaySeed());
@@ -2435,6 +2581,40 @@ class WellPoopGame {
     this.stool = localizeStool(STOOL_TYPES[stoolId]);
     this.toilet = localizeToilet(TOILET_DESIGNS[toiletId]);
     this.waterDepth = localizeDepth(WATER_DEPTHS[waterDepthId]);
+    const resolvedSeatId = resolveSeatTemp(seatTempId, toiletId);
+    this.seatTemp = localizeSeatTemp(SEAT_TEMPS[resolvedSeatId]);
+    this.seatThawElapsed = 0;
+    this.seatThawedAnnounced = false;
+    this.seatThawedBannerTimer = 0;
+    this.seatShockTimer = 0;
+    this.iceBlockFlashLeft = 0;
+    this.iceBlockFlashRight = 0;
+    this.lastIceBlockWarnAt = -10;
+    this.rawLeftSliderVal = 0;
+    this.rawRightSliderVal = 0;
+    this.coldBreathPuffs = [];
+    this.coldMeltDrops = [];
+    this.coldBreathTimer = 0.25;
+    this.coldSnowflakes = [];
+    if (this.seatTemp.coldLevel > 0) {
+      const flakeCount = this.seatTemp.coldLevel === 3 ? 34 : this.seatTemp.coldLevel === 2 ? 18 : 9;
+      for (let i = 0; i < flakeCount; i++) {
+        // Deterministic-friendly visual seed using simple golden ratio scatter (doesn't touch sim Math.random!)
+        const u1 = ((i * 0.6180339887) % 1);
+        const u2 = ((i * 0.3819660113 + 0.17) % 1);
+        const u3 = ((i * 0.7548776662 + 0.31) % 1);
+        this.coldSnowflakes.push({
+          nx: u1,
+          ny: u2,
+          r: (this.seatTemp.coldLevel >= 3 ? 2.0 : 1.5) + u3 * (this.seatTemp.coldLevel >= 2 ? 3.2 : 1.8),
+          vy: 16 + u3 * 24 + this.seatTemp.coldLevel * 6,
+          swayAmp: 8 + u1 * 18,
+          swayFreq: 0.7 + u2 * 1.4,
+          phase: u3 * Math.PI * 2,
+          isCrystal: (i % (this.seatTemp.coldLevel >= 3 ? 2 : 3)) === 0,
+        });
+      }
+    }
     this.targetGrams = targetGrams;
     this.parTime = parTime;
     this.timeLimit = timeLimit;
@@ -2703,6 +2883,7 @@ class WellPoopGame {
           stoolId: this.stool?.id,
           toiletId: this.toilet?.id,
           waterDepthId: this.waterDepth?.id,
+          seatTempId: this.seatTemp?.id || 'normal',
           targetGrams: this.targetGrams,
           parTime: this.parTime,
           timeLimit: this.timeLimit,
@@ -3113,14 +3294,54 @@ class WellPoopGame {
       }
     }
 
+    // Cold Toilet Seat (凍凍廁板): advance 7s linear thaw once START! is active (paused during tutorial pause)
+    if (this.iceBlockFlashLeft > 0) this.iceBlockFlashLeft = Math.max(0, this.iceBlockFlashLeft - dt);
+    if (this.iceBlockFlashRight > 0) this.iceBlockFlashRight = Math.max(0, this.iceBlockFlashRight - dt);
+    if (this.seatShockTimer > 0) this.seatShockTimer = Math.max(0, this.seatShockTimer - dt);
+    if (this.seatThawedBannerTimer > 0) this.seatThawedBannerTimer = Math.max(0, this.seatThawedBannerTimer - dt);
+    if (this.seatTemp && this.seatTemp.coldLevel > 0) {
+      if (this.prepPhase === 'active' && !this.isTutorialTimerPaused()) {
+        const thawDur = this.seatTemp.thawSeconds || 7.0;
+        if (this.seatThawElapsed < thawDur) {
+          this.seatThawElapsed = Math.min(thawDur, this.seatThawElapsed + dt);
+          if (this.seatThawElapsed >= thawDur && !this.seatThawedAnnounced) {
+            this.seatThawedAnnounced = true;
+            this.seatThawedBannerTimer = 1.85;
+            if (!this.replayMode) this.sound.playThawComplete();
+          }
+        }
+      }
+      this.updateColdSeatAmbient(dt, pf);
+    }
+
+    const seatCap = this.getSeatCap();
+
+    // If holding a finger above the receding ice line, ride smoothly upward as the seat thaws!
+    if (!this.replayMode && this.seatTemp && this.seatTemp.coldLevel > 0 && seatCap < 1) {
+      if (this.leftPointerId !== null) {
+        const clampedL = Math.min(seatCap, this.rawLeftSliderVal || 0);
+        this.targetAperture = clampedL < 0.12 ? 0 : clampedL;
+      }
+      if (this.rightPointerId !== null) {
+        const clampedR = Math.min(seatCap, this.rawRightSliderVal || 0);
+        this.targetForce = clampedR < 0.08 ? 0 : clampedR;
+      }
+    }
+
     // Progressive keyboard control: gentle fine-tuning on short taps (~4% per 100ms), smooth ramp on hold!
     const anyKeyHeld = this.keys.w || this.keys.s || this.keys.up || this.keys.down;
     this.keyHoldTime = anyKeyHeld ? Math.min(0.6, (this.keyHoldTime || 0) + dt) : 0;
     const holdFrac = Math.min(1, this.keyHoldTime / 0.45);
     const keyRate = 0.42 + holdFrac * holdFrac * 1.03;
-    if (this.keys.w) this.targetAperture = Math.min(1, this.targetAperture + keyRate * dt);
+    if (this.keys.w) {
+      if (this.targetAperture + keyRate * dt > seatCap + 0.005) this.triggerIceBlocked('left');
+      this.targetAperture = Math.min(seatCap, this.targetAperture + keyRate * dt);
+    }
     if (this.keys.s) this.targetAperture = Math.max(0, this.targetAperture - keyRate * dt);
-    if (this.keys.up) this.targetForce = Math.min(1, this.targetForce + keyRate * dt);
+    if (this.keys.up) {
+      if (this.targetForce + keyRate * dt > seatCap + 0.005) this.triggerIceBlocked('right');
+      this.targetForce = Math.min(seatCap, this.targetForce + keyRate * dt);
+    }
     if (this.keys.down) this.targetForce = Math.max(0, this.targetForce - keyRate * dt);
 
     // Quick tap-push pulse decay for one-handed / tap play on the right force slider
@@ -3131,10 +3352,14 @@ class WellPoopGame {
       }
     }
 
+    // Enforce Cold Toilet Seat max cap on both levers
+    if (this.targetAperture > seatCap) this.targetAperture = seatCap;
+    if (this.targetForce > seatCap) this.targetForce = seatCap;
+
     // Smooth slider response
     this.prevAperture = this.aperture;
-    this.aperture += (this.targetAperture - this.aperture) * Math.min(1, dt * 18);
-    this.force += (this.targetForce - this.force) * Math.min(1, dt * 16);
+    this.aperture = Math.min(seatCap, this.aperture + (this.targetAperture - this.aperture) * Math.min(1, dt * 18));
+    this.force = Math.min(seatCap, this.force + (this.targetForce - this.force) * Math.min(1, dt * 16));
 
     if (!this.replayMode && this._dailyRecorder && this.mode === 'daily' && this.prepPhase === 'active') {
       // Align to the fixed physics grid so encode/decode stay exact at 60Hz.
@@ -3170,6 +3395,15 @@ class WellPoopGame {
         this.prepPhase = 'active';
         this.goBannerTimer = 0.80;
         this.sound.playStartGo();
+        if (this.seatTemp && this.seatTemp.coldLevel > 0) {
+          const lvl = this.seatTemp.coldLevel;
+          this.seatShockTimer = lvl >= 3 ? 2.6 : lvl === 2 ? 1.8 : 1.1;
+          this.shakeTime = Math.max(this.shakeTime, lvl >= 3 ? 0.52 : lvl === 2 ? 0.34 : 0.18);
+          this.shakeIntensity = Math.max(this.shakeIntensity || 0, lvl >= 3 ? 5.2 : lvl === 2 ? 3.2 : 1.6);
+          if (!this.replayMode) this.sound.playSeatFreezeShock(lvl);
+          const shockKey = lvl >= 3 ? 'seat.shockFreezing' : lvl === 2 ? 'seat.shockCold' : 'seat.shockCool';
+          this.addFloatingText(this.width * 0.5, pf.rimY - 36, i18nT(shockKey), lvl >= 3 ? '#0369A1' : '#0284C7');
+        }
         if (this.pendingTutorialStart) {
           this.pendingTutorialStart = false;
           this.startTutorialCoach();
@@ -6071,6 +6305,10 @@ class WellPoopGame {
     if (stoolId === 'spicy' && this.splashHits >= 3) return byId('spicy_disaster');
     if (toiletId === 'american' && this.splashHits >= 3) return byId('poseidon_victim');
     if (this.splashHits >= 4 || splashPts <= -350) return byId('poop_water_lover');
+    const coldLvl = this.seatTemp?.coldLevel || 0;
+    if (coldLvl >= 1 && (this.splashHits >= 2 || (volRatio < 0.70 && this.elapsed <= 8.5))) {
+      return byId('cold_seat_shiver');
+    }
     if (volRatio < 0.40 && this.elapsed < 7) return byId('rush_meeting');
     if (volRatio >= 0.20 && volRatio < 0.65) return byId('poop_bun');
     if (tinyChoppedRips >= 5 || this.pinchCount >= 10) return byId('scissor_hands');
@@ -6078,6 +6316,8 @@ class WellPoopGame {
 
     // 3. Legend & Signature Mastery
     if (rank === 'S+' && this.splashHits === 0 && volRatio >= 0.98 && ripPts >= 340) return byId('king_of_poop');
+    if (coldLvl >= 2 && this.splashHits === 0 && volRatio >= 0.95 && savedCs >= 0) return byId('ice_speedrunner');
+    if (this.seatTemp?.id === 'freezing' && this.splashHits === 0 && volRatio >= 0.90) return byId('frozen_butt_master');
     if (volRatio >= 0.95 && this.splashHits === 0 && savedCs >= 280) return byId('speed_king');
     if ((this.mode === 'custom' && this.splashHits === 0 && volRatio >= 0.95) ||
         (heavyRipCount >= 2 && avgDiveScore >= 9.2 && this.splashHits === 0)) {
@@ -6089,6 +6329,7 @@ class WellPoopGame {
     }
 
     // 4. Toilet & Stool Signature Specialists
+    if (coldLvl >= 2 && volRatio >= 0.85 && this.splashHits <= 1) return byId('winter_seat_warrior');
     if (toiletId === 'airplane' && this.splashHits === 0 && volRatio >= 0.9) return byId('high_altitude_work');
     if (toiletId === 'squat' && this.splashHits === 0 && volRatio >= 0.9) return byId('squat_master');
     if (toiletId === 'german' && this.splashHits === 0 && volRatio >= 0.9) return byId('german_engineer');
@@ -6238,11 +6479,27 @@ class WellPoopGame {
       this.saveData.ritualSeen = true;
       this.persistSave();
     }
+    if (this.dom.coldSeatPill) this.dom.coldSeatPill.classList.add('hidden');
     const bonusTitleIds = [];
     if (sc.falseStartPenalty > 0) {
       if (this.falseStartHitPants) bonusTitleIds.push('pants_accident');
       if (this.falseStartHitSeat) bonusTitleIds.push('seat_painter');
       if (sc.total < 0) bonusTitleIds.push('negative_legend');
+    }
+    const resColdLvl = this.seatTemp?.coldLevel || 0;
+    if (resColdLvl >= 1) {
+      if (resColdLvl >= 2 && this.splashHits === 0 && sc.volRatio >= 0.95 && sc.savedCs >= 0) {
+        bonusTitleIds.push('ice_speedrunner');
+      }
+      if (this.seatTemp?.id === 'freezing' && this.splashHits === 0 && sc.volRatio >= 0.90) {
+        bonusTitleIds.push('frozen_butt_master');
+      }
+      if (resColdLvl >= 2 && sc.volRatio >= 0.85 && this.splashHits <= 1) {
+        bonusTitleIds.push('winter_seat_warrior');
+      }
+      if (this.splashHits >= 2 || (sc.volRatio < 0.70 && this.elapsed <= 8.5)) {
+        bonusTitleIds.push('cold_seat_shiver');
+      }
     }
     const isNewTitle = Boolean(sc.badgeId && !this.saveData.unlockedTitles.includes(sc.badgeId));
     let anyTitleUnlocked = false;
@@ -6656,6 +6913,7 @@ class WellPoopGame {
     params.set('s', payload.stoolId);
     params.set('t', payload.toiletId);
     params.set('w', payload.waterDepth);
+    if (payload.seatTemp && payload.seatTemp !== 'normal') params.set('ct', payload.seatTemp);
     params.set('g', String(payload.targetGrams));
     params.set('pt', String(payload.parTime));
     params.set('tl', String(payload.timeLimit));
@@ -6677,6 +6935,7 @@ class WellPoopGame {
       stoolId: this.stool.id,
       toiletId: this.toilet.id,
       waterDepth: this.waterDepth.id,
+      seatTemp: this.seatTemp?.id || 'normal',
       targetGrams: Math.round(this.targetGrams),
       parTime: Math.round(this.parTime),
       timeLimit: Math.round(this.timeLimit),
@@ -9090,6 +9349,32 @@ class WellPoopGame {
     this.dom.hudStrainWrap.classList.toggle('hot', this.strain > 65 || this.overstrainedTimer > 0);
     this.dom.hudMood.textContent = this.expression;
 
+    // Cold Toilet Seat live thaw status pill (runs before hudTip early returns!)
+    if (this.dom.coldSeatPill) {
+      const st = this.seatTemp;
+      const showDuringPoop = this.state === 'playing' && this.ritualPhase === 'poop' && !this.replayMode && !this.tutorialActive && st && st.coldLevel > 0;
+      if (!showDuringPoop) {
+        this.dom.coldSeatPill.classList.add('hidden');
+      } else {
+        const cap = this.getSeatCap();
+        const capPct = Math.round(cap * 100);
+        const thawDur = st.thawSeconds || 7.0;
+        const remain = Math.max(0, thawDur - (this.seatThawElapsed || 0));
+        if (this.prepPhase === 'ready') {
+          this.dom.coldSeatPill.textContent = i18nT('seat.readyPill', { emoji: st.emoji, label: st.shortLabel, cap: capPct });
+          this.dom.coldSeatPill.className = `cold-seat-pill cold-lvl-${st.coldLevel}`;
+        } else if (remain > 0.02) {
+          this.dom.coldSeatPill.textContent = i18nT('seat.thawPill', { emoji: st.emoji, label: st.shortLabel, cap: capPct, sec: remain.toFixed(1) });
+          this.dom.coldSeatPill.className = `cold-seat-pill cold-lvl-${st.coldLevel}`;
+        } else if (this.seatThawedBannerTimer > 0) {
+          this.dom.coldSeatPill.textContent = i18nT('seat.thawedPill');
+          this.dom.coldSeatPill.className = 'cold-seat-pill cold-thawed';
+        } else {
+          this.dom.coldSeatPill.classList.add('hidden');
+        }
+      }
+    }
+
     // Recompute HUD tip freshly every frame from live state so stale instructions NEVER persist!
     if (this.dom.hudTip) {
       if (this.ritualPhase !== 'poop') {
@@ -9218,6 +9503,7 @@ class WellPoopGame {
     this.drawEarthquakeOverlay(ctx, pf);
     this.drawSevereTurbulenceOverlay(ctx, pf);
     this.drawBlackoutOverlay(ctx, pf);
+    this.drawColdSeatAtmosphere(ctx, pf);
 
     // 7. Floating feedback texts
     for (const ft of this.floatingTexts) {
@@ -11041,7 +11327,7 @@ class WellPoopGame {
 
     // 1b. Japanese Washlet: bold futuristic heated-seat glow + illuminated side control panel + chrome bidet nozzle!
     if (t.hasBidet) {
-      // Subtle heated-seat warm amber glow strip along top rim
+      // Subtle heated-seat warm amber glow strip along top rim + rising cozy heat wisps
       ctx.save();
       ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
       ctx.lineWidth = 3;
@@ -11050,6 +11336,22 @@ class WellPoopGame {
       ctx.moveTo(x(0.24), pf.rimY - 1);
       ctx.lineTo(x(0.86), pf.rimY - 1);
       ctx.stroke();
+
+      // Gentle rising warm steam wisps showing the 38°C heated seat!
+      const wt = performance.now() * 0.0022;
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.34)';
+      ctx.lineWidth = 1.8;
+      for (let i = 0; i < 3; i++) {
+        const wx = x(0.32 + i * 0.22);
+        const phase = (wt + i * 0.85) % 1;
+        const wy = pf.rimY - 4 - phase * 18;
+        ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + 8);
+        ctx.quadraticCurveTo(wx + Math.sin(wt * 3 + i) * 4, wy + 3, wx, wy - 3);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
 
       // Sleek high-tech side control armrest panel ("WASHLET 38°C" + 4 glowing buttons!)
       const kx = Math.max(66, x(0.06));
@@ -11618,17 +11920,85 @@ class WellPoopGame {
 
       this.drawSilhouetteReactions(ctx, squatHeadCx + 28 * s, squatHeadCy - 4 * s, pf);
     } else {
+      // Cold Toilet Seat (凍凍廁板): frosted ice glaze, hanging icicles & chill mist along the seat rim!
+      if (this.seatTemp && this.seatTemp.coldLevel > 0) {
+        const lvl = this.seatTemp.coldLevel;
+        const frostP = this.getColdFrostProgress(); // 1 -> 0 over 7s
+        const rimAlpha = Math.min(1, (0.28 + lvl * 0.22) * (0.28 + frostP * 0.72));
+        const rL = pf.toX(0.24);
+        const rR = pf.toX(0.86);
+        const rY = pf.rimY - 1;
+        ctx.save();
+        // Glowing icy frost crust on top of the toilet seat
+        ctx.shadowColor = 'rgba(56, 189, 248, 0.65)';
+        ctx.shadowBlur = 4 + lvl * 3;
+        ctx.strokeStyle = `rgba(186, 230, 253, ${rimAlpha.toFixed(2)})`;
+        ctx.lineWidth = 3.2 + lvl * 1.1;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(rL, rY);
+        ctx.lineTo(rR, rY);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = `rgba(240, 249, 255, ${(rimAlpha * 0.92).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(rL + 4, rY - 1);
+        ctx.lineTo(rR - 4, rY - 1);
+        ctx.stroke();
+
+        // Hanging translucent icicles under the rim (scale with coldLevel & melt over 7s)
+        const icicleCount = lvl >= 3 ? 7 : lvl === 2 ? 4 : 2;
+        const icicleScale = 0.28 + frostP * 0.72;
+        for (let i = 0; i < icicleCount; i++) {
+          const frac = (i + 0.5) / icicleCount;
+          const ix = rL + 10 + frac * (rR - rL - 20);
+          const iw = 3.5 + (i % 2) * 1.5;
+          const ih = (6 + (i % 3) * 4 + lvl * 3.5) * icicleScale;
+          ctx.fillStyle = `rgba(186, 230, 253, ${(rimAlpha * 0.88).toFixed(2)})`;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(rimAlpha * 0.9).toFixed(2)})`;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(ix - iw * 0.5, rY + 2);
+          ctx.lineTo(ix + iw * 0.5, rY + 2);
+          ctx.lineTo(ix, rY + 2 + ih);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Cool frost mist wisps drifting off the icy rim
+        const ct = performance.now() * 0.0018;
+        ctx.fillStyle = `rgba(224, 242, 254, ${(rimAlpha * 0.42).toFixed(2)})`;
+        for (let i = 0; i < lvl + 1; i++) {
+          const ph = (ct + i * 0.43) % 1;
+          const mx = rL + 20 + ((i * 0.29 + 0.1) % 0.8) * (rR - rL - 30) + Math.sin(ct * 2.5 + i) * 6;
+          const my = rY - 2 - ph * (12 + lvl * 5);
+          ctx.beginPath();
+          ctx.ellipse(mx, my, 10 + ph * 8, 3.5 + ph * 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // ---- ZOOMED-IN SEATED SILHOUETTE (animates pulling pants down & sitting onto seat during READY!) ----
       const baseSeatY = pf.rimY - 1;
       const floorY = pf.floorY;
       const toiletH = Math.max(210, floorY - baseSeatY);
       const s = toiletH / 260;
 
+      // Comical butt-chill shiver jitter right after sitting onto a cold/freezing toilet seat!
+      const shiverAmp = (this.seatShockTimer > 0 && this.seatTemp?.coldLevel > 0)
+        ? (0.9 + this.seatTemp.coldLevel * 0.7) * Math.min(1, this.seatShockTimer / 1.1)
+        : 0;
+      const shiverX = shiverAmp > 0 ? Math.sin(performance.now() * 0.075) * shiverAmp : 0;
+      const shiverY = shiverAmp > 0 ? Math.cos(performance.now() * 0.09) * shiverAmp * 0.45 : 0;
+
       // Hips start elevated above the toilet seat during READY and lower smoothly onto the seat!
       const prepLiftY = -(1 - sitDownP) * 56 * s;
-      const seatY = baseSeatY + prepLiftY;
+      const seatY = baseSeatY + prepLiftY + shiverY;
 
-      const hipX = pf.nozzleX + (1 - sitDownP) * 10 * s;
+      const hipX = pf.nozzleX + (1 - sitDownP) * 10 * s + shiverX;
       const rimFrontX = t.id === 'airplane' ? pf.toX(0.87) : pf.toX(0.91);
       // Knee sits well past the front rim like a real seated thigh (butt over the
       // nozzle, knee beyond the bowl front), giving the thigh its true length
@@ -12113,22 +12483,36 @@ class WellPoopGame {
     const now = performance.now();
     const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
 
-    // Touch zone subtle backdrop pill (glows brightly when highlighted by Interactive Tutorial Coach!)
+    const coldLvl = this.seatTemp?.coldLevel || 0;
+    const isColdSeat = coldLvl > 0;
+    const seatCap = isColdSeat ? this.getSeatCap() : 1;
+    const isFrozenLocked = isColdSeat && seatCap < 0.999;
+    const iceFlash = side === 'left' ? (this.iceBlockFlashLeft || 0) : (this.iceBlockFlashRight || 0);
+    const iceJitterX = iceFlash > 0 ? Math.sin(now * 0.09) * 2.2 * (iceFlash / 0.28) : 0;
+
+    // Touch zone subtle backdrop pill (glows brightly when highlighted by Interactive Tutorial Coach; tints frosty when cold!)
     ctx.fillStyle = guideHighlight
       ? `rgba(255, 255, 255, ${(0.86 + pulse * 0.12).toFixed(2)})`
-      : active
-        ? 'rgba(255, 255, 255, 0.80)'
-        : 'rgba(255, 255, 255, 0.54)';
+      : isFrozenLocked
+        ? `rgba(${coldLvl >= 3 ? '219, 244, 255' : '235, 248, 255'}, ${(active ? 0.86 : 0.68).toFixed(2)})`
+        : active
+          ? 'rgba(255, 255, 255, 0.80)'
+          : 'rgba(255, 255, 255, 0.54)';
     if (guideHighlight) {
       ctx.shadowColor = fillColor;
       ctx.shadowBlur = 14 + pulse * 10;
+    } else if (isFrozenLocked && coldLvl >= 2) {
+      ctx.shadowColor = iceFlash > 0 ? '#0284C7' : 'rgba(56, 189, 248, 0.45)';
+      ctx.shadowBlur = iceFlash > 0 ? 14 : 6 + coldLvl * 2;
     }
     ctx.strokeStyle = guideHighlight
       ? fillColor
-      : active
-        ? 'rgba(15, 23, 42, 0.18)'
-        : 'rgba(15, 23, 42, 0.08)';
-    ctx.lineWidth = guideHighlight ? 3 : 1.5;
+      : isFrozenLocked
+        ? (iceFlash > 0 ? '#0284C7' : `rgba(56, 189, 248, ${(0.42 + coldLvl * 0.16).toFixed(2)})`)
+        : active
+          ? 'rgba(15, 23, 42, 0.18)'
+          : 'rgba(15, 23, 42, 0.08)';
+    ctx.lineWidth = guideHighlight ? 3 : (isFrozenLocked ? 2 : 1.5);
     this.roundRect(ctx, x - 27, top - 48, 54, height + 96, 27);
     ctx.fill();
     ctx.stroke();
@@ -12166,6 +12550,125 @@ class WellPoopGame {
       ctx.fillStyle = grad;
       this.roundRect(ctx, x - width * 0.5, bottom - fillH, width, fillH, width * 0.5);
       ctx.fill();
+    }
+
+    // ---- COLD TOILET SEAT CRYSTALLINE ICE SHEATH ----
+    // Covers [seatCap% -> 100%+], linearly shrinking upward over 7s until only a frost crown remains right above 100%!
+    if (isColdSeat) {
+      const iceTopY = top - 14; // extends cleanly just above 100% (safely below top label at top - 23)
+      const iceBottomY = isFrozenLocked ? (bottom - seatCap * height) : (top - 3);
+      const iceH = Math.max(10, iceBottomY - iceTopY);
+      const iceW = width + (isFrozenLocked ? (8 + coldLvl * 2) : 8);
+      const ix = x + iceJitterX;
+
+      ctx.save();
+      // Main translucent glacier-ice casing
+      const iceGrad = ctx.createLinearGradient(ix - iceW * 0.5, iceTopY, ix + iceW * 0.5, iceBottomY);
+      if (iceFlash > 0) {
+        iceGrad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+        iceGrad.addColorStop(0.5, 'rgba(125, 211, 252, 0.95)');
+        iceGrad.addColorStop(1, 'rgba(14, 165, 233, 0.94)');
+      } else {
+        iceGrad.addColorStop(0, `rgba(240, 249, 255, ${(isFrozenLocked ? 0.94 : 0.78).toFixed(2)})`);
+        iceGrad.addColorStop(0.45, `rgba(125, 211, 252, ${(isFrozenLocked ? (0.76 + coldLvl * 0.06) : 0.62).toFixed(2)})`);
+        iceGrad.addColorStop(1, `rgba(14, 165, 233, ${(isFrozenLocked ? (0.72 + coldLvl * 0.07) : 0.58).toFixed(2)})`);
+      }
+      ctx.fillStyle = iceGrad;
+      ctx.strokeStyle = iceFlash > 0 ? '#FFFFFF' : 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = isFrozenLocked ? 1.8 : 1.3;
+      this.roundRect(ctx, ix - iceW * 0.5, iceTopY, iceW, iceH, isFrozenLocked ? 8 : 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Diagonal crystalline glass-ice glint streaks clipped inside the ice casing
+      ctx.save();
+      this.roundRect(ctx, ix - iceW * 0.5, iceTopY, iceW, iceH, isFrozenLocked ? 8 : 6);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.lineWidth = 2.2;
+      for (let sy = iceTopY - 8; sy < iceBottomY + 14; sy += 22) {
+        ctx.beginPath();
+        ctx.moveTo(ix - iceW * 0.6, sy + 10);
+        ctx.lineTo(ix + iceW * 0.6, sy - 4);
+        ctx.stroke();
+      }
+      // Subtle icy inner rim shadow
+      ctx.strokeStyle = 'rgba(3, 105, 161, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(ix - iceW * 0.5 + 1, iceTopY + 1, iceW - 2, iceH - 2);
+      ctx.restore();
+
+      // Jagged hanging icicles along the lower receding freeze edge
+      const toothCount = isFrozenLocked ? 4 : 3;
+      const toothMaxLen = isFrozenLocked ? (5 + coldLvl * 2.4) : 4.5;
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.90)';
+      ctx.strokeStyle = 'rgba(14, 165, 233, 0.65)';
+      ctx.lineWidth = 0.85;
+      for (let i = 0; i < toothCount; i++) {
+        const tx = ix - iceW * 0.36 + (i / Math.max(1, toothCount - 1)) * (iceW * 0.72);
+        const tw = iceW / (toothCount + 0.4);
+        const th = toothMaxLen * (0.65 + ((i * 37) % 10) * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(tx - tw * 0.48, iceBottomY - 1);
+        ctx.lineTo(tx + tw * 0.48, iceBottomY - 1);
+        ctx.lineTo(tx, iceBottomY + th);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (isFrozenLocked) {
+        // Crisp horizontal freeze barrier line + live cap badge (e.g. ❄️20% -> ❄️99%)
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(ix - iceW * 0.56, iceBottomY);
+        ctx.lineTo(ix + iceW * 0.56, iceBottomY);
+        ctx.stroke();
+
+        // Tiny glowing 4-point frost sparkles on the ice body
+        const sparkN = Math.max(1, Math.min(4, Math.floor(iceH / 44)));
+        for (let k = 0; k < sparkN; k++) {
+          const spY = iceTopY + 14 + (k + 0.5) * ((iceH - 22) / sparkN);
+          const spX = ix + (k % 2 === 0 ? -4 : 4);
+          const spAlpha = 0.45 + 0.55 * Math.abs(Math.sin(now * 0.004 + k * 1.9));
+          ctx.fillStyle = `rgba(255, 255, 255, ${spAlpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(spX, spY, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Compact ice-cap readout chip right on top of the freeze line
+        const capText = `❄${Math.round(seatCap * 100)}%`;
+        const chipY = Math.max(iceTopY + 9, iceBottomY - 11);
+        ctx.fillStyle = 'rgba(12, 74, 110, 0.84)';
+        this.roundRect(ctx, ix - 20, chipY - 8, 40, 15, 7);
+        ctx.fill();
+        ctx.font = '800 9px ' + canvasFontStack() + ', sans-serif';
+        ctx.fillStyle = '#E0F2FE';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(capText, ix, chipY);
+      } else {
+        // Fully thawed: cute mini snowflake crown sitting solely above 100%!
+        ctx.font = '700 9px sans-serif';
+        ctx.fillStyle = '#0369A1';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('❄', ix, iceTopY + iceH * 0.5);
+      }
+
+      // Glistening thaw water droplets falling from the melting icicle edge
+      if (isFrozenLocked && this.prepPhase === 'active') {
+        const dropPhase = ((now * 0.0014) + (side === 'left' ? 0 : 0.45)) % 1;
+        const dy = iceBottomY + 4 + dropPhase * 22;
+        const dAlpha = (1 - dropPhase) * 0.78;
+        ctx.fillStyle = `rgba(56, 189, 248, ${dAlpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(ix + (side === 'left' ? 4 : -4), dy, 1.8, 3.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Knob
@@ -12241,6 +12744,159 @@ class WellPoopGame {
     ctx.restore();
   }
 
+  updateColdSeatAmbient(dt, pf) {
+    const lvl = this.seatTemp?.coldLevel || 0;
+    if (lvl <= 0) return;
+    // Update drifting snowflakes/frost motes (normalized coords so resize stays seamless)
+    const invH = 1 / Math.max(400, this.height || 700);
+    for (const f of this.coldSnowflakes) {
+      f.ny += f.vy * dt * invH;
+      f.phase += f.swayFreq * dt;
+      if (f.ny > 1.04) {
+        f.ny = -0.04;
+      }
+    }
+    // Periodic cold breath mist puffs drifting out from silhouette while seat is cold
+    const frostP = this.getColdFrostProgress();
+    if (frostP > 0.05 || lvl >= 2) {
+      this.coldBreathTimer -= dt;
+      if (this.coldBreathTimer <= 0) {
+        this.coldBreathTimer = lvl >= 3 ? 0.85 : lvl === 2 ? 1.35 : 2.1;
+        const bx = pf ? pf.toX(0.62) : this.width * 0.58;
+        const by = pf ? Math.max(pf.visualHudBottom + 18, pf.rimY - 58) : this.height * 0.28;
+        this.coldBreathPuffs.push({
+          x: bx,
+          y: by,
+          vx: 16 + lvl * 6,
+          vy: -12 - lvl * 3,
+          r: 7 + lvl * 2.5,
+          life: 1.15,
+          maxLife: 1.15,
+        });
+      }
+    }
+    for (let i = this.coldBreathPuffs.length - 1; i >= 0; i--) {
+      const p = this.coldBreathPuffs[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += 11 * dt;
+      p.life -= dt;
+      if (p.life <= 0) this.coldBreathPuffs.splice(i, 1);
+    }
+  }
+
+  drawColdSeatAtmosphere(ctx, pf) {
+    const lvl = this.seatTemp?.coldLevel || 0;
+    if (lvl <= 0) return;
+    const frostP = this.getColdFrostProgress(); // 1 -> 0 over 7s
+    // Keep a gentle wintry aura (28%) even after thawing so cold level stays legible
+    const strength = 0.28 + frostP * 0.72;
+    const W = this.width;
+    const H = this.height;
+    const now = performance.now() * 0.001;
+
+    ctx.save();
+
+    // 1. Ambient icy blue edge vignette scaling cleanly across 微凍 / 凍 / 超凍
+    const baseAlpha = (lvl === 3 ? 0.44 : lvl === 2 ? 0.26 : 0.14) * strength;
+    const vig = ctx.createRadialGradient(W * 0.5, H * 0.52, Math.min(W, H) * 0.24, W * 0.5, H * 0.52, Math.max(W, H) * 0.74);
+    vig.addColorStop(0, 'rgba(186, 230, 253, 0)');
+    vig.addColorStop(0.68, `rgba(125, 211, 252, ${(baseAlpha * 0.35).toFixed(3)})`);
+    vig.addColorStop(1, `rgba(14, 165, 233, ${baseAlpha.toFixed(3)})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Frosted crystalline corner ferns (凍 = delicate corners, 超凍 = bold arctic frame!)
+    if (lvl >= 2) {
+      const cornerSize = (lvl >= 3 ? 96 : 58) * (0.55 + frostP * 0.45);
+      const cornerAlpha = (lvl >= 3 ? 0.62 : 0.34) * strength;
+      const corners = [
+        [0, 0, 1, 1],
+        [W, 0, -1, 1],
+        [0, H, 1, -1],
+        [W, H, -1, -1],
+      ];
+      for (const [cx, cy, sx, sy] of corners) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(sx, sy);
+        // Frosted corner sheen
+        const cg = ctx.createRadialGradient(0, 0, 4, 0, 0, cornerSize * 1.15);
+        cg.addColorStop(0, `rgba(224, 242, 254, ${(cornerAlpha * 0.92).toFixed(3)})`);
+        cg.addColorStop(0.55, `rgba(125, 211, 252, ${(cornerAlpha * 0.38).toFixed(3)})`);
+        cg.addColorStop(1, 'rgba(125, 211, 252, 0)');
+        ctx.fillStyle = cg;
+        ctx.fillRect(0, 0, cornerSize * 1.2, cornerSize * 1.2);
+
+        // Branching ice-crystal spikes radiating inward
+        ctx.strokeStyle = `rgba(240, 249, 255, ${(cornerAlpha * 0.95).toFixed(3)})`;
+        ctx.lineWidth = lvl >= 3 ? 2.1 : 1.5;
+        ctx.lineCap = 'round';
+        const rays = lvl >= 3 ? [0.22, 0.52, 0.82, 1.12, 1.38] : [0.35, 0.78, 1.22];
+        for (const ang of rays) {
+          const len = cornerSize * (0.65 + (Math.sin(ang * 5) * 0.2));
+          const ex = Math.cos(ang) * len;
+          const ey = Math.sin(ang) * len;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          // Mini crystalline side barbs
+          const b1x = ex * 0.55;
+          const b1y = ey * 0.55;
+          const barb = len * 0.24;
+          ctx.beginPath();
+          ctx.moveTo(b1x, b1y);
+          ctx.lineTo(b1x + Math.cos(ang + 0.55) * barb, b1y + Math.sin(ang + 0.55) * barb);
+          ctx.moveTo(b1x, b1y);
+          ctx.lineTo(b1x + Math.cos(ang - 0.55) * barb, b1y + Math.sin(ang - 0.55) * barb);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 3. Drifting snowflakes & gleaming 6-point ice crystals
+    for (const f of this.coldSnowflakes) {
+      const fx = f.nx * W + Math.sin(f.phase) * f.swayAmp;
+      const fy = f.ny * H;
+      const alpha = (lvl >= 3 ? 0.85 : lvl === 2 ? 0.65 : 0.45) * (0.45 + frostP * 0.55);
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.globalAlpha = alpha;
+      if (f.isCrystal) {
+        ctx.rotate(now * 0.5 + f.phase);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.2;
+        const r = f.r * 1.45;
+        for (let k = 0; k < 3; k++) {
+          const a = (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(-Math.cos(a) * r, -Math.sin(a) * r);
+          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = '#F0F9FF';
+        ctx.beginPath();
+        ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 4. Cold breath vapor puffs rising in the chilly bathroom air
+    for (const p of this.coldBreathPuffs) {
+      const a = Math.max(0, p.life / p.maxLife) * (0.28 + lvl * 0.12);
+      ctx.fillStyle = `rgba(240, 249, 255, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, p.r * 1.3, p.r * 0.82, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   roundRect(ctx, x, y, w, h, r) {
     const rad = Math.min(r, w * 0.5, h * 0.5);
     ctx.beginPath();
@@ -12288,11 +12944,13 @@ class WellPoopGame {
     const stoolId = meta.stoolId || this.dailyChallenge?.stool;
     const toiletId = meta.toiletId || this.dailyChallenge?.toilet;
     const waterDepthId = meta.waterDepthId || this.dailyChallenge?.waterDepth;
+    const seatTempId = meta.seatTempId || this.dailyChallenge?.seatTemp || 'normal';
     this.setupRound({
       title: i18nT('tv.replayTitle'),
       stoolId,
       toiletId,
       waterDepthId,
+      seatTempId,
       targetGrams: meta.targetGrams || this.dailyChallenge?.targetGrams || 200,
       parTime: meta.parTime || this.dailyChallenge?.parTime || 14,
       timeLimit: meta.timeLimit || this.dailyChallenge?.timeLimit || 45,

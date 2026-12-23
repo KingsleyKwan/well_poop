@@ -159,6 +159,61 @@ export const WATER_DEPTHS = {
   }
 };
 
+// 凍凍廁板系統：控制桿起始上限與 7 秒線性解凍設定
+export const SEAT_TEMPS = {
+  normal: {
+    id: 'normal',
+    name: '常溫',
+    shortLabel: '常溫廁板',
+    emoji: '🪑',
+    startCap: 1.0,
+    thawSeconds: 0,
+    coldLevel: 0,
+  },
+  cool: {
+    id: 'cool',
+    name: '微凍',
+    shortLabel: '微凍廁板',
+    emoji: '🌬️',
+    startCap: 0.60,
+    thawSeconds: 7.0,
+    coldLevel: 1,
+  },
+  cold: {
+    id: 'cold',
+    name: '凍',
+    shortLabel: '凍廁板',
+    emoji: '❄️',
+    startCap: 0.40,
+    thawSeconds: 7.0,
+    coldLevel: 2,
+  },
+  freezing: {
+    id: 'freezing',
+    name: '超凍',
+    shortLabel: '超凍廁板',
+    emoji: '🥶',
+    startCap: 0.20,
+    thawSeconds: 7.0,
+    coldLevel: 3,
+  },
+};
+
+export function toiletSupportsColdSeat(toiletId) {
+  const toilet = TOILET_DESIGNS[toiletId];
+  if (!toilet) return false;
+  // 日式智能免治馬桶有暖板功能（恆溫 38°C），永遠唔會有凍凍廁板
+  if (toilet.hasBidet) return false;
+  // 蹲廁本身冇廁板坐
+  if (toilet.posture === 'squat') return false;
+  return true;
+}
+
+export function resolveSeatTemp(seatTempId, toiletId) {
+  if (!toiletSupportsColdSeat(toiletId)) return 'normal';
+  return SEAT_TEMPS[seatTempId] ? seatTempId : 'normal';
+}
+
 /**
  * Zoomed-In Side-View Cutaway Coordinates:
  * Camera zooms closely onto the hips/thighs + full tankless cutaway toilet bowl!
@@ -901,6 +956,18 @@ export function dailySetupCanClog(stoolId, toiletId) {
   return (stool?.clogThresholdGrams || 0) > 0;
 }
 
+// 每日挑戰由呢日起加入「凍凍廁板」系統（使用獨立種子，唔影響既有屎／廁／水深／克數抽出結果；日式暖板同蹲廁免疫）
+export const DAILY_COLD_SEAT_START_DATE = '2026-12-24';
+
+function rollSeatTempForToilet(toiletId, randFn) {
+  if (!toiletSupportsColdSeat(toiletId)) return 'normal';
+  const r = randFn();
+  if (r < 0.45) return 'normal';
+  if (r < 0.67) return 'cool';
+  if (r < 0.87) return 'cold';
+  return 'freezing';
+}
+
 export function getDailyChallenge(date = new Date()) {
   const { y, m, d } = getHktDateParts(date);
   const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -918,6 +985,10 @@ export function getDailyChallenge(date = new Date()) {
   // 只加旗標，唔改呢日抽中嘅屎／廁／水深／克數／時間。
   // 提示只喺呢日真係有機會塞喉先開。
   const clogRestriction = dateKey >= DAILY_CLOG_START_DATE && dailySetupCanClog(stool, toilet);
+  const coldRand = mulberry32(hashSeed(`well-poop-cold-${dateKey}`));
+  const seatTemp = dateKey >= DAILY_COLD_SEAT_START_DATE
+    ? rollSeatTempForToilet(toilet, coldRand)
+    : 'normal';
 
   return {
     dateKey,
@@ -925,6 +996,7 @@ export function getDailyChallenge(date = new Date()) {
     stool,
     toilet,
     waterDepth,
+    seatTemp,
     targetGrams,
     parTime,
     timeLimit,
@@ -940,11 +1012,12 @@ export function getRandomChallenge() {
   const stool = stoolKeys[Math.floor(Math.random() * stoolKeys.length)];
   const toilet = toiletKeys[Math.floor(Math.random() * toiletKeys.length)];
   const waterDepth = depthKeys[Math.floor(Math.random() * depthKeys.length)];
+  const seatTemp = rollSeatTempForToilet(toilet, Math.random);
   const targetGrams = 170 + Math.floor(Math.random() * 11) * 10;
   const parTime = Math.round(10 + (targetGrams - 160) * 0.06);
   const timeLimit = parTime + 32;
 
-  return { stool, toilet, waterDepth, targetGrams, parTime, timeLimit };
+  return { stool, toilet, waterDepth, seatTemp, targetGrams, parTime, timeLimit };
 }
 
 export const TITLE_CATALOG = [
@@ -1009,6 +1082,12 @@ export const TITLE_CATALOG = [
   { id: 'stall_rescue', emoji: '🆘', name: '隔離格救命恩人', tier: 'egg', hint: '隱藏彩蛋：無廁紙時成功召喚隔離格拋卷新紙！' },
   { id: 'no_paper_yolo', emoji: '💨', name: '無紙硬漢', tier: 'egg', hint: '隱藏彩蛋：冇廁紙都唔怕，當冇事企起身硬沖！' },
   { id: 'chosen_one', emoji: '👑🍄', name: '金菇配無紙・天選之人', tier: 'egg', hint: '極罕見奇蹟：同一局同時遇見金菇同無廁紙！' },
+
+  // ---- Cold Toilet Seat Tier (Appended to keep existing /p/ title indices 0..51 intact!) ----
+  { id: 'ice_speedrunner', emoji: '🧊', name: '結冰搶閘王', tier: 'legend', hint: '喺「凍」或「超凍」廁板克服 7 秒結冰限制，依然喺達標時間內零水花排清 ≥95%！' },
+  { id: 'frozen_butt_master', emoji: '🥶', name: '鐵屁股破冰王', tier: 'master', hint: '喺「超凍廁板」（起始 0–20%）下零水花排清 ≥90%，用體溫溶化寒冰！' },
+  { id: 'winter_seat_warrior', emoji: '❄️', name: '寒冬暖板戰士', tier: 'style', hint: '頂住「凍」或「超凍」廁板寒氣，平穩排清 ≥85%（最多彈中 1 次）！' },
+  { id: 'cold_seat_shiver', emoji: '🐧', name: '凍到縮埋一舊', tier: 'funny', hint: '坐中「凍凍廁板」凍到僵晒，彈中 ≥2 次水花或未排清就急急腳彈起身！' },
 ];
 
 export function getTitleById(id) {
