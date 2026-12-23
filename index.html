@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Defense-in-depth CSP (mirrors _headers for Cloudflare; meta covers GitHub Pages).
        script-src has no 'unsafe-inline': share payloads can never execute as script. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://xgvkvgbafmjnedndvbzj.supabase.co wss://xgvkvgbafmjnedndvbzj.supabase.co https://cdn.jsdelivr.net https://esm.sh; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://xgvkvgbafmjnedndvbzj.supabase.co wss://xgvkvgbafmjnedndvbzj.supabase.co https://cdn.jsdelivr.net https://esm.sh https://data.weather.gov.hk https://api.open-meteo.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F1FAF7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261223v1120b1" />
+  <link rel="stylesheet" href="./style.css?v=20261223v1120b2" />
 </head>
 <body>
   <main id="app-shell">
@@ -869,11 +869,11 @@
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="./stats.js?v=20261223v1120b1"></script>
-  <script type="module" src="./game.js?v=20261223v1120b1"></script>
-  <script type="module" src="./poll.js?v=20261223v1120b1"></script>
-  <script type="module" src="./leaderboard.js?v=20261223v1120b1"></script>
-  <script type="module" src="./trivia.js?v=20261223v1120b1"></script>
-  <script type="module" src="./daily-review.js?v=20261223v1120b1"></script>
+  <script type="module" src="./stats.js?v=20261223v1120b2"></script>
+  <script type="module" src="./game.js?v=20261223v1120b2"></script>
+  <script type="module" src="./poll.js?v=20261223v1120b2"></script>
+  <script type="module" src="./leaderboard.js?v=20261223v1120b2"></script>
+  <script type="module" src="./trivia.js?v=20261223v1120b2"></script>
+  <script type="module" src="./daily-review.js?v=20261223v1120b2"></script>
 </body>
 </html>

@@ -1147,6 +1147,13 @@ body {
   font-weight: 800;
 }
 
+.daily-combo-tags span.tag-temp {
+  background: #F0F9FF;
+  border-color: #BAE6FD;
+  color: #0369A1;
+  font-weight: 800;
+}
+
 .cold-seat-pill {
   position: absolute;
   top: calc(max(10px, env(safe-area-inset-top)) + 154px);

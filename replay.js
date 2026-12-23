@@ -1,5 +1,5 @@
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge } from './levels.js?v=20261223v1120b1';
+import { getDailyChallenge } from './levels.js?v=20261223v1120b2';
 
 /**
  * Daily-challenge first-place replay (local-first).
@@ -419,6 +419,7 @@ export function buildDemoReplay({ day, score = 2680, rank = 'S' } = {}) {
       stoolId: challenge.stool,
       toiletId: challenge.toilet,
       waterDepthId: challenge.waterDepth,
+      seatTempId: challenge.seatTemp || 'normal',
       targetGrams: challenge.targetGrams,
       parTime: challenge.parTime,
       timeLimit: challenge.timeLimit,

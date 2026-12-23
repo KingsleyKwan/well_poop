@@ -959,7 +959,61 @@ export function dailySetupCanClog(stoolId, toiletId) {
 // 每日挑戰由呢日起加入「凍凍廁板」系統（使用獨立種子，唔影響既有屎／廁／水深／克數抽出結果；日式暖板同蹲廁免疫）
 export const DAILY_COLD_SEAT_START_DATE = '2026-12-24';
 
-function rollSeatTempForToilet(toiletId, randFn) {
+// 特別日活動覆蓋：2026-12-24（平安夜）凍凍廁板首發日，改配家居標準坐廁＋超凍廁板俾全球玩家一齊試玩！
+const DAILY_SPECIAL_OVERRIDES = {
+  '2026-12-24': {
+    toilet: 'classic',
+    seatTemp: 'freezing',
+  },
+};
+
+// 香港各月份歷年平均朝早最低氣溫 (°C)，離線或未載入實時氣溫時嘅確定性季節後備值
+const HK_MONTHLY_LOW_C = [14.5, 15.0, 17.2, 20.8, 24.1, 26.2, 26.8, 26.6, 25.8, 23.4, 19.6, 15.6];
+const HK_TEMP_CACHE_KEY = 'well_poop_hk_temp_v1';
+
+export function estimateHkDailyMinTempC(dateKey) {
+  const parts = String(dateKey || '').split('-').map(Number);
+  const monthIdx = (parts[1] >= 1 && parts[1] <= 12) ? (parts[1] - 1) : 11;
+  const base = HK_MONTHLY_LOW_C[monthIdx] ?? 18;
+  const r = mulberry32(hashSeed(`well-poop-hk-clim-${dateKey}`))();
+  // Deterministic daily ±3.5°C variation around Hong Kong monthly morning low
+  return Math.round((base + (r - 0.5) * 7.0) * 10) / 10;
+}
+
+// 根據香港當日氣溫 (°C) 決定「凍凍廁板」出現機率與凍度分級（氣溫越低機率同超凍比例越高；≥22°C 唔會凍）
+export function rollColdSeatByHkTemp(toiletId, tempC, randFn) {
+  if (!toiletSupportsColdSeat(toiletId)) return 'normal';
+  const t = Number(tempC);
+  if (!Number.isFinite(t) || t >= 22) return 'normal';
+  const r = randFn();
+  if (t <= 12) {
+    // 寒冷天氣警告級 (≤12°C)：85% 凍板（40% 超凍 / 30% 凍 / 15% 微凍）
+    if (r < 0.40) return 'freezing';
+    if (r < 0.70) return 'cold';
+    if (r < 0.85) return 'cool';
+    return 'normal';
+  }
+  if (t <= 15) {
+    // 香港寒冬 (13–15°C)：65% 凍板（20% 超凍 / 27% 凍 / 18% 微凍）
+    if (r < 0.20) return 'freezing';
+    if (r < 0.47) return 'cold';
+    if (r < 0.65) return 'cool';
+    return 'normal';
+  }
+  if (t <= 18) {
+    // 涼浸浸 (16–18°C)：42% 凍板（8% 超凍 / 16% 凍 / 18% 微凍）
+    if (r < 0.08) return 'freezing';
+    if (r < 0.24) return 'cold';
+    if (r < 0.42) return 'cool';
+    return 'normal';
+  }
+  // 微涼 (19–21°C)：18% 凍板（0% 超凍 / 5% 凍 / 13% 微凍）
+  if (r < 0.05) return 'cold';
+  if (r < 0.18) return 'cool';
+  return 'normal';
+}
+
+function rollSeatTempForRandom(toiletId, randFn) {
   if (!toiletSupportsColdSeat(toiletId)) return 'normal';
   const r = randFn();
   if (r < 0.45) return 'normal';
@@ -968,7 +1022,101 @@ function rollSeatTempForToilet(toiletId, randFn) {
   return 'freezing';
 }
 
-export function getDailyChallenge(date = new Date()) {
+export function readCachedHkDailyTemp(dateKey) {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(HK_TEMP_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.dateKey === dateKey && Number.isFinite(Number(parsed.tempC))) {
+      return { tempC: Number(parsed.tempC), source: String(parsed.source || 'cache') };
+    }
+  } catch (_) {}
+  return null;
+}
+
+function writeCachedHkDailyTemp(dateKey, tempC, source) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(HK_TEMP_CACHE_KEY, JSON.stringify({ dateKey, tempC, source }));
+  } catch (_) {}
+}
+
+// 取得香港天文台 / 實時香港當日最低氣溫 (°C)，按 HKT 日期鎖定快取以確保同日玩家一致
+export async function fetchHongKongDailyTemp(dateKey = getTodayDateKey()) {
+  const cached = readCachedHkDailyTemp(dateKey);
+  if (cached && cached.source !== 'clim') return cached;
+
+  const ymdCompact = String(dateKey).replace(/-/g, '');
+  const fetchWithTimeout = async (url, ms = 3500) => {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+    try {
+      const res = await fetch(url, { signal: ctrl?.signal, headers: { Accept: 'application/json' } });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  // 1. Same-origin Cloudflare Worker edge-cached endpoint (when running on workers.dev)
+  if (typeof window !== 'undefined' && window.location?.hostname?.endsWith('workers.dev')) {
+    const edgeData = await fetchWithTimeout(`/api/hk-temp?day=${encodeURIComponent(dateKey)}`, 2800);
+    if (edgeData && Number.isFinite(Number(edgeData.tempC))) {
+      const tempC = Math.round(Number(edgeData.tempC) * 10) / 10;
+      const source = edgeData.source || 'hko';
+      writeCachedHkDailyTemp(dateKey, tempC, source);
+      return { tempC, source };
+    }
+  }
+
+  // 2. Hong Kong Observatory (香港天文台) Official 9-Day Forecast Open Data API (exact HKT date minimum temp)
+  const hkoFnd = await fetchWithTimeout('https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=tc', 3800);
+  if (hkoFnd && Array.isArray(hkoFnd.weatherForecast)) {
+    const match = hkoFnd.weatherForecast.find((d) => String(d.forecastDate) === ymdCompact);
+    const minVal = Number(match?.forecastMintemp?.value);
+    if (Number.isFinite(minVal)) {
+      const tempC = Math.round(minVal * 10) / 10;
+      writeCachedHkDailyTemp(dateKey, tempC, 'hko');
+      return { tempC, source: 'hko' };
+    }
+  }
+
+  // 3. Open-Meteo Hong Kong Observatory coordinates (22.302°N, 114.174°E) daily minimum temp in Asia/Hong_Kong
+  const om = await fetchWithTimeout(
+    'https://api.open-meteo.com/v1/forecast?latitude=22.302&longitude=114.174&daily=temperature_2m_min&timezone=Asia%2FHong_Kong&forecast_days=2',
+    3800
+  );
+  if (om?.daily && Array.isArray(om.daily.time) && Array.isArray(om.daily.temperature_2m_min)) {
+    const idx = om.daily.time.indexOf(dateKey);
+    const minVal = Number(idx >= 0 ? om.daily.temperature_2m_min[idx] : om.daily.temperature_2m_min[0]);
+    if (Number.isFinite(minVal)) {
+      const tempC = Math.round(minVal * 10) / 10;
+      writeCachedHkDailyTemp(dateKey, tempC, 'open-meteo');
+      return { tempC, source: 'open-meteo' };
+    }
+  }
+
+  // 4. Hong Kong Observatory Current Weather Report (HKO headquarters station)
+  const hkoNow = await fetchWithTimeout('https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc', 3200);
+  if (hkoNow?.temperature && Array.isArray(hkoNow.temperature.data)) {
+    const st = hkoNow.temperature.data.find((x) => /香港天文台|Hong Kong Observatory/i.test(String(x.place || ''))) || hkoNow.temperature.data[0];
+    const curVal = Number(st?.value);
+    if (Number.isFinite(curVal)) {
+      const tempC = Math.round(curVal * 10) / 10;
+      writeCachedHkDailyTemp(dateKey, tempC, 'hko-now');
+      return { tempC, source: 'hko-now' };
+    }
+  }
+
+  // 5. Deterministic offline Hong Kong seasonal climatology fallback
+  return { tempC: estimateHkDailyMinTempC(dateKey), source: 'clim' };
+}
+
+export function getDailyChallenge(date = new Date(), opts = {}) {
   const { y, m, d } = getHktDateParts(date);
   const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   const rand = mulberry32(hashSeed(`well-poop-daily-${dateKey}`));
@@ -977,18 +1125,35 @@ export function getDailyChallenge(date = new Date()) {
   const depthKeys = Object.keys(WATER_DEPTHS);
 
   const stool = stoolKeys[Math.floor(rand() * stoolKeys.length)];
-  const toilet = toiletKeys[Math.floor(rand() * toiletKeys.length)];
+  let toilet = toiletKeys[Math.floor(rand() * toiletKeys.length)];
   const waterDepth = depthKeys[Math.floor(rand() * depthKeys.length)];
   const targetGrams = 170 + Math.floor(rand() * 11) * 10; // 170g..270g
   const parTime = Math.round(10 + (targetGrams - 160) * 0.06);
   const timeLimit = parTime + 32;
+
+  const special = DAILY_SPECIAL_OVERRIDES[dateKey] || null;
+  if (special?.toilet && TOILET_DESIGNS[special.toilet]) {
+    toilet = special.toilet;
+  }
+
   // 只加旗標，唔改呢日抽中嘅屎／廁／水深／克數／時間。
   // 提示只喺呢日真係有機會塞喉先開。
   const clogRestriction = dateKey >= DAILY_CLOG_START_DATE && dailySetupCanClog(stool, toilet);
-  const coldRand = mulberry32(hashSeed(`well-poop-cold-${dateKey}`));
-  const seatTemp = dateKey >= DAILY_COLD_SEAT_START_DATE
-    ? rollSeatTempForToilet(toilet, coldRand)
-    : 'normal';
+
+  // 香港氣溫連動：優先用實時／快取香港氣溫，無則用香港季節確定性估計
+  const cachedWeather = Number.isFinite(Number(opts?.hkTempC))
+    ? { tempC: Number(opts.hkTempC), source: opts.hkTempSource || 'live' }
+    : (readCachedHkDailyTemp(dateKey) || { tempC: estimateHkDailyMinTempC(dateKey), source: 'clim' });
+  const hkTempC = cachedWeather.tempC;
+  const hkTempSource = cachedWeather.source;
+
+  let seatTemp = 'normal';
+  if (special?.seatTemp) {
+    seatTemp = resolveSeatTemp(special.seatTemp, toilet);
+  } else if (dateKey >= DAILY_COLD_SEAT_START_DATE) {
+    const coldRand = mulberry32(hashSeed(`well-poop-cold-${dateKey}`));
+    seatTemp = rollColdSeatByHkTemp(toilet, hkTempC, coldRand);
+  }
 
   return {
     dateKey,
@@ -997,6 +1162,9 @@ export function getDailyChallenge(date = new Date()) {
     toilet,
     waterDepth,
     seatTemp,
+    hkTempC,
+    hkTempSource,
+    isColdSeatSpecial: Boolean(special?.seatTemp),
     targetGrams,
     parTime,
     timeLimit,
@@ -1012,7 +1180,7 @@ export function getRandomChallenge() {
   const stool = stoolKeys[Math.floor(Math.random() * stoolKeys.length)];
   const toilet = toiletKeys[Math.floor(Math.random() * toiletKeys.length)];
   const waterDepth = depthKeys[Math.floor(Math.random() * depthKeys.length)];
-  const seatTemp = rollSeatTempForToilet(toilet, Math.random);
+  const seatTemp = rollSeatTempForRandom(toilet, Math.random);
   const targetGrams = 170 + Math.floor(Math.random() * 11) * 10;
   const parTime = Math.round(10 + (targetGrams - 160) * 0.06);
   const timeLimit = parTime + 32;

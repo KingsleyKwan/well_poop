@@ -227,6 +227,77 @@ export default {
 
     const isRead = request.method === 'GET' || request.method === 'HEAD';
 
+    // 0. Edge-cached Hong Kong Daily Minimum Temperature: GET /api/hk-temp?day=YYYY-MM-DD
+    if (isRead && path === '/api/hk-temp') {
+      const reqDay = String(url.searchParams.get('day') || '').trim();
+      const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(reqDay)
+        ? reqDay
+        : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const ymdCompact = dateKey.replace(/-/g, '');
+      let tempC = null;
+      let source = 'none';
+      try {
+        const res = await fetch('https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=tc', {
+          cf: { cacheTtl: 10800, cacheEverything: true },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const match = Array.isArray(data?.weatherForecast)
+            ? data.weatherForecast.find((d) => String(d.forecastDate) === ymdCompact)
+            : null;
+          const v = Number(match?.forecastMintemp?.value);
+          if (Number.isFinite(v)) {
+            tempC = Math.round(v * 10) / 10;
+            source = 'hko';
+          }
+        }
+      } catch (_) {}
+      if (tempC === null) {
+        try {
+          const res = await fetch(
+            'https://api.open-meteo.com/v1/forecast?latitude=22.302&longitude=114.174&daily=temperature_2m_min&timezone=Asia%2FHong_Kong&forecast_days=2',
+            { cf: { cacheTtl: 10800, cacheEverything: true } }
+          );
+          if (res.ok) {
+            const om = await res.json();
+            const idx = Array.isArray(om?.daily?.time) ? om.daily.time.indexOf(dateKey) : -1;
+            const v = Number(idx >= 0 ? om.daily.temperature_2m_min?.[idx] : om?.daily?.temperature_2m_min?.[0]);
+            if (Number.isFinite(v)) {
+              tempC = Math.round(v * 10) / 10;
+              source = 'open-meteo';
+            }
+          }
+        } catch (_) {}
+      }
+      if (tempC === null) {
+        try {
+          const res = await fetch('https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc', {
+            cf: { cacheTtl: 3600, cacheEverything: true },
+          });
+          if (res.ok) {
+            const cur = await res.json();
+            const list = cur?.temperature?.data;
+            const st = Array.isArray(list)
+              ? (list.find((x) => /香港天文台|Hong Kong Observatory/i.test(String(x.place || ''))) || list[0])
+              : null;
+            const v = Number(st?.value);
+            if (Number.isFinite(v)) {
+              tempC = Math.round(v * 10) / 10;
+              source = 'hko-now';
+            }
+          }
+        } catch (_) {}
+      }
+      return new Response(JSON.stringify({ dateKey, tempC, source }), {
+        status: tempC !== null ? 200 : 503,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': tempC !== null ? 'public, max-age=21600' : 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+
     // 1. Dynamic OG Preview Image: GET/HEAD /og/<code>.jpg (Signal/WhatsApp/iMessage often probe with HEAD!)
     const ogMatch = isRead ? path.match(/^\/og\/([a-z0-9]{4,12})\.jpg$/i) : null;
     if (ogMatch) {

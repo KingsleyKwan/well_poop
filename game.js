@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge } from './levels.js?v=20261223v1120b1';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261223v1120b2';
 import { SoundEngine } from './audio.js?v=20261223v1120b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1120b1';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1120b1';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1120b2';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1120b2';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.12.0-beta.1';
-const GAME_BUILD = '20261223v1120b1';
+const GAME_VERSION = 'v1.12.0-beta.2';
+const GAME_BUILD = '20261223v1120b2';
 
 class WellPoopGame {
   constructor() {
@@ -1665,9 +1665,25 @@ class WellPoopGame {
     `;
   }
 
+  refreshHkWeatherForDaily(dateKey) {
+    if (!dateKey || this._hkWeatherFetchedDay === dateKey) return;
+    this._hkWeatherFetchedDay = dateKey;
+    fetchHongKongDailyTemp(dateKey).then((res) => {
+      if (!res || !Number.isFinite(res.tempC)) return;
+      const prev = this.dailyChallenge;
+      const changed = !prev || prev.dateKey !== dateKey || prev.hkTempC !== res.tempC || prev.hkTempSource !== res.source;
+      if (changed && this.state === 'menu') {
+        this.renderDailyCard();
+      } else if (changed && prev && prev.dateKey === dateKey) {
+        this.dailyChallenge = getDailyChallenge();
+      }
+    }).catch(() => {});
+  }
+
   renderDailyCard() {
     this.dailyChallenge = getDailyChallenge();
     const d = this.dailyChallenge;
+    this.refreshHkWeatherForDaily(d.dateKey);
     const stool = localizeStool(STOOL_TYPES[d.stool]);
     const toilet = localizeToilet(TOILET_DESIGNS[d.toilet]);
     const depth = localizeDepth(WATER_DEPTHS[d.waterDepth]);
@@ -1683,10 +1699,15 @@ class WellPoopGame {
     const dailySeatTag = dailySeatObj.coldLevel > 0
       ? `<span class="${dailySeatObj.coldLevel >= 3 ? 'tag-cold-3' : 'tag-cold'}">${dailySeatObj.emoji} ${dailySeatObj.shortLabel}</span>`
       : (toilet.hasBidet ? `<span class="tag-warm">${i18nT('seat.warmPill')}</span>` : '');
+    const showHkTemp = Number.isFinite(Number(d.hkTempC)) && (d.hkTempSource !== 'clim' || dailySeatObj.coldLevel > 0);
+    const hkTempTag = showHkTemp
+      ? `<span class="tag-temp">${i18nT('seat.hkTempPill', { t: Math.round(Number(d.hkTempC)) })}</span>`
+      : '';
     this.dom.dailyComboTags.innerHTML = `
       <span>${stoolShortTag}</span>
       <span>${depthLabel}</span>
       ${dailySeatTag}
+      ${hkTempTag}
       <span>${i18nT('meta.target', { g: d.targetGrams })}</span>
       <span>🎯 ${i18nT('meta.par', { s: d.parTime })}</span>
       <span>⏳ ${i18nT('meta.limit', { s: d.timeLimit })}</span>
