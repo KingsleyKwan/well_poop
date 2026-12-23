@@ -16,7 +16,7 @@
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.13.0`** | 2026-12-23 | 每日挑戰排行榜頭十名（含第一、第二、第三名）與「📺 屎屎電視台」昨日三甲頒獎頁支援展開睇每位玩家得分明細（`breakdown jsonb`＋零中斷自動向下兼容） |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.13.0`** | 2026-12-23 | 與正式版同步（排行榜頭十名＆電視台三甲得分明細展開檢視） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.13.1-beta.1`** | 2026-12-23 | 新增自動新版本偵測（`version.json`）與強制彈窗「系統有新版本，請重新載入頁面」＋一鍵破快取「🔄 重新載入」掣（粵／日／英三語） |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。

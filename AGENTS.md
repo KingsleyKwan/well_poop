@@ -116,7 +116,7 @@ No build or bundler step is required. Before committing any change:
    ```bash
    node --check levels.js && node --check audio.js && node --check cloud-config.js && node --check cloud.js && node --check share-codec.js && node --check game.js && node --check worker.js
    ```
-2. Bump the `?v=` cache-busting query string on `./style.css` and `./game.js` in `index.html` whenever CSS/JS changes.
+2. Bump the `?v=` cache-busting query string on `./style.css`, `./game.js`, and all ESM imports in `index.html` / modules, AND update `version.json` (`version` & `build`) to match `GAME_VERSION` / `GAME_BUILD` in `game.js` whenever CSS/JS changes.
 3. Serve locally and test in mobile viewport (`390×700` & `390×844`):
    ```bash
    python3 -m http.server 8080 --bind 127.0.0.1

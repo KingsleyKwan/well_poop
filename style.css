@@ -5011,3 +5011,83 @@ html[lang="ja"] .hud-title {
   color: #FFFFFF;
 }
 
+/* Mandatory New-Version Reload Modal (above all game screens, TV & Trivia) */
+.version-update-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.76);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.version-update-modal.hidden {
+  display: none;
+}
+.version-update-card {
+  width: min(340px, 100%);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1FAF7 100%);
+  border: 2.5px solid #4DC6B6;
+  border-radius: 22px;
+  padding: 24px 20px 20px;
+  text-align: center;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.36);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.version-update-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #DDF0EA, #BEEAE1);
+  border: 2px solid #4DC6B6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  box-shadow: 0 6px 14px rgba(33, 137, 125, 0.16);
+}
+.version-update-title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: #164E48;
+}
+.version-update-msg {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: #292524;
+}
+.version-update-ver {
+  font-size: 12px;
+  font-weight: 800;
+  color: #21897D;
+  background: #E2F5EF;
+  border: 1px solid #A7DDD3;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-variant-numeric: tabular-nums;
+}
+.version-update-ver.hidden {
+  display: none;
+}
+.version-update-btn {
+  width: 100%;
+  margin-top: 6px;
+  padding: 13px 16px;
+  font-size: 16px;
+  font-weight: 900;
+}
+.version-update-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+

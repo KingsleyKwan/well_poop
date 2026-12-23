@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261223v1130';
-import { SoundEngine } from './audio.js?v=20261223v1130';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261223v1131b1';
+import { SoundEngine } from './audio.js?v=20261223v1131b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1130';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1130';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261223v1131b1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261223v1131b1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.13.0';
-const GAME_BUILD = '20261223v1130';
+const GAME_VERSION = 'v1.13.1-beta.1';
+const GAME_BUILD = '20261223v1131b1';
 
 class WellPoopGame {
   constructor() {
@@ -341,6 +341,7 @@ class WellPoopGame {
     if (versionEl) versionEl.textContent = `${GAME_VERSION} · build ${GAME_BUILD}`;
 
     this.bindEvents();
+    this.initVersionCheck();
     this.renderMenu();
     this.renderAccountUi();
     this.cloud.init();
@@ -737,8 +738,16 @@ class WellPoopGame {
   bindEvents() {
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && this.state === 'menu' && this.dailyChallenge?.dateKey !== getTodayDateKey()) {
-        this.renderDailyCard();
+      if (!document.hidden) {
+        if (this.state === 'menu' && this.dailyChallenge?.dateKey !== getTodayDateKey()) {
+          this.renderDailyCard();
+        }
+        this.checkForVersionUpdate();
+      }
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) {
+        this.checkForVersionUpdate(true);
       }
     });
     // Leaderboard name editor (leaderboard.js) sets the shared display name
@@ -1830,6 +1839,118 @@ class WellPoopGame {
     this.tutorialActive = false;
     this.renderMenu();
     this.renderAccountUi();
+    if (this._pendingUpdateInfo) {
+      this.showVersionUpdateModal();
+    }
+  }
+
+  initVersionCheck() {
+    this._pendingUpdateInfo = null;
+    this._lastVersionCheckAt = 0;
+    this._versionCheckInFlight = false;
+
+    // Quietly strip one-time cache-busting ?_v= param left by reload button
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.has('_v')) {
+        u.searchParams.delete('_v');
+        window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+      }
+    } catch (_) {}
+
+    const btn = document.getElementById('version-update-reload-btn');
+    if (btn && !btn.dataset.wpBound) {
+      btn.dataset.wpBound = '1';
+      btn.addEventListener('click', () => this.triggerHardReloadForUpdate());
+    }
+
+    // Preview hook: ?testUpdateModal=1 displays the mandatory reload dialog immediately
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('testUpdateModal') === '1') {
+        this._pendingUpdateInfo = { version: `${GAME_VERSION}+`, build: 'preview-next' };
+        this.showVersionUpdateModal();
+        return;
+      }
+    } catch (_) {}
+
+    // Initial check shortly after boot, plus gentle background poll every 5 min while visible
+    setTimeout(() => this.checkForVersionUpdate(true), 2500);
+    setInterval(() => {
+      if (!document.hidden) this.checkForVersionUpdate(false);
+    }, 5 * 60 * 1000);
+  }
+
+  async checkForVersionUpdate(force = false) {
+    if (this._pendingUpdateInfo) {
+      if (this.state !== 'playing') this.showVersionUpdateModal();
+      return;
+    }
+    const now = Date.now();
+    if (!force && now - (this._lastVersionCheckAt || 0) < 30000) return;
+    if (this._versionCheckInFlight) return;
+    this._versionCheckInFlight = true;
+    this._lastVersionCheckAt = now;
+    try {
+      const res = await fetch(`./version.json?t=${now}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const remoteBuild = typeof data?.build === 'string' ? data.build.trim() : '';
+      const remoteVersion = typeof data?.version === 'string' ? data.version.trim() : '';
+      if (!remoteBuild || remoteBuild === GAME_BUILD) return;
+      this._pendingUpdateInfo = { version: remoteVersion || remoteBuild, build: remoteBuild };
+      if (this.state !== 'playing') {
+        this.showVersionUpdateModal();
+      }
+    } catch (_) {
+      // Offline or transient network error — never false-trigger
+    } finally {
+      this._versionCheckInFlight = false;
+    }
+  }
+
+  showVersionUpdateModal() {
+    const modal = document.getElementById('version-update-modal');
+    if (!modal) return;
+    const titleEl = document.getElementById('version-update-title');
+    const msgEl = document.getElementById('version-update-msg');
+    const verEl = document.getElementById('version-update-ver');
+    const btn = document.getElementById('version-update-reload-btn');
+    if (titleEl) titleEl.textContent = i18nT('update.title');
+    if (msgEl) msgEl.textContent = i18nT('update.body');
+    if (btn && !btn.disabled) btn.textContent = i18nT('update.reloadBtn');
+    const info = this._pendingUpdateInfo;
+    if (verEl) {
+      if (info?.version && info.version !== GAME_VERSION) {
+        verEl.textContent = `${GAME_VERSION} → ${info.version}`;
+        verEl.classList.remove('hidden');
+      } else {
+        verEl.classList.add('hidden');
+      }
+    }
+    modal.classList.remove('hidden');
+  }
+
+  async triggerHardReloadForUpdate() {
+    const btn = document.getElementById('version-update-reload-btn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = i18nT('update.reloading');
+    }
+    try {
+      if (window.caches && typeof window.caches.keys === 'function') {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((k) => window.caches.delete(k).catch(() => {})));
+      }
+    } catch (_) {}
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.delete('testUpdateModal');
+      u.searchParams.set('_v', this._pendingUpdateInfo?.build || String(Date.now()));
+      window.location.replace(u.toString());
+    } catch (_) {
+      window.location.reload();
+    }
   }
 
   openGuideModal() {
@@ -2244,6 +2365,10 @@ class WellPoopGame {
 
   // 由 2026-12-15 起嘅每日挑戰：未玩過塞喉限制就顯示同第二章第 1 關一樣嘅提示。
   tryStartDailyRound() {
+    if (this._pendingUpdateInfo) {
+      this.showVersionUpdateModal();
+      return;
+    }
     this.dailyChallenge = getDailyChallenge();
     const d = this.dailyChallenge;
     if (d?.clogRestriction && !this.hasSeenClogRule() && this.dom.clogWarningModal) {
@@ -2495,6 +2620,10 @@ class WellPoopGame {
   }
 
   startDailyRound() {
+    if (this._pendingUpdateInfo) {
+      this.showVersionUpdateModal();
+      return;
+    }
     this.mode = 'daily';
     this.dailyChallenge = getDailyChallenge();
     const d = this.dailyChallenge;
@@ -2515,6 +2644,10 @@ class WellPoopGame {
   }
 
   startRandomRound(existingCfg = null) {
+    if (this._pendingUpdateInfo) {
+      this.showVersionUpdateModal();
+      return;
+    }
     this.mode = 'random';
     const cfg = existingCfg || getRandomChallenge();
     this.lastRandomChallenge = cfg;
@@ -2535,6 +2668,10 @@ class WellPoopGame {
   }
 
   startCampaignLevel(idx) {
+    if (this._pendingUpdateInfo) {
+      this.showVersionUpdateModal();
+      return;
+    }
     this.mode = 'campaign';
     this.currentLevelIdx = idx;
     const lvl = localizeLevel(CAMPAIGN_LEVELS[idx]);

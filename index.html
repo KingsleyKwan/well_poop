@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261223v1130" />
+  <link rel="stylesheet" href="./style.css?v=20261223v1131b1" />
 </head>
 <body>
   <main id="app-shell">
@@ -866,14 +866,25 @@
       </div>
     </section>
 
+    <!-- Mandatory New-Version Reload Modal -->
+    <section id="version-update-modal" class="version-update-modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="version-update-title" aria-describedby="version-update-msg">
+      <div class="version-update-card">
+        <div class="version-update-icon" aria-hidden="true">🔄✨</div>
+        <h2 id="version-update-title" class="version-update-title" data-i18n="update.title">發現新版本！</h2>
+        <p id="version-update-msg" class="version-update-msg" data-i18n="update.body">系統有新版本，請重新載入頁面</p>
+        <div id="version-update-ver" class="version-update-ver hidden"></div>
+        <button id="version-update-reload-btn" class="primary-cta version-update-btn" type="button" data-i18n="update.reloadBtn">🔄 重新載入</button>
+      </div>
+    </section>
+
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="./stats.js?v=20261223v1130"></script>
-  <script type="module" src="./game.js?v=20261223v1130"></script>
-  <script type="module" src="./poll.js?v=20261223v1130"></script>
-  <script type="module" src="./leaderboard.js?v=20261223v1130"></script>
-  <script type="module" src="./trivia.js?v=20261223v1130"></script>
-  <script type="module" src="./daily-review.js?v=20261223v1130"></script>
+  <script type="module" src="./stats.js?v=20261223v1131b1"></script>
+  <script type="module" src="./game.js?v=20261223v1131b1"></script>
+  <script type="module" src="./poll.js?v=20261223v1131b1"></script>
+  <script type="module" src="./leaderboard.js?v=20261223v1131b1"></script>
+  <script type="module" src="./trivia.js?v=20261223v1131b1"></script>
+  <script type="module" src="./daily-review.js?v=20261223v1131b1"></script>
 </body>
 </html>

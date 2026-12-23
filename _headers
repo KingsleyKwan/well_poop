@@ -10,6 +10,9 @@
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
+/version.json
+  Cache-Control: no-store, no-cache, must-revalidate
+
 /analytics.html
   Cache-Control: public, max-age=0, must-revalidate
   X-Robots-Tag: noindex, nofollow
