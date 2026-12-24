@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261224v1131';
-import { SoundEngine } from './audio.js?v=20261224v1131';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261224v1140b1';
+import { SoundEngine } from './audio.js?v=20261224v1140b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261224v1131';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261224v1131';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261224v1140b1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261224v1140b1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.13.1';
-const GAME_BUILD = '20261224v1131';
+const GAME_VERSION = 'v1.14.0-beta.1';
+const GAME_BUILD = '20261224v1140b1';
 
 class WellPoopGame {
   constructor() {
@@ -327,6 +327,7 @@ class WellPoopGame {
           this.renderTitlesList();
         }
         this.renderAccountUi();
+        try { window.__wpLeaderboard?.syncAllChaptersFromSave?.(); } catch (_) {}
       },
       onStateChange: () => {
         this.renderAccountUi();
@@ -1541,13 +1542,16 @@ class WellPoopGame {
             ? `<div class="rank-pill rank-${st.overallRank.replace('+', 'plus')}">${st.overallRank}</div>`
             : `<span class="story-summary-badge">${tr('尚未開局')}</span>`}
         </div>
-        <button type="button" class="story-summary-share-btn" ${st.completedCount === 0 ? 'disabled' : ''}>
-          ${st.isAllCleared
-            ? i18nT('hud.shareUnitAll', { title: def.title, total: st.totalChapters })
-            : st.completedCount > 0
-              ? i18nT('hud.shareUnitProg', { title: def.title, done: st.completedCount, total: st.totalChapters })
-              : tr('完成第一關後即可分享本章總分！')}
-        </button>
+        <div class="story-card-actions">
+          <button type="button" class="story-summary-lb-btn">${i18nT('story.openChapterLb')}</button>
+          <button type="button" class="story-summary-share-btn" ${st.completedCount === 0 ? 'disabled' : ''}>
+            ${st.isAllCleared
+              ? i18nT('hud.shareUnitAll', { title: def.title, total: st.totalChapters })
+              : st.completedCount > 0
+                ? i18nT('hud.shareUnitProg', { title: def.title, done: st.completedCount, total: st.totalChapters })
+                : tr('完成第一關後即可分享本章總分！')}
+          </button>
+        </div>
         <div class="unit-chapters${expanded ? '' : ' hidden'}"></div>
       `;
       const headBtn = unitCard.querySelector('.unit-card-head');
@@ -1559,6 +1563,12 @@ class WellPoopGame {
         headBtn.setAttribute('aria-expanded', String(nowExpanded));
         chevron.textContent = nowExpanded ? '▾' : '▸';
       });
+      const lbBtn = unitCard.querySelector('.story-summary-lb-btn');
+      if (lbBtn) {
+        lbBtn.addEventListener('click', () => {
+          window.__wpLeaderboard?.openChapter?.(def.unit);
+        });
+      }
       const shareBtn = unitCard.querySelector('.story-summary-share-btn');
       if (shareBtn && st.completedCount > 0) {
         shareBtn.addEventListener('click', () => {
@@ -6696,6 +6706,29 @@ class WellPoopGame {
         this.saveData.unlockedTitles.push('story_complete');
         this.updateTitlesProgressUi();
       }
+      // Submit updated Chapter Total Score to per-chapter Top 10 leaderboard
+      try {
+        if (window.__wpLeaderboard?.submitChapterScore) {
+          const unit = lvl.unit || 1;
+          const unitStats = this.getStoryStats(unit);
+          if (unitStats.totalScore > 0 && unitStats.completedCount > 0) {
+            const stageScores = {};
+            for (const c of unitStats.chapters) {
+              if (c.cleared && c.score > 0) stageScores[String(c.id)] = c.score;
+            }
+            const customName = (this.saveData.playerName || '').trim().slice(0, 12);
+            const submitName = customName || window.__wpLeaderboard.getDisplayName?.() || tr('無名大師');
+            window.__wpLeaderboard.submitChapterScore({
+              chapter: unit,
+              totalScore: unitStats.totalScore,
+              completedCount: unitStats.completedCount,
+              rank: unitStats.overallRank,
+              name: submitName,
+              stageScores,
+            });
+          }
+        }
+      } catch (_) {}
       this.persistSave();
     } else if (this.mode === 'daily') {
       const dateKey = this.dailyChallenge.dateKey;

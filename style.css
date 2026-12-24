@@ -2479,12 +2479,34 @@ body {
   margin-right: 4px;
 }
 
+.story-card-actions {
+  display: flex;
+  gap: 7px;
+  align-items: stretch;
+}
+.story-summary-lb-btn {
+  flex: 0 0 auto;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1.5px solid #4DC6B6;
+  background: #FFFFFF;
+  color: #196B61;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(33, 137, 125, 0.12);
+}
+.story-summary-lb-btn:active {
+  transform: scale(0.97);
+}
 .story-summary-share-btn {
-  width: 100%;
-  padding: 9px 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 10px;
   border-radius: 11px;
   border: none;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
@@ -3601,10 +3623,39 @@ html[lang="ja"] .coach-skip-btn {
 }
 
 /* ── Daily leaderboard ── */
+.lb-scope-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: #E2F3EE;
+  border: 1px solid #C2E3DA;
+}
+.lb-scope-tab {
+  flex: 1;
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  font-weight: 900;
+  font-size: 13.5px;
+  color: #3E635E;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.lb-scope-tab.active {
+  background: #FFFFFF;
+  color: #164E48;
+  box-shadow: 0 2px 6px rgba(22, 78, 72, 0.14);
+}
 .lb-tabs {
   display: flex;
   gap: 8px;
   margin-bottom: 10px;
+}
+.lb-chapter-tabs {
+  gap: 6px;
 }
 .lb-tab {
   flex: 1;
@@ -3616,6 +3667,35 @@ html[lang="ja"] .coach-skip-btn {
   font-size: 14px;
   color: var(--text-muted);
   cursor: pointer;
+}
+.lb-chapter-tab {
+  font-size: 12.5px;
+  padding: 7px 4px;
+}
+.lb-name-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lb-name-col .lb-name {
+  flex: 0 1 auto;
+}
+.lb-stage-prog {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #21897D;
+  background: #E2F5EF;
+  border: 1px solid #B7E4DA;
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.lb-bd-stage-unplayed {
+  color: #94A3B8;
+  font-weight: 700;
 }
 .lb-tab.active {
   background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);

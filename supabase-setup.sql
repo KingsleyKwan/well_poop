@@ -401,3 +401,68 @@ drop trigger if exists well_poop_daily_lb_guard_trg on public.well_poop_daily_le
 create trigger well_poop_daily_lb_guard_trg
   before insert or update on public.well_poop_daily_leaderboard
   for each row execute function public.well_poop_daily_lb_guard();
+
+-- ============================================================================
+-- 8. Story Mode Chapter High-Score Leaderboard (每章高分排行榜 Top 10)
+--    One row per (chapter, player_key); keeps highest total_score + stage_scores.
+-- ============================================================================
+create table if not exists public.well_poop_chapter_leaderboard (
+  chapter integer not null check (chapter >= 1 and chapter <= 99),
+  player_key text not null check (char_length(player_key) between 3 and 80),
+  name text not null check (char_length(name) between 1 and 12),
+  total_score integer not null check (total_score between 0 and 100000),
+  completed_count integer not null default 0 check (completed_count between 0 and 50),
+  rank text not null default 'C' check (rank in ('S+','S','A','B','C','D','F')),
+  stage_scores jsonb check (stage_scores is null or (jsonb_typeof(stage_scores) = 'object' and pg_column_size(stage_scores) <= 4096)),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (chapter, player_key)
+);
+create index if not exists well_poop_chapter_lb_ch_score_idx
+  on public.well_poop_chapter_leaderboard (chapter, total_score desc, created_at asc);
+
+grant select, insert, update on public.well_poop_chapter_leaderboard to anon;
+grant select, insert, update on public.well_poop_chapter_leaderboard to authenticated;
+
+alter table public.well_poop_chapter_leaderboard enable row level security;
+drop policy if exists "anon read chapter leaderboard" on public.well_poop_chapter_leaderboard;
+create policy "anon read chapter leaderboard" on public.well_poop_chapter_leaderboard
+  for select to anon, authenticated using (true);
+drop policy if exists "anon insert chapter leaderboard" on public.well_poop_chapter_leaderboard;
+create policy "anon insert chapter leaderboard" on public.well_poop_chapter_leaderboard
+  for insert to anon, authenticated with check (true);
+drop policy if exists "anon update chapter leaderboard" on public.well_poop_chapter_leaderboard;
+create policy "anon update chapter leaderboard" on public.well_poop_chapter_leaderboard
+  for update to anon, authenticated using (true) with check (true);
+
+create or replace function public.well_poop_chapter_lb_guard()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.name := left(trim(new.name), 12);
+  if tg_op = 'UPDATE' then
+    if new.total_score < old.total_score then
+      new.total_score := old.total_score;
+      new.completed_count := old.completed_count;
+      new.rank := old.rank;
+      new.stage_scores := old.stage_scores;
+    elsif new.total_score = old.total_score then
+      new.total_score := old.total_score;
+      new.completed_count := greatest(old.completed_count, new.completed_count);
+      new.rank := old.rank;
+      if old.stage_scores is not null or new.stage_scores is null then
+        new.stage_scores := old.stage_scores;
+      end if;
+    end if;
+    new.updated_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists well_poop_chapter_lb_guard_trg on public.well_poop_chapter_leaderboard;
+create trigger well_poop_chapter_lb_guard_trg
+  before insert or update on public.well_poop_chapter_leaderboard
+  for each row execute function public.well_poop_chapter_lb_guard();
+

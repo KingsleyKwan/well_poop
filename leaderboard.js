@@ -1,13 +1,14 @@
-import { t, tr, getLocale, onLocaleChange } from './i18n.js?v=20261224v1131';
+import { t, tr, getLocale, onLocaleChange, localizeLevel } from './i18n.js?v=20261224v1140b1';
 /**
- * Well Poop (順暢大師) - 每日挑戰排行榜 (Daily Challenge Leaderboard)
- * Top 10 by score for each HKT day's daily challenge. One row per player per
- * day (best score kept). Rows live in Supabase `well_poop_daily_leaderboard`
- * (see supabase-setup.sql §7). Only the player's chosen display name and
- * score are public. All rendering uses textContent — names are user input.
+ * Well Poop (順暢大師) - 每日挑戰＆故事各章高分排行榜 (Daily & Chapter Leaderboards)
+ * - Daily Challenge Top 10 (Supabase `well_poop_daily_leaderboard`, §7)
+ * - Story Mode Chapter Total Score Top 10 (Supabase `well_poop_chapter_leaderboard`, §8)
+ * Only display name, scores, and compact breakdowns/stage scores are public.
+ * All rendering uses textContent — names are user input.
  */
 
 import { CLOUD_CONFIG } from './cloud-config.js';
+import { CAMPAIGN_LEVELS } from './levels.js?v=20261224v1140b1';
 
 const VOTER_ID_KEY = 'well_poop_poll_voter_id';
 const AUTH_STORAGE_KEY = 'well_poop_supabase_auth';
@@ -346,12 +347,448 @@ function renderBreakdownPanel(b, rowRank, rowScore) {
   return panel;
 }
 
+const STORY_PASS_SCORE = 1350;
+let activeScope = 'daily'; // 'daily' | 'chapter'
+let activeChapter = 1;
+let chapterTableAvailable = true;
+let chaptersSyncedThisSession = false;
+
+function chapterRestBase() {
+  return `${CLOUD_CONFIG.supabaseUrl}/rest/v1/well_poop_chapter_leaderboard`;
+}
+
+function getChapterLevels(chapter) {
+  const ch = Number(chapter) || 1;
+  return CAMPAIGN_LEVELS.filter((lvl) => (lvl.unit || 1) === ch);
+}
+
+function getChapterTitle(chapter) {
+  const ch = Number(chapter) || 1;
+  if (ch === 2) return tr('第二章《旅行唔好痾塞酒店廁所》');
+  if (ch === 3) return tr('第三章《偷懶時去痾屎》');
+  return tr('第一章《普通香港人嘅如廁日常》');
+}
+
+function rankFromAvg(avgScore) {
+  if (avgScore >= 2500) return 'S+';
+  if (avgScore >= 2150) return 'S';
+  if (avgScore >= 1750) return 'A';
+  if (avgScore >= 1300) return 'B';
+  if (avgScore >= 850) return 'C';
+  if (avgScore >= 400) return 'D';
+  return 'F';
+}
+
+function compactStageScores(raw, chapter) {
+  if (!raw || typeof raw !== 'object') return null;
+  const validIds = new Set(getChapterLevels(chapter).map((l) => String(l.id)));
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const id = String(k);
+    const score = Math.round(Number(v));
+    if (validIds.has(id) && Number.isFinite(score) && score >= 0 && score <= 10000) {
+      out[id] = score;
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function computeChapterStatsFromSave(chapter) {
+  let save = {};
+  try { save = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch (_) { save = {}; }
+  const bestScores = save.bestScores || {};
+  const levels = getChapterLevels(chapter);
+  let totalScore = 0;
+  let completedCount = 0;
+  const stageScores = {};
+  for (const lvl of levels) {
+    const sc = Number(bestScores[lvl.id]);
+    if (Number.isFinite(sc) && sc >= STORY_PASS_SCORE) {
+      const r = Math.round(sc);
+      totalScore += r;
+      completedCount += 1;
+      stageScores[String(lvl.id)] = r;
+    }
+  }
+  const avg = completedCount > 0 ? totalScore / completedCount : 0;
+  return {
+    chapter: Number(chapter) || 1,
+    totalScore,
+    completedCount,
+    totalStages: levels.length,
+    rank: rankFromAvg(avg),
+    stageScores,
+  };
+}
+
+async function submitChapterScore({ chapter, totalScore, completedCount, rank, name, stageScores }) {
+  try {
+    if (!chapterTableAvailable) return false;
+    const ch = Math.round(Number(chapter));
+    const sc = Math.round(Number(totalScore));
+    if (!Number.isFinite(ch) || ch < 1 || !Number.isFinite(sc) || sc <= 0) return false;
+    const playerKey = await myKey();
+    if (!playerKey) return false;
+    const finalName = (name || currentDisplayName()).trim().slice(0, 12) || getAutoName();
+    const cleanStages = compactStageScores(stageScores, ch);
+    const payload = {
+      chapter: ch,
+      player_key: playerKey,
+      name: finalName,
+      total_score: sc,
+      completed_count: Math.max(0, Math.round(Number(completedCount) || (cleanStages ? Object.keys(cleanStages).length : 0))),
+      rank: ['S+', 'S', 'A', 'B', 'C', 'D', 'F'].includes(rank) ? rank : 'C',
+      ...(cleanStages ? { stage_scores: cleanStages } : {}),
+    };
+    const res = await fetch(`${chapterRestBase()}?on_conflict=chapter,player_key`, {
+      method: 'POST',
+      headers: restHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify(payload),
+      keepalive: true,
+    });
+    if (!res.ok && res.status === 404) {
+      chapterTableAvailable = false;
+      return false;
+    }
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function syncAllChaptersFromSave(nameOverride = null) {
+  if (!chapterTableAvailable) return;
+  const chapters = [1, 2, 3];
+  const tasks = [];
+  for (const ch of chapters) {
+    const st = computeChapterStatsFromSave(ch);
+    if (st.totalScore > 0 && st.completedCount > 0) {
+      tasks.push(submitChapterScore({
+        chapter: ch,
+        totalScore: st.totalScore,
+        completedCount: st.completedCount,
+        rank: st.rank,
+        name: nameOverride || undefined,
+        stageScores: st.stageScores,
+      }));
+    }
+  }
+  if (tasks.length) await Promise.all(tasks);
+}
+
+function chapterCompetitionPlace(rows, index) {
+  const score = Number(rows[index].total_score);
+  let place = index + 1;
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (Number(rows[i].total_score) !== score) break;
+    place = i + 1;
+  }
+  return place;
+}
+
+async function fetchChapterTop(chapter) {
+  const ch = Math.round(Number(chapter) || 1);
+  const res = await fetch(
+    `${chapterRestBase()}?select=name,total_score,completed_count,rank,player_key,stage_scores&chapter=eq.${ch}&order=total_score.desc,created_at.asc&limit=30`,
+    { headers: restHeaders() },
+  );
+  if (!res.ok) {
+    if (res.status === 404) {
+      chapterTableAvailable = false;
+      const err = new Error('chapter_table_missing');
+      err.code = 'MISSING_TABLE';
+      throw err;
+    }
+    throw new Error(`chapter leaderboard fetch ${res.status}`);
+  }
+  const rows = await res.json();
+  const ranked = rows.map((row, i) => ({ ...row, place: chapterCompetitionPlace(rows, i) }));
+  return ranked.filter((row) => row.place <= 10);
+}
+
+async function fetchMyChapterStanding(chapter) {
+  if (!chapterTableAvailable) return null;
+  const ch = Math.round(Number(chapter) || 1);
+  const playerKey = await myKey();
+  if (!playerKey) return null;
+  const mineRes = await fetch(
+    `${chapterRestBase()}?select=total_score,completed_count,rank,name&chapter=eq.${ch}&player_key=eq.${encodeURIComponent(playerKey)}&limit=1`,
+    { headers: restHeaders() },
+  );
+  if (!mineRes.ok) return null;
+  const mine = await mineRes.json();
+  if (!mine.length) return null;
+  const myScore = Number(mine[0].total_score) || 0;
+  const countRes = await fetch(
+    `${chapterRestBase()}?select=player_key&chapter=eq.${ch}&total_score=gt.${myScore}`,
+    { headers: restHeaders({ Prefer: 'count=exact', Range: '0-0' }) },
+  );
+  const range = countRes.headers.get('content-range') || '';
+  const total = Number(range.split('/')[1]);
+  const ahead = Number.isFinite(total) ? total : 0;
+  return {
+    totalScore: myScore,
+    completedCount: Number(mine[0].completed_count) || 0,
+    rank: mine[0].rank || 'C',
+    name: mine[0].name || currentDisplayName(),
+    position: ahead + 1,
+  };
+}
+
+function isChapterDemoMode() {
+  try { return new URLSearchParams(location.search).get('chapterLbDemo') === '1'; } catch (_) { return false; }
+}
+
+function buildDemoChapterRows(chapter) {
+  const levels = getChapterLevels(chapter);
+  const sampleNames = ['順暢大師', 'Alfred NamN', 'Joni', 'sley', '帶薪俠'];
+  return sampleNames.map((name, idx) => {
+    const stageScores = {};
+    let total = 0;
+    const cleared = idx === 4 ? Math.max(1, levels.length - 1) : levels.length;
+    levels.forEach((lvl, li) => {
+      if (li < cleared) {
+        const sc = 2950 - idx * 120 - (li % 3) * 65;
+        stageScores[String(lvl.id)] = sc;
+        total += sc;
+      }
+    });
+    return {
+      place: idx + 1,
+      name,
+      player_key: `demo-${idx}`,
+      total_score: total,
+      completed_count: cleared,
+      rank: rankFromAvg(total / Math.max(1, cleared)),
+      stage_scores: stageScores,
+    };
+  });
+}
+
+function renderChapterStagesPanel(chapter, stageScores, rowRank, rowTotal) {
+  const panel = el('div', 'lb-bd-panel hidden');
+  const levels = getChapterLevels(chapter);
+  for (const rawLvl of levels) {
+    const lvl = localizeLevel(rawLvl);
+    const sc = stageScores && Number.isFinite(Number(stageScores[String(rawLvl.id)]))
+      ? Math.round(Number(stageScores[String(rawLvl.id)]))
+      : null;
+    const r = el('div', 'lb-bd-row');
+    const stageLabel = `${lvl.storyMood || '🚽'} ${lvl.title || lvl.chapter || `#${rawLvl.id}`}`;
+    r.appendChild(el('span', 'lb-bd-label', stageLabel));
+    r.appendChild(
+      el(
+        'span',
+        `lb-bd-pts${sc == null ? ' lb-bd-stage-unplayed' : ''}`,
+        sc != null ? t('lb.scorePts', { score: sc.toLocaleString() }) : t('lb.stageUnplayed'),
+      ),
+    );
+    panel.appendChild(r);
+  }
+  const totalRow = el('div', 'lb-bd-row lb-bd-total');
+  totalRow.appendChild(el('span', 'lb-bd-label', t('lb.chapterTotalRow') + (rowRank ? ` · ${rowRank}` : '')));
+  totalRow.appendChild(el('span', 'lb-bd-pts', t('lb.scorePts', { score: Number(rowTotal || 0).toLocaleString() })));
+  panel.appendChild(totalRow);
+  return panel;
+}
+
+function updateModalTitle() {
+  const titleEl = document.querySelector('#leaderboard-modal .titles-head h2');
+  if (!titleEl) return;
+  titleEl.textContent = activeScope === 'chapter' ? t('lb.titleChapter') : t('lb.title');
+}
+
+function appendScopeTabs(body) {
+  const scopeWrap = el('div', 'lb-scope-tabs');
+  for (const [scopeKey, labelKey] of [['daily', 'lb.scopeDaily'], ['chapter', 'lb.scopeChapter']]) {
+    const btn = el('button', `lb-scope-tab${activeScope === scopeKey ? ' active' : ''}`, t(labelKey));
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      if (activeScope === scopeKey) return;
+      activeScope = scopeKey;
+      renderLeaderboard();
+    });
+    scopeWrap.appendChild(btn);
+  }
+  body.appendChild(scopeWrap);
+}
+
+function appendNameEditor(body, listWrap) {
+  const usingAutoName = !hasCustomName();
+  const activeName = currentDisplayName();
+  const nameWrap = el('div', 'lb-name-editor');
+  if (usingAutoName) {
+    nameWrap.appendChild(el('div', 'lb-name-label', t('lb.renameHintNamed', { name: activeName })));
+  }
+  const input = el('input', 'lb-name-input');
+  input.id = 'lb-name-input';
+  input.type = 'text';
+  input.maxLength = 12;
+  input.placeholder = t('lb.namePlaceholder');
+  input.value = usingAutoName ? '' : activeName;
+  const saveBtn = el('button', 'lb-name-save', t('lb.saveName'));
+  saveBtn.type = 'button';
+  saveBtn.addEventListener('click', async () => {
+    const name = input.value.trim().slice(0, 12);
+    if (!name) return;
+    window.dispatchEvent(new CustomEvent('wp-set-player-name', { detail: { name } }));
+    saveBtn.textContent = t('lb.saved');
+    const todayStanding = await fetchMyStanding(hktTodayString(0)).catch(() => null);
+    if (todayStanding) {
+      await submitDaily({ day: hktTodayString(0), score: todayStanding.score, rank: todayStanding.rank || 'F', name });
+    }
+    await syncAllChaptersFromSave(name).catch(() => {});
+    setTimeout(renderLeaderboard, 400);
+  });
+  nameWrap.appendChild(input);
+  nameWrap.appendChild(saveBtn);
+  if (usingAutoName) {
+    body.insertBefore(nameWrap, listWrap);
+  } else {
+    body.appendChild(nameWrap);
+  }
+  if (focusNameOnOpen) {
+    focusNameOnOpen = false;
+    setTimeout(() => input.focus(), 60);
+  }
+}
+
+async function renderChapterLeaderboard(body) {
+  const chTabs = el('div', 'lb-tabs lb-chapter-tabs');
+  for (const ch of [1, 2, 3]) {
+    const btn = el('button', `lb-tab lb-chapter-tab${activeChapter === ch ? ' active' : ''}`, t(`lb.chapterTab${ch}`));
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      activeChapter = ch;
+      renderLeaderboard();
+    });
+    chTabs.appendChild(btn);
+  }
+  body.appendChild(chTabs);
+
+  const levels = getChapterLevels(activeChapter);
+  body.appendChild(
+    el('div', 'lb-day-label', t('lb.chapterLine', { title: getChapterTitle(activeChapter), total: levels.length })),
+  );
+
+  const listWrap = el('div', 'lb-list');
+  listWrap.appendChild(el('div', 'lb-loading', t('lb.loading')));
+  body.appendChild(listWrap);
+
+  const demoMode = isChapterDemoMode();
+  if (!demoMode && !chaptersSyncedThisSession && chapterTableAvailable) {
+    chaptersSyncedThisSession = true;
+    await syncAllChaptersFromSave().catch(() => {});
+  }
+
+  try {
+    let rows;
+    let standing = null;
+    const key = await myKey();
+    if (demoMode) {
+      rows = buildDemoChapterRows(activeChapter);
+    } else {
+      [rows, standing] = await Promise.all([
+        fetchChapterTop(activeChapter),
+        fetchMyChapterStanding(activeChapter).catch(() => null),
+      ]);
+    }
+    listWrap.textContent = '';
+    if (!rows.length) {
+      listWrap.appendChild(el('div', 'lb-empty', t('lb.emptyChapter')));
+    } else {
+      const hasAnyStages = rows.some((r) => r.stage_scores && Object.keys(r.stage_scores).length > 0);
+      if (hasAnyStages) {
+        listWrap.appendChild(el('div', 'lb-bd-hint', t('lb.tapStageHint')));
+      }
+      let openPanel = null;
+      let openLine = null;
+      rows.forEach((row, i) => {
+        const hasStages = Boolean(row.stage_scores && Object.keys(row.stage_scores).length > 0);
+        const item = el('div', 'lb-item');
+        const line = el(
+          hasStages ? 'button' : 'div',
+          `lb-row${row.player_key === key ? ' lb-row-me' : ''}${hasStages ? ' lb-row-expandable' : ''}`,
+        );
+        const place = Number(row.place) || i + 1;
+        const displayName = row.name || tr('無名大師');
+        if (hasStages) {
+          line.type = 'button';
+          line.setAttribute('aria-expanded', 'false');
+          line.setAttribute('aria-label', t('lb.stageToggleAria', { name: displayName }));
+        }
+        line.appendChild(el('span', 'lb-pos', MEDALS[place - 1] || `${place}`));
+        const nameWrap = el('span', 'lb-name-col');
+        nameWrap.appendChild(el('span', 'lb-name', displayName));
+        const doneN = Number(row.completed_count) || (row.stage_scores ? Object.keys(row.stage_scores).length : 0);
+        if (doneN > 0) {
+          nameWrap.appendChild(
+            el('span', 'lb-stage-prog', t('lb.stageProgressBadge', { done: doneN, total: levels.length })),
+          );
+        }
+        line.appendChild(nameWrap);
+        line.appendChild(el('span', 'lb-score', t('lb.scorePts', { score: Number(row.total_score).toLocaleString() })));
+        if (hasStages) {
+          line.appendChild(el('span', 'lb-chevron', '▾'));
+        }
+        item.appendChild(line);
+        if (hasStages) {
+          const panel = renderChapterStagesPanel(activeChapter, row.stage_scores, row.rank, row.total_score);
+          item.appendChild(panel);
+          line.addEventListener('click', () => {
+            const willOpen = panel.classList.contains('hidden');
+            if (openPanel && openPanel !== panel) {
+              openPanel.classList.add('hidden');
+              openLine?.classList.remove('is-open');
+              openLine?.setAttribute('aria-expanded', 'false');
+            }
+            panel.classList.toggle('hidden', !willOpen);
+            line.classList.toggle('is-open', willOpen);
+            line.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            openPanel = willOpen ? panel : null;
+            openLine = willOpen ? line : null;
+          });
+        }
+        listWrap.appendChild(item);
+      });
+    }
+    if (standing) {
+      body.appendChild(
+        el(
+          'div',
+          'lb-my-standing',
+          t('lb.chapterMyStanding', {
+            score: standing.totalScore.toLocaleString(),
+            done: standing.completedCount,
+            total: levels.length,
+            pos: standing.position,
+          }),
+        ),
+      );
+    } else if (!demoMode) {
+      body.appendChild(el('div', 'lb-my-standing', t('lb.chapterNotOnBoard')));
+    }
+    appendNameEditor(body, listWrap);
+  } catch (err) {
+    listWrap.textContent = '';
+    const msgKey = err?.code === 'MISSING_TABLE' ? 'lb.chapterUnavailable' : 'lb.loadFail';
+    listWrap.appendChild(el('div', 'lb-empty', t(msgKey)));
+  }
+}
+
 async function renderLeaderboard() {
   const body = document.getElementById('leaderboard-body');
   if (!body) return;
   body.textContent = '';
-  const day = activeTab === 'today' ? hktTodayString(0) : hktTodayString(-1);
+  updateModalTitle();
+  appendScopeTabs(body);
 
+  if (activeScope === 'chapter') {
+    await renderChapterLeaderboard(body);
+    return;
+  }
+
+  const day = activeTab === 'today' ? hktTodayString(0) : hktTodayString(-1);
   const tabs = el('div', 'lb-tabs');
   for (const [key, labelKey] of [['today', 'lb.today'], ['yesterday', 'lb.yesterday']]) {
     const btn = el('button', `lb-tab${activeTab === key ? ' active' : ''}`, t(labelKey));
@@ -448,42 +885,7 @@ async function renderLeaderboard() {
     } else if (activeTab === 'today') {
       body.appendChild(el('div', 'lb-my-standing', t('lb.notOnBoard')));
     }
-    const usingAutoName = !hasCustomName();
-    const activeName = currentDisplayName();
-    const nameWrap = el('div', 'lb-name-editor');
-    if (usingAutoName) {
-      nameWrap.appendChild(el('div', 'lb-name-label', t('lb.renameHintNamed', { name: activeName })));
-    }
-    const input = el('input', 'lb-name-input');
-    input.id = 'lb-name-input';
-    input.type = 'text';
-    input.maxLength = 12;
-    input.placeholder = t('lb.namePlaceholder');
-    input.value = usingAutoName ? '' : activeName;
-    const saveBtn = el('button', 'lb-name-save', t('lb.saveName'));
-    saveBtn.type = 'button';
-    saveBtn.addEventListener('click', async () => {
-      const name = input.value.trim().slice(0, 12);
-      if (!name) return;
-      window.dispatchEvent(new CustomEvent('wp-set-player-name', { detail: { name } }));
-      saveBtn.textContent = t('lb.saved');
-      const todayStanding = await fetchMyStanding(hktTodayString(0)).catch(() => null);
-      if (todayStanding) {
-        await submitDaily({ day: hktTodayString(0), score: todayStanding.score, rank: todayStanding.rank || 'F', name });
-      }
-      setTimeout(renderLeaderboard, 400);
-    });
-    nameWrap.appendChild(input);
-    nameWrap.appendChild(saveBtn);
-    if (usingAutoName) {
-      body.insertBefore(nameWrap, listWrap);
-    } else {
-      body.appendChild(nameWrap);
-    }
-    if (focusNameOnOpen) {
-      focusNameOnOpen = false;
-      setTimeout(() => input.focus(), 60);
-    }
+    appendNameEditor(body, listWrap);
   } catch (_) {
     listWrap.textContent = '';
     listWrap.appendChild(el('div', 'lb-empty', t('lb.loadFail')));
@@ -495,10 +897,22 @@ let focusNameOnOpen = false;
 function openLeaderboard(opts = {}) {
   const modal = document.getElementById('leaderboard-modal');
   if (!modal) return;
-  activeTab = 'today';
-  focusNameOnOpen = Boolean(opts.focusName);
+  if (opts?.scope === 'chapter') {
+    activeScope = 'chapter';
+    if (Number.isInteger(opts.chapter) && opts.chapter >= 1 && opts.chapter <= 3) {
+      activeChapter = opts.chapter;
+    }
+  } else {
+    activeScope = 'daily';
+    activeTab = 'today';
+  }
+  focusNameOnOpen = Boolean(opts?.focusName);
   modal.classList.remove('hidden');
   renderLeaderboard();
+}
+
+function openChapterLeaderboard(chapter = 1) {
+  openLeaderboard({ scope: 'chapter', chapter: Number(chapter) || 1 });
 }
 
 function closeLeaderboard() {
@@ -506,7 +920,7 @@ function closeLeaderboard() {
 }
 
 function initLeaderboard() {
-  document.getElementById('open-leaderboard-btn')?.addEventListener('click', openLeaderboard);
+  document.getElementById('open-leaderboard-btn')?.addEventListener('click', () => openLeaderboard({ scope: 'daily' }));
   document.getElementById('close-leaderboard-btn')?.addEventListener('click', closeLeaderboard);
   document.getElementById('leaderboard-modal')?.addEventListener('click', (e) => {
     if (e.target.id === 'leaderboard-modal') closeLeaderboard();
@@ -514,7 +928,10 @@ function initLeaderboard() {
   window.__wpLeaderboard = {
     submitDaily,
     fetchMyStanding,
+    submitChapterScore,
+    syncAllChaptersFromSave,
     open: openLeaderboard,
+    openChapter: openChapterLeaderboard,
     todayKey: () => hktTodayString(0),
     getDisplayName: currentDisplayName,
     hasCustomName,
