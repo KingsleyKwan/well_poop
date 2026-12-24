@@ -1,4 +1,4 @@
-import { t, tr, getLocale, onLocaleChange, localizeLevel } from './i18n.js?v=20261224v1140b1';
+import { t, tr, getLocale, onLocaleChange, localizeLevel } from './i18n.js?v=20261225v1140';
 /**
  * Well Poop (順暢大師) - 每日挑戰＆故事各章高分排行榜 (Daily & Chapter Leaderboards)
  * - Daily Challenge Top 10 (Supabase `well_poop_daily_leaderboard`, §7)
@@ -8,7 +8,7 @@ import { t, tr, getLocale, onLocaleChange, localizeLevel } from './i18n.js?v=202
  */
 
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { CAMPAIGN_LEVELS } from './levels.js?v=20261224v1140b1';
+import { CAMPAIGN_LEVELS } from './levels.js?v=20261225v1140';
 
 const VOTER_ID_KEY = 'well_poop_poll_voter_id';
 const AUTH_STORAGE_KEY = 'well_poop_supabase_auth';
