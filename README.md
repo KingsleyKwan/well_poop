@@ -15,8 +15,8 @@
 
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.14.0`** | 2026-12-25 | 故事模式「每章高分排行榜 Top 10」正式上線（第一章／第二章／第三章各自總分排名、展開睇各關分數、舊進度自動補傳，粵／日／英三語） |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.14.1-beta.1`** | 2026-12-25 | 新增開機 3.5 秒靜默自動補傳故事各章成績上 Top 10（附本機簽章去重，零多餘請求） |
+| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.14.1`** | 2026-12-25 | 故事模式每章 Top 10 新增開機 3.5 秒靜默自動補傳（舊玩家一開機即自動同步上榜，附簽章去重零多餘請求） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.14.1`** | 2026-12-25 | 與正式版同步（開機靜默自動補傳故事各章排行榜成績） |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
