@@ -1,4 +1,4 @@
-import { t, tr, getLocale, onLocaleChange, localizeLevel } from './i18n.js?v=20261225v1140';
+import { t, tr, getLocale, onLocaleChange, localizeLevel } from './i18n.js?v=20261225v1141b1';
 /**
  * Well Poop (順暢大師) - 每日挑戰＆故事各章高分排行榜 (Daily & Chapter Leaderboards)
  * - Daily Challenge Top 10 (Supabase `well_poop_daily_leaderboard`, §7)
@@ -8,7 +8,7 @@ import { t, tr, getLocale, onLocaleChange, localizeLevel } from './i18n.js?v=202
  */
 
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { CAMPAIGN_LEVELS } from './levels.js?v=20261225v1140';
+import { CAMPAIGN_LEVELS } from './levels.js?v=20261225v1141b1';
 
 const VOTER_ID_KEY = 'well_poop_poll_voter_id';
 const AUTH_STORAGE_KEY = 'well_poop_supabase_auth';
@@ -456,24 +456,40 @@ async function submitChapterScore({ chapter, totalScore, completedCount, rank, n
   }
 }
 
-async function syncAllChaptersFromSave(nameOverride = null) {
-  if (!chapterTableAvailable) return;
+const CHAPTER_SYNC_SIG_KEY = 'well_poop_chapter_sync_sig_v1';
+
+async function syncAllChaptersFromSave(nameOverride = null, { onlyIfChanged = false } = {}) {
+  if (!chapterTableAvailable) return false;
   const chapters = [1, 2, 3];
-  const tasks = [];
+  const cleared = [];
   for (const ch of chapters) {
     const st = computeChapterStatsFromSave(ch);
-    if (st.totalScore > 0 && st.completedCount > 0) {
-      tasks.push(submitChapterScore({
-        chapter: ch,
-        totalScore: st.totalScore,
-        completedCount: st.completedCount,
-        rank: st.rank,
-        name: nameOverride || undefined,
-        stageScores: st.stageScores,
-      }));
-    }
+    if (st.totalScore > 0 && st.completedCount > 0) cleared.push(st);
   }
-  if (tasks.length) await Promise.all(tasks);
+  if (!cleared.length) return false;
+  const effectiveName = (nameOverride || currentDisplayName()).trim().slice(0, 12) || getAutoName();
+  const sig = `${effectiveName}|${cleared.map((s) => `${s.chapter}:${s.totalScore}:${s.completedCount}`).join(',')}`;
+  if (onlyIfChanged) {
+    try {
+      if (localStorage.getItem(CHAPTER_SYNC_SIG_KEY) === sig) return false;
+    } catch (_) {}
+  }
+  const results = await Promise.all(
+    cleared.map((st) => submitChapterScore({
+      chapter: st.chapter,
+      totalScore: st.totalScore,
+      completedCount: st.completedCount,
+      rank: st.rank,
+      name: effectiveName,
+      stageScores: st.stageScores,
+    })),
+  );
+  if (results.length && results.every(Boolean)) {
+    chaptersSyncedThisSession = true;
+    try { localStorage.setItem(CHAPTER_SYNC_SIG_KEY, sig); } catch (_) {}
+    return true;
+  }
+  return false;
 }
 
 function chapterCompetitionPlace(rows, index) {
@@ -942,6 +958,11 @@ function initLeaderboard() {
       if (modal && !modal.classList.contains('hidden')) renderLeaderboard();
     });
   } catch (_) {}
+  // Silently backfill existing players' cleared Story chapters onto the Chapter Top 10 board
+  // shortly after boot (deduped by localStorage signature so repeat visits make zero requests).
+  setTimeout(() => {
+    syncAllChaptersFromSave(null, { onlyIfChanged: true }).catch(() => {});
+  }, 3500);
 }
 
 if (document.readyState === 'loading') {

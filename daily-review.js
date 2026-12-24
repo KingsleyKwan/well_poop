@@ -1,15 +1,15 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261225v1140';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261225v1140';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261225v1141b1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261225v1141b1';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261225v1140';
-import { getPollWeek } from './poll.js?v=20261225v1140';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261225v1141b1';
+import { getPollWeek } from './poll.js?v=20261225v1141b1';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261225v1140';
+} from './trivia.js?v=20261225v1141b1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
