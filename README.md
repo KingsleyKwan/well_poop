@@ -15,8 +15,8 @@
 
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.14.2`** | 2026-12-26 | 主頁標題下方左側新增「開📺」掣，隨時免重載重溫今日「📺 屎屎電視台」每日回顧（粵／日／英三語） |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.14.3-beta.1`** | 2026-12-26 | 修正電視台大數字自動縮放（4/5/6+ 位數唔會裁切）＋固定主播位置（兩行字幕唔再推高主播） |
+| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.14.3`** | 2026-12-26 | 修正「📺 屎屎電視台」大數字自動縮放（4/5/6+ 位數唔會裁切）＋固定主播位置（兩行字幕唔再推高主播） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.14.3`** | 2026-12-26 | 與正式版同步（修正電視台大數字裁切＋固定主播位置） |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
