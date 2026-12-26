@@ -4513,6 +4513,8 @@ html[lang="ja"] .hud-title {
 .tv-stat-number {
   flex: 1;
   display: flex; align-items: center; justify-content: center;
+  padding: 0 4% 6%;
+  overflow: hidden;
   font-weight: 900;
   line-height: 0.9;
   color: #FBBF24;
@@ -4520,7 +4522,11 @@ html[lang="ja"] .hud-title {
   text-shadow: 0 6px 0 rgba(0,0,0,0.35), 0 0 26px rgba(251,191,36,0.35);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  font-size: 62cqh;
+  font-size: 56cqh;
+}
+.tv-stat-val {
+  display: inline-block;
+  line-height: 0.95;
 }
 .tv-stat-anchor {
   position: absolute;
@@ -4546,8 +4552,9 @@ html[lang="ja"] .hud-title {
 .tv-anchor-col {
   position: absolute;
   left: 2%;
-  bottom: 12%;
+  top: 12cqh;
   width: 38%;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4555,8 +4562,7 @@ html[lang="ja"] .hud-title {
 .tv-anchor-art { width: 100%; height: auto; display: block; }
 .tv-desk {
   width: 118%;
-  height: 16%;
-  min-height: 14px;
+  height: clamp(12px, 5.5cqh, 16px);
   margin-top: -6%;
   background: linear-gradient(180deg, #B45309, #78350F);
   border-radius: 6px 6px 3px 3px;
@@ -4572,7 +4578,7 @@ html[lang="ja"] .hud-title {
 }
 .tv-caption {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   margin: 0 3% 2%;
   background: rgba(15, 23, 42, 0.88);
   border: 2px solid #FBBF24;
@@ -4583,6 +4589,8 @@ html[lang="ja"] .hud-title {
 .tv-caption-main { font-size: clamp(12px, 4.8cqh, 17px); font-weight: 800; line-height: 1.35; }
 .tv-caption-sub { font-size: clamp(9px, 3.4cqh, 12px); color: #FDE68A; margin-top: 2px; font-weight: 700; }
 .tv-ticker {
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 8px;

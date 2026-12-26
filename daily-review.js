@@ -1,15 +1,15 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261226v1142';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261226v1142';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261226v1143b1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261226v1143b1';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261226v1142';
-import { getPollWeek } from './poll.js?v=20261226v1142';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261226v1143b1';
+import { getPollWeek } from './poll.js?v=20261226v1143b1';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261226v1142';
+} from './trivia.js?v=20261226v1143b1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
@@ -702,50 +702,89 @@ class DailyReviewTV {
   }
 
   renderBigStat({ label, value, day, failed }) {
-    // Full-screen number: fills the TV glass.
+    // Full-screen number: fills the TV glass without clipping regardless of digit count.
     const n = el('div', 'tv-stat-screen');
     const head = el('div', 'tv-stat-head');
     head.appendChild(el('div', 'tv-stat-label', label));
     head.appendChild(el('div', 'tv-stat-day', '📅 ' + day));
     n.appendChild(head);
-    const num = el('div', 'tv-stat-number', failed ? '—' : '0');
+    const endVal = Math.max(0, Number(value) || 0);
+    const finalText = failed ? '—' : String(endVal);
+    const fitTemplate = failed ? '—' : finalText.replace(/\d/g, '8');
+    const num = el('div', 'tv-stat-number');
+    const valSpan = el('span', 'tv-stat-val', failed ? '—' : '0');
+    num.appendChild(valSpan);
     n.appendChild(num);
     const mini = el('div', 'tv-stat-anchor');
     mini.innerHTML = drawAnchorSvg(this.data.anchor);
     n.appendChild(mini);
     this.setGlass(n, 'stat');
-    if (!failed) this.animateCount(num, value);
-    requestAnimationFrame(() => this.fitNumber(num));
-  }
 
-  fitNumber(node) {
-    const box = node.parentElement;
-    if (!box) return;
-    const target = Math.max(40, Math.floor(box.clientHeight * 0.6));
-    node.style.fontSize = target + 'px';
-    const maxW = box.clientWidth * 0.9;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    let size = target;
-    let guard = 0;
-    while (range.getBoundingClientRect().width > maxW && size > 24 && guard < 60) {
-      size = Math.floor(size * 0.92);
-      node.style.fontSize = size + 'px';
-      guard += 1;
+    const refit = () => {
+      if (!n.isConnected) {
+        window.removeEventListener('resize', refit);
+        return;
+      }
+      this.fitNumber(num, valSpan, fitTemplate);
+    };
+    window.addEventListener('resize', refit);
+    refit();
+    requestAnimationFrame(() => {
+      refit();
+      if (!failed) this.animateCount(valSpan, endVal, refit);
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(refit).catch(() => {});
     }
   }
 
-  animateCount(node, target) {
+  fitNumber(node, valSpan, targetText) {
+    const box = node.parentElement;
+    if (!box || !valSpan) return;
+    const head = box.querySelector('.tv-stat-head');
+    const headH = head ? head.offsetHeight : 0;
+    const boxW = box.clientWidth;
+    const boxH = box.clientHeight;
+    if (!boxW || !boxH) return;
+
+    const maxW = Math.max(80, Math.floor(boxW * 0.84));
+    const availH = Math.max(40, Math.floor((boxH - headH) * 0.72));
+    let size = Math.max(18, Math.min(availH, Math.floor(boxH * 0.56)));
+
+    const prevText = valSpan.textContent;
+    if (targetText != null) valSpan.textContent = String(targetText);
+    node.style.fontSize = size + 'px';
+
+    // Measure untransformed layout width (offsetWidth ignores tvPop transform scale).
+    const measuredW = valSpan.offsetWidth;
+    if (measuredW > maxW) {
+      size = Math.max(14, Math.floor(size * (maxW / measuredW) * 0.97));
+      node.style.fontSize = size + 'px';
+    }
+    let guard = 0;
+    while (valSpan.offsetWidth > maxW && size > 14 && guard < 40) {
+      size = Math.max(14, size - 2);
+      node.style.fontSize = size + 'px';
+      guard += 1;
+    }
+    if (targetText != null) valSpan.textContent = prevText;
+  }
+
+  animateCount(node, target, onDone) {
     if (!node) return;
     const end = Math.max(0, Number(target) || 0);
     const start = performance.now();
     const dur = 900;
     const tick = (now) => {
+      if (!node.isConnected) return;
       const p = Math.min(1, (now - start) / dur);
       const eased = 1 - Math.pow(1 - p, 3);
       node.textContent = String(Math.round(end * eased));
       if (p < 1) requestAnimationFrame(tick);
-      else node.textContent = String(end);
+      else {
+        node.textContent = String(end);
+        if (typeof onDone === 'function') onDone();
+      }
     };
     requestAnimationFrame(tick);
   }
