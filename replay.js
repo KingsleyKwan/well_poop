@@ -1,5 +1,5 @@
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge } from './levels.js?v=20261225v1141';
+import { getDailyChallenge } from './levels.js?v=20261226v1142b1';
 
 /**
  * Daily-challenge first-place replay (local-first).

@@ -1,15 +1,15 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261225v1141';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261225v1141';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261226v1142b1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261226v1142b1';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261225v1141';
-import { getPollWeek } from './poll.js?v=20261225v1141';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261226v1142b1';
+import { getPollWeek } from './poll.js?v=20261226v1142b1';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261225v1141';
+} from './trivia.js?v=20261226v1142b1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
@@ -285,6 +285,9 @@ class DailyReviewTV {
     this.includeFriday = false;
     this.steps = [];
     this._onKey = null;
+    this._clickBound = false;
+    this._localeBound = false;
+    this._openGen = 0;
     this._powered = false;
     this.state = 'closed'; // closed | power | on | off
   }
@@ -307,6 +310,39 @@ class DailyReviewTV {
     this.hint = hint;
     this.glass = set.querySelector('.tv-glass');
     this.setEl = set;
+  }
+
+  ensureBound() {
+    if (!this._clickBound) {
+      this._clickBound = true;
+      this.root.addEventListener('click', () => this.advance());
+    }
+    if (!this._onKey) {
+      this._onKey = (e) => {
+        if (this.root.classList.contains('hidden')) return;
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          this.advance();
+        }
+        if (e.key === 'Escape') this.finish();
+      };
+    }
+    window.removeEventListener('keydown', this._onKey);
+    window.addEventListener('keydown', this._onKey);
+
+    if (!this._localeBound) {
+      this._localeBound = true;
+      try {
+        onLocaleChange(() => {
+          if (this.root.classList.contains('hidden')) return;
+          if (this.state === 'closed') { this.renderClosedTv(); return; }
+          if (this.data) {
+            this.buildSteps();
+            this.showStep(Math.min(this.step, this.steps.length - 1));
+          }
+        });
+      } catch (_) {}
+    }
   }
 
   setGlass(node, mode) {
@@ -333,6 +369,7 @@ class DailyReviewTV {
     if (!force && isBlockedAutoOpenContext()) return;
     if (!force && alreadySeenToday(today)) return;
 
+    this._openGen += 1;
     this.includeFriday = isFridayHkt() || forceFriday();
     const stepQ = startStepFromQuery();
     const jumpPowered = qs().has('tvStep') || qs().get('tvOn') === '1';
@@ -342,15 +379,7 @@ class DailyReviewTV {
     this.renderClosedTv();
 
     this.dataPromise = this.loadData();
-    this.root.addEventListener('click', () => this.advance());
-    this._onKey = (e) => {
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        this.advance();
-      }
-      if (e.key === 'Escape') this.finish();
-    };
-    window.addEventListener('keydown', this._onKey);
+    this.ensureBound();
 
     // Preview / screenshot: ?tvStep=N jumps to powered beat N (0=power-on).
     if (jumpPowered) {
@@ -359,17 +388,60 @@ class DailyReviewTV {
       this._powered = true;
       this.showStep(this.step);
     }
+  }
 
+  async openManual({ autoPower = true } = {}) {
+    if (!this.root || !this.root.querySelector('.tv-stage')) return;
+    if (!this.root.classList.contains('hidden')) return;
+    try { document.activeElement?.blur?.(); } catch (_) {}
+
+    const gen = ++this._openGen;
+    this.busy = false;
+    this.step = 0;
+    this._powered = false;
+    this._replayComputed = null;
+    this.steps = [];
+    this.root.removeAttribute('data-tv-step');
+
+    const today = hktDateString(0);
+    this.includeFriday = isFridayHkt() || forceFriday();
+    this.root.classList.remove('hidden');
+    this.buildShell();
+    this.ensureBound();
+
+    if (!this.data || this.data.today !== today) {
+      this.data = null;
+      this.dataPromise = this.loadData();
+    } else {
+      try {
+        const freshTrivia = pickTriviaForTv();
+        if (freshTrivia) this.data.triviaItem = freshTrivia;
+      } catch (_) {}
+      this.dataPromise = Promise.resolve(this.data);
+    }
+
+    if (!autoPower) {
+      this.renderClosedTv();
+      return;
+    }
+
+    // Power on immediately while fetching data in parallel so the 900ms CRT warm-up hides latency.
+    this.busy = true;
+    this._powered = true;
+    this.root.setAttribute('data-tv-step', 'power');
+    this.renderPowerOn();
     try {
-      onLocaleChange(() => {
-        if (this.root.classList.contains('hidden')) return;
-        if (this.state === 'closed') { this.renderClosedTv(); return; }
-        if (this.data) {
-          this.buildSteps();
-          this.showStep(Math.min(this.step, this.steps.length - 1));
-        }
-      });
-    } catch (_) {}
+      await Promise.all([
+        this.dataPromise,
+        new Promise((r) => setTimeout(r, 900)),
+      ]);
+      if (gen !== this._openGen || this.root.classList.contains('hidden')) return;
+      this.buildSteps();
+      this.step = 1;
+      this.showStep(1);
+    } finally {
+      if (gen === this._openGen) this.busy = false;
+    }
   }
 
   async loadData() {
@@ -1305,16 +1377,18 @@ class DailyReviewTV {
 
   async advance() {
     if (this.busy) return;
+    const gen = this._openGen;
     this.busy = true;
     try {
       if (!this.data) await this.dataPromise;
+      if (gen !== this._openGen || this.root.classList.contains('hidden')) return;
       if (!this.steps.length) this.buildSteps();
 
       if (this.state === 'closed') {
         this._powered = true;
         this.showStep(0);
         await new Promise((r) => setTimeout(r, 900));
-        if (this.root.classList.contains('hidden')) return;
+        if (gen !== this._openGen || this.root.classList.contains('hidden')) return;
         if (this.step === 0) {
           this.step = 1;
           this.showStep(1);
@@ -1329,7 +1403,7 @@ class DailyReviewTV {
       }
       this.showStep(this.step);
     } finally {
-      this.busy = false;
+      if (gen === this._openGen) this.busy = false;
     }
   }
 
@@ -1351,9 +1425,12 @@ class DailyReviewTV {
   }
 
   finish() {
+    this._openGen += 1;
+    this.busy = false;
     try { this.restoreReplayCanvas(); } catch (_) {}
     markSeen(hktDateString(0));
     this.root.classList.add('hidden');
+    this.root.removeAttribute('data-tv-step');
     if (this._onKey) window.removeEventListener('keydown', this._onKey);
     this.root.setAttribute('data-tv-on', '0');
     // restoreReplayCanvas hides the menu so it stays behind the TV.
@@ -1372,6 +1449,7 @@ class DailyReviewTV {
 async function bootDailyReview() {
   const tv = new DailyReviewTV();
   window.__wpDailyReview = {
+    openNow: (opts) => tv.openManual(opts),
     open: () => {
       try { localStorage.removeItem(SEEN_KEY); } catch (_) {}
       const u = new URL(location.href);
@@ -1385,6 +1463,11 @@ async function bootDailyReview() {
       location.href = u.toString();
     },
   };
+  const openTvBtn = document.getElementById('open-tv-btn');
+  if (openTvBtn && !openTvBtn.dataset.tvBound) {
+    openTvBtn.dataset.tvBound = '1';
+    openTvBtn.addEventListener('click', () => tv.openManual({ autoPower: true }));
+  }
   await tv.maybeStart();
 }
 
