@@ -1,15 +1,16 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261227v1144';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261227v1144';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261227v1145b1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261227v1145b1';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261227v1144';
-import { getPollWeek } from './poll.js?v=20261227v1144';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261227v1145b1';
+import { getPollWeek } from './poll.js?v=20261227v1145b1';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261227v1144';
+} from './trivia.js?v=20261227v1145b1';
+import { pickDailySpotlight } from './daily-spotlight.js?v=20261227v1145b1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
@@ -476,6 +477,8 @@ class DailyReviewTV {
 
     const daily = getDailyChallenge();
     const forced = qs().get('tvAnchor');
+    const spotlightDate = /^\d{4}-\d{2}-\d{2}$/.test(qs().get('tvDate') || '') ? qs().get('tvDate') : today;
+    const spotlight = pickDailySpotlight(spotlightDate, qs().get('tvSpotlight') || null);
     let triviaItem = null;
     try { triviaItem = pickTriviaForTv(); } catch (_) { triviaItem = null; }
     const replayCheck = this.evaluateReplayAccuracy(board, replay);
@@ -488,6 +491,7 @@ class DailyReviewTV {
       replay,
       replayCheck,
       daily,
+      spotlight,
       triviaItem,
       anchor: ANCHORS.includes(forced) ? forced : pickAnchorForDay(today),
     };
@@ -504,6 +508,7 @@ class DailyReviewTV {
         replayScore: replayCheck.replayScore ?? null,
         diff: replayCheck.diff ?? null,
       },
+      spotlightId: spotlight?.id || null,
       triviaId: triviaItem?.id || null,
     };
     return this.data;
@@ -622,6 +627,9 @@ class DailyReviewTV {
         this.renderAnchorLine(t('tv.todayTopic', { topic: topicLabel }), t('tv.topicSub'));
       },
     });
+    if (d.spotlight) {
+      steps.push({ id: 'spotlight', render: () => this.renderDailySpotlight() });
+    }
     steps.push({ id: 'thanks', render: () => this.renderAnchorLine(t('tv.thanks')) });
     if (d.triviaItem) {
       steps.push({ id: 'triviaAd', render: () => this.renderTriviaAd() });
@@ -1285,6 +1293,28 @@ class DailyReviewTV {
 
   renderAnchorLine(text, sub) {
     this.setGlass(this.studioBeat(this.caption(text, sub)), 'on');
+  }
+
+  renderDailySpotlight() {
+    const sp = this.data?.spotlight;
+    if (!sp) return;
+    const locale = getLocale() || 'zh-HK';
+    const c = sp.copy?.[locale] || sp.copy?.['zh-HK'];
+    if (!c) return;
+    const n = this.studioBeat(this.caption(c.line, c.sub), 'tv-news-spotlight');
+    const board = el('div', 'tv-spotlight-board accent-' + (sp.accent || 'mint'));
+    const head = el('div', 'tv-spot-head');
+    head.appendChild(el('span', 'tv-spot-badge', c.badge));
+    head.appendChild(el('span', 'tv-spot-icon', sp.icon || '💡'));
+    board.appendChild(head);
+    board.appendChild(el('div', 'tv-spot-title', c.title));
+    const pts = el('div', 'tv-spot-points');
+    for (const pt of (c.points || [])) {
+      pts.appendChild(el('div', 'tv-spot-pt', pt));
+    }
+    board.appendChild(pts);
+    n.querySelector('.tv-studio').appendChild(board);
+    this.setGlass(n, 'on');
   }
 
   renderFridayPoll() {

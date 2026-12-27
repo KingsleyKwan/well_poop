@@ -5351,6 +5351,80 @@ html[lang="ja"] .hud-title {
   white-space: nowrap;
 }
 
+/* Daily News Game Spotlight Board (高分技巧 / Bonus / 故事章節 / 凍板每日一講) */
+.tv-spotlight-board {
+  position: absolute;
+  right: 2.5%;
+  top: 3.5%;
+  width: 61%;
+  max-height: 94%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: rgba(255, 253, 246, 0.97);
+  border: 2px solid #21897D;
+  border-radius: 10px;
+  padding: 5px 7px;
+  color: #1C1917;
+  z-index: 3;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+.tv-spotlight-board.accent-gold { border-color: #D97706; background: rgba(255, 251, 235, 0.97); }
+.tv-spotlight-board.accent-purple { border-color: #7C3AED; background: rgba(250, 245, 255, 0.97); }
+.tv-spotlight-board.accent-ice { border-color: #0284C7; background: rgba(240, 249, 255, 0.97); }
+.tv-spotlight-board.accent-caramel { border-color: #9C5A35; background: rgba(254, 248, 242, 0.97); }
+
+.tv-spot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.tv-spot-badge {
+  font-size: clamp(8px, 2.8cqh, 10.5px);
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(135deg, #21897D, #4DC6B6);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.tv-spotlight-board.accent-gold .tv-spot-badge { background: linear-gradient(135deg, #D97706, #F59E0B); }
+.tv-spotlight-board.accent-purple .tv-spot-badge { background: linear-gradient(135deg, #6D28D9, #8B5CF6); }
+.tv-spotlight-board.accent-ice .tv-spot-badge { background: linear-gradient(135deg, #0284C7, #38BDF8); }
+.tv-spotlight-board.accent-caramel .tv-spot-badge { background: linear-gradient(135deg, #9C5A35, #C07A38); }
+
+.tv-spot-icon {
+  font-size: clamp(12px, 4.6cqh, 18px);
+  line-height: 1;
+}
+.tv-spot-title {
+  font-size: clamp(9.5px, 3.7cqh, 13px);
+  font-weight: 900;
+  color: #163330;
+  line-height: 1.24;
+}
+.tv-spot-points {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+}
+.tv-spot-pt {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(33, 137, 125, 0.24);
+  border-radius: 6px;
+  padding: 2.5px 5.5px;
+  font-size: clamp(8px, 2.85cqh, 10.5px);
+  font-weight: 800;
+  color: #334155;
+  line-height: 1.25;
+}
+.tv-spotlight-board.accent-gold .tv-spot-pt { border-color: rgba(217, 119, 6, 0.28); }
+.tv-spotlight-board.accent-purple .tv-spot-pt { border-color: rgba(124, 58, 237, 0.25); }
+.tv-spotlight-board.accent-ice .tv-spot-pt { border-color: rgba(2, 132, 199, 0.25); }
+.tv-spotlight-board.accent-caramel .tv-spot-pt { border-color: rgba(156, 90, 53, 0.25); }
+
 .tv-replay-float .tv-replay-event-overlay {
   position: absolute;
   pointer-events: none;
