@@ -3198,6 +3198,191 @@ html[lang="ja"] .coach-skip-btn {
   line-height: 1.48;
 }
 
+.guide-tap-hint {
+  color: #1F776C;
+  font-weight: 800;
+}
+
+.guide-clickable {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.guide-clickable:hover {
+  box-shadow: 0 3px 10px rgba(33, 137, 125, 0.14);
+}
+
+.guide-clickable:active {
+  transform: scale(0.985);
+}
+
+.guide-bonus-right,
+.guide-egg-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  max-width: 62%;
+}
+
+.guide-egg-right .guide-egg-pts {
+  max-width: none;
+}
+
+.guide-chev {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  color: #7FA8A0;
+}
+
+/* ---- Illustrated Full-Page Guide Detail View ---- */
+.guide-detail-panel {
+  margin-bottom: 10px;
+}
+
+.guide-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.guide-detail-back-btn {
+  border: 1.5px solid #B7E4DA;
+  background: #EDF9F5;
+  color: #165B52;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 900;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.guide-detail-back-btn:active {
+  transform: scale(0.97);
+}
+
+.guide-detail-badge {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #DCF4EE;
+  color: #196B61;
+}
+
+.guide-detail-badge.accent-gold { background: #FEF3C7; color: #92400E; }
+.guide-detail-badge.accent-caramel { background: #F5E6D6; color: #7C3E1D; }
+.guide-detail-badge.accent-purple { background: #EDE9FE; color: #6D28D9; }
+
+.guide-detail-art-wrap {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid #CBEAE2;
+  background: #EEF9F6;
+  box-shadow: 0 4px 12px rgba(26, 77, 70, 0.1);
+  margin-bottom: 10px;
+}
+
+.guide-detail-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 2 / 1;
+}
+
+.guide-detail-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.guide-detail-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: #163330;
+  line-height: 1.25;
+}
+
+.guide-detail-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+
+.guide-detail-box {
+  background: #F6FCFA;
+  border: 1.5px solid #CFECE5;
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+
+.guide-detail-box.tip-box {
+  background: #FFFDF5;
+  border-color: #F3D998;
+}
+
+.guide-detail-box.note-box {
+  background: #FEF8F6;
+  border-color: #F6CFC7;
+}
+
+.guide-detail-box-lbl {
+  font-size: 12px;
+  font-weight: 900;
+  color: #165B52;
+  margin-bottom: 3px;
+}
+
+.guide-detail-box.tip-box .guide-detail-box-lbl {
+  color: #92400E;
+}
+
+.guide-detail-box.note-box .guide-detail-box-lbl {
+  color: #9A3412;
+}
+
+.guide-detail-box-txt {
+  margin: 0;
+  font-size: 12px;
+  color: #374745;
+  line-height: 1.55;
+}
+
+.guide-detail-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.guide-detail-nav-btn {
+  border: 1.5px solid #B7E4DA;
+  background: #FFFFFF;
+  color: #165B52;
+  border-radius: 11px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 900;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.guide-detail-nav-btn:active {
+  transform: scale(0.98);
+}
+
 /* ---- Cloud Account Trigger Button & Status Dot ---- */
 .account-trigger-btn {
   background: #F2FBF8;

@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261227v1144b1" />
+  <link rel="stylesheet" href="./style.css?v=20261227v1144b2" />
 </head>
 <body>
   <main id="app-shell">
@@ -708,103 +708,104 @@
           </div>
 
           <div class="guide-sec-head" data-i18n="guide.score.coreTitle">🔥 五大核心計分＆必拎 Bonus</div>
+          <p class="guide-sec-sub guide-tap-hint" data-i18n="guide.score.tapHint">👆 點擊每一項即可打開專屬圖解攻略</p>
           <div class="guide-bonus-list">
-            <div class="guide-bonus-card accent-gold">
+            <button type="button" class="guide-bonus-card guide-clickable accent-gold" data-guide-detail="core_zero">
               <div class="guide-bonus-top">
                 <span class="guide-bonus-name" data-i18n="guide.score.zeroName">✨ 零水花完美大師獎</span>
-                <span class="guide-pts-pill gold" data-i18n="guide.score.zeroPts">+500</span>
+                <span class="guide-bonus-right"><span class="guide-pts-pill gold" data-i18n="guide.score.zeroPts">+500</span><span class="guide-chev" aria-hidden="true">›</span></span>
               </div>
               <div class="guide-bonus-desc" data-i18n-html="guide.score.zeroDescHtml">全場 <strong>0 次水花濺中</strong>＋<strong>無偷步</strong>＋排出 <strong>≥85%</strong> 即送 <strong>+500</strong>！而且唔濺水先可保住「防濺水花底分（最高 <strong>+600</strong>）」同「100% 速度加分」，係高分第一鐵則！</div>
-            </div>
+            </button>
 
-            <div class="guide-bonus-card accent-mint">
+            <button type="button" class="guide-bonus-card guide-clickable accent-mint" data-guide-detail="core_speed">
               <div class="guide-bonus-top">
                 <span class="guide-bonus-name" data-i18n="guide.score.speedName">⚡ 達標時間＋快過達標 Bonus</span>
-                <span class="guide-pts-pill mint" data-i18n="guide.score.speedPts">+400 ＋ 每 0.01s +1</span>
+                <span class="guide-bonus-right"><span class="guide-pts-pill mint" data-i18n="guide.score.speedPts">+400 ＋ 每 0.01s +1</span><span class="guide-chev" aria-hidden="true">›</span></span>
               </div>
               <div class="guide-bonus-desc" data-i18n-html="guide.score.speedDescHtml">達標時間內完成拎 <strong>+400 底分</strong>；排出 <strong>≥95%</strong> 且快過評分目標，<strong>每快 0.01 秒（10ms）加 +1 分</strong>（快 5 秒就多 <strong>+500</strong>！）。⚠️ 每濺中屁股 1 次會扣 <strong>25% 速度加分</strong>，濺中 4 次即歸零（+0）！</div>
-            </div>
+            </button>
 
-            <div class="guide-bonus-card accent-mint">
+            <button type="button" class="guide-bonus-card guide-clickable accent-mint" data-guide-detail="core_rip">
               <div class="guide-bonus-top">
                 <span class="guide-bonus-name" data-i18n="guide.score.ripName">🏅 跳水壓水花 / 平穩落點 Bonus</span>
-                <span class="guide-pts-pill mint" data-i18n="guide.score.ripPts">最高 +450（第3章 +850）</span>
+                <span class="guide-bonus-right"><span class="guide-pts-pill mint" data-i18n="guide.score.ripPts">最高 +450（第3章 +850）</span><span class="guide-chev" aria-hidden="true">›</span></span>
               </div>
               <div class="guide-bonus-desc" data-i18n-html="guide.score.ripDescHtml"><strong>魚雷尖頭秘技（權重 56%）</strong>：開頭左手先拉窄造出尖頭破水，再拉闊成「前尖後粗」流線型，加上<strong>垂直緩入水</strong>（<code>≥7.6</code> 分即壓水花，水花勁減 70–85%！）。按重量加權（普通屎每截需 <strong>≥24g</strong>、軟屎 ≥8g、羊屎粒 ≥6g，碎剪細粒唔計；控 <strong>48g+ 大截</strong>更享最高 <strong>1.15×</strong> 加成）。德式乾式平台／馬拉松乾坑改計平穩落點分（最高 <strong>+360</strong>，避免抽筋即可拎滿）。</div>
-            </div>
+            </button>
 
-            <div class="guide-bonus-card accent-caramel">
+            <button type="button" class="guide-bonus-card guide-clickable accent-caramel" data-guide-detail="core_vol">
               <div class="guide-bonus-top">
                 <span class="guide-bonus-name" data-i18n="guide.score.volName">💩 排出份量分</span>
-                <span class="guide-pts-pill caramel" data-i18n="guide.score.volPts">最高 +600</span>
+                <span class="guide-bonus-right"><span class="guide-pts-pill caramel" data-i18n="guide.score.volPts">最高 +600</span><span class="guide-chev" aria-hidden="true">›</span></span>
               </div>
               <div class="guide-bonus-desc" data-i18n-html="guide.score.volDescHtml">按排出比例計分，盡量排滿 <strong>100%</strong>（未達 85% 失零水花獎、未達 95% 失速度 Bonus）。</div>
-            </div>
+            </button>
 
-            <div class="guide-bonus-card accent-purple">
+            <button type="button" class="guide-bonus-card guide-clickable accent-purple" data-guide-detail="core_ch3">
               <div class="guide-bonus-top">
                 <span class="guide-bonus-name" data-i18n="guide.score.ch3Name">🦥 第三章無時限關 · 專屬技巧 Bonus</span>
-                <span class="guide-pts-pill purple" data-i18n="guide.score.ch3Pts">最高額外 +300</span>
+                <span class="guide-bonus-right"><span class="guide-pts-pill purple" data-i18n="guide.score.ch3Pts">最高額外 +300</span><span class="guide-chev" aria-hidden="true">›</span></span>
               </div>
               <div class="guide-bonus-desc" data-i18n-html="guide.score.ch3DescHtml">第三章不設時間分，壓水花上限加碼至 <strong>+850</strong>，再送兩項一次性技巧獎：<strong>🏋️ 重量級壓水（+150）</strong>（成功造出至少一條 ≥48g 大截壓水，非羊屎粒）＋ <strong>💎 滿分壓水（+150）</strong>（單次入水達 <code>9.5+</code> 分）！</div>
-            </div>
+            </button>
           </div>
 
           <div class="guide-sec-head" data-i18n="guide.score.eggTitle">🎁 13 種隱藏彩蛋 Bonus 全一覽</div>
           <p class="guide-sec-sub" data-i18n="guide.score.eggSub">隨機觸發奇遇事件即送額外彩蛋分，識得應對可以拎到最高分！</p>
           <div class="guide-egg-list">
-            <div class="guide-egg-row">
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_roach">
               <span class="guide-egg-name" data-i18n="guide.egg.roach">🪳 廁所小強襲擊</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.roachPts">拍死 +128 · 無視 +68 · 拍空 +58</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.roachPts">拍死 +128 · 無視 +68 · 拍空 +58</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_quake">
               <span class="guide-egg-name" data-i18n="guide.egg.quake">🌋 地震＋震前小強走鬼</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.quakePts">拍中+捱震 +128 · 唔拍 +99 · 拍空 +69（單拍 +29）</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.quakePts">拍中+捱震 +128 · 唔拍 +99 · 拍空 +69（單拍 +29）</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_turb">
               <span class="guide-egg-name" data-i18n="guide.egg.turb">✈️ 飛機劇烈氣流</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.turbPts">穩住完局 +99</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.turbPts">穩住完局 +99</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_clog">
               <span class="guide-egg-name" data-i18n="guide.egg.clog">🪠 隨機塞廁所（第一章）</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.clogPts">成功泵通 +95</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.clogPts">成功泵通 +95</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_door">
               <span class="guide-egg-name" data-i18n="guide.egg.door">🚪 有人推門突襲</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.doorPts">快腳頂住 +92 · 被推開 +50</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.doorPts">快腳頂住 +92 · 被推開 +50</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_phone">
               <span class="guide-egg-name" data-i18n="guide.egg.phone">📱 電話滑落救機（期間停腹壓）</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.phonePts">凌空接住 +88 · 跌落地 +44</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.phonePts">凌空接住 +88 · 跌落地 +44</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_enoki">
               <span class="guide-egg-name" data-i18n="guide.egg.enoki">🍄 金菇「聽日見」</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.enokiPts">+88</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.enokiPts">+88</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_dragon">
               <span class="guide-egg-name" data-i18n="guide.egg.dragon">🐉 紅肉火龍果染色</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.dragonPts">+85</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.dragonPts">+85</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_blackout">
               <span class="guide-egg-name" data-i18n="guide.egg.blackout">💡 突然停電摸黑</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.blackoutPts">+78</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.blackoutPts">+78</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_corn">
               <span class="guide-egg-name" data-i18n="guide.egg.corn">🌽 黃金粟米粒</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.cornPts">+77</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.cornPts">+77</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_nowater">
               <span class="guide-egg-name" data-i18n="guide.egg.nowater">🚰 停水無水沖廁</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.nowaterPts">+75</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.nowaterPts">+75</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_nopaper">
               <span class="guide-egg-name" data-i18n="guide.egg.nopaper">🧻 無晒廁紙</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.nopaperPts">+66</span>
-            </div>
-            <div class="guide-egg-row">
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.nopaperPts">+66</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
+            <button type="button" class="guide-egg-row guide-clickable" data-guide-detail="egg_knock">
               <span class="guide-egg-name" data-i18n="guide.egg.knock">🚪 門外敲門催促</span>
-              <span class="guide-egg-pts" data-i18n="guide.egg.knockPts">+66</span>
-            </div>
+              <span class="guide-egg-right"><span class="guide-egg-pts" data-i18n="guide.egg.knockPts">+66</span><span class="guide-chev" aria-hidden="true">›</span></span>
+            </button>
           </div>
 
           <div class="guide-sec-head" data-i18n="guide.score.trapTitle">⚠️ 高手避雷：致命扣分＆凍板秘技</div>
@@ -813,6 +814,43 @@
             <div class="guide-trap-item" data-i18n-html="guide.trap.clogHtml">🪠 <strong>塞喉重罰（第二章／每日／自由／挑戰）</strong>：香蕉單截 <strong>≥58g</strong> 或超長巨蟒 <strong>≥50g</strong> 會卡住存水彎，<strong>每泵一下扣 -400</strong>！記得勤用左手 <strong>✂️ 夾斷</strong>分細截（雪糕、羊屎粒、麻辣唔會塞）。</div>
             <div class="guide-trap-item" data-i18n-html="guide.trap.strainHtml">💦 <strong>水花＆腹壓管理</strong>：水花扣分上限 <strong>-900</strong>；腹壓快到 100% 時手動鬆右手回氣，比硬爆抽筋硬直更快更安全！</div>
             <div class="guide-trap-item" data-i18n-html="guide.trap.coldSeatHtml">❄️ <strong>凍凍廁板秘技</strong>：微凍（60%）／凍（40%）／超凍（20%）喺 <code>START!</code> 後 7 秒線性解凍——趁開頭窄開合直接雕出<strong>魚雷尖頭</strong>壓水花，順勢零水花！（日式 38°C 暖板／蹲廁免疫）</div>
+          </div>
+        </div>
+
+        <!-- Illustrated Full-Page Detail View for Any Core Bonus or Easter Egg -->
+        <div id="guide-panel-detail" class="guide-panel guide-detail-panel hidden" role="region" aria-live="polite">
+          <div class="guide-detail-top">
+            <button id="guide-detail-back" class="guide-detail-back-btn" type="button">← 返回高分技巧</button>
+            <span id="guide-detail-badge" class="guide-detail-badge accent-gold">🔥 五大核心 1/5</span>
+          </div>
+
+          <div class="guide-detail-art-wrap">
+            <canvas id="guide-detail-canvas" class="guide-detail-canvas" width="560" height="280"></canvas>
+          </div>
+
+          <div class="guide-detail-head">
+            <h3 id="guide-detail-title" class="guide-detail-title"></h3>
+            <span id="guide-detail-pts" class="guide-pts-pill gold"></span>
+          </div>
+
+          <div class="guide-detail-sections">
+            <div class="guide-detail-box">
+              <div id="guide-detail-how-lbl" class="guide-detail-box-lbl">🎯 觸發條件與計分方式</div>
+              <p id="guide-detail-how" class="guide-detail-box-txt"></p>
+            </div>
+            <div class="guide-detail-box tip-box">
+              <div id="guide-detail-tip-lbl" class="guide-detail-box-lbl">💡 高手實戰秘技</div>
+              <p id="guide-detail-tip" class="guide-detail-box-txt"></p>
+            </div>
+            <div class="guide-detail-box note-box">
+              <div id="guide-detail-note-lbl" class="guide-detail-box-lbl">📌 關鍵數值 / 避雷位</div>
+              <p id="guide-detail-note" class="guide-detail-box-txt"></p>
+            </div>
+          </div>
+
+          <div class="guide-detail-nav">
+            <button id="guide-detail-prev" class="guide-detail-nav-btn" type="button">◀ 上一項</button>
+            <button id="guide-detail-next" class="guide-detail-nav-btn" type="button">下一項 ▶</button>
           </div>
         </div>
 
@@ -1009,11 +1047,12 @@
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="./stats.js?v=20261227v1144b1"></script>
-  <script type="module" src="./game.js?v=20261227v1144b1"></script>
-  <script type="module" src="./poll.js?v=20261227v1144b1"></script>
-  <script type="module" src="./leaderboard.js?v=20261227v1144b1"></script>
-  <script type="module" src="./trivia.js?v=20261227v1144b1"></script>
-  <script type="module" src="./daily-review.js?v=20261227v1144b1"></script>
+  <script type="module" src="./stats.js?v=20261227v1144b2"></script>
+  <script type="module" src="./game.js?v=20261227v1144b2"></script>
+  <script type="module" src="./poll.js?v=20261227v1144b2"></script>
+  <script type="module" src="./leaderboard.js?v=20261227v1144b2"></script>
+  <script type="module" src="./trivia.js?v=20261227v1144b2"></script>
+  <script type="module" src="./daily-review.js?v=20261227v1144b2"></script>
+  <script type="module" src="./guide-detail.js?v=20261227v1144b2"></script>
 </body>
 </html>

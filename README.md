@@ -16,7 +16,7 @@
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.14.3`** | 2026-12-26 | 修正「📺 屎屎電視台」大數字自動縮放（4/5/6+ 位數唔會裁切）＋固定主播位置（兩行字幕唔再推高主播） |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.14.4-beta.1`** | 2026-12-27 | 「🖼️ 玩法」新增「🏆 高分技巧」分頁：完整拆解核心計分、全種 Bonus、13 個隱藏彩蛋分數同扣分避雷秘技（粵／日／英三語） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.14.4-beta.2`** | 2026-12-27 | 「🖼️ 玩法」新增「🏆 高分技巧」＋18 頁可點擊專屬圖解攻略（五大核心計分＋13 種隱藏彩蛋全部有圖有講解，粵／日／英三語） |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
