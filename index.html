@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261226v1143" />
+  <link rel="stylesheet" href="./style.css?v=20261227v1144b1" />
 </head>
 <body>
   <main id="app-shell">
@@ -598,95 +598,223 @@
       </div>
     </section>
 
-    <!-- How-To-Play Illustrated Guide Modal (圖解玩法) -->
-    <section id="guide-modal" class="titles-modal guide-modal hidden" role="dialog" aria-modal="true" aria-label="圖解玩法" data-i18n-aria="guide.aria">
+    <!-- How-To-Play & High-Score Tips Modal (玩法與高分技巧) -->
+    <section id="guide-modal" class="titles-modal guide-modal hidden" role="dialog" aria-modal="true" aria-label="玩法與高分技巧" data-i18n-aria="guide.aria">
       <div class="titles-card guide-card">
         <div class="titles-head">
-          <h2 data-i18n="guide.title">🖼️ 圖解玩法 · 10 秒睇明</h2>
+          <h2 data-i18n="guide.title">🖼️ 玩法與高分技巧</h2>
           <button id="close-guide-btn" class="titles-close-btn" type="button" aria-label="關閉教學" data-i18n-aria="guide.closeAria">✕</button>
         </div>
 
-        <!-- Big Visual Two-Hand Diagram -->
-        <div class="guide-hero-diagram">
-          <div class="guide-diagram-pill" data-i18n="guide.heroPill">🙌 用雙手大拇指一齊控制左右兩條桿！</div>
-          <svg class="guide-diagram-svg" viewBox="0 0 340 162" role="img" aria-label="雙手控制左邊開合、右邊力度示意圖" data-i18n-aria="guide.diagramAria">
-            <!-- Soft backdrop -->
-            <rect x="0" y="0" width="340" height="162" rx="16" fill="#FAF5EC"/>
-
-            <!-- Left Callout Label -->
-            <rect x="8" y="14" width="84" height="44" rx="11" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.6"/>
-            <text x="50" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#92400E" data-i18n="guide.svg.leftHand">👈 左手</text>
-            <text id="guide-svg-left-role" x="50" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B45309" data-i18n="guide.svg.leftRole">控「開合」</text>
-
-            <!-- Right Callout Label -->
-            <rect x="248" y="14" width="84" height="44" rx="11" fill="#D1FAE5" stroke="#10B981" stroke-width="1.6"/>
-            <text x="290" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#065F46" data-i18n="guide.svg.rightHand">右手 👉</text>
-            <text x="290" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857" data-i18n="guide.svg.rightRole">控「力度」</text>
-
-            <!-- Left Thumb & Hand -->
-            <path d="M18 148 C18 112, 46 92, 84 95 C96 96, 102 106, 95 117 C88 127, 68 131, 56 148 Z" fill="#FDE68A" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round"/>
-            <ellipse cx="86" cy="107" rx="7" ry="5" fill="#FEF3C7"/>
-
-            <!-- Right Thumb & Hand -->
-            <path d="M322 148 C322 112, 294 92, 256 95 C244 96, 238 106, 245 117 C252 127, 272 131, 284 148 Z" fill="#BBF7D0" stroke="#059669" stroke-width="2.2" stroke-linejoin="round"/>
-            <ellipse cx="254" cy="107" rx="7" ry="5" fill="#ECFDF5"/>
-
-            <!-- Center Phone Screen -->
-            <rect x="102" y="10" width="136" height="142" rx="18" fill="#FFFFFF" stroke="#44403C" stroke-width="3"/>
-            <rect x="150" y="15" width="40" height="4" rx="2" fill="#D6D3D1"/>
-
-            <!-- Left Slider Track inside phone -->
-            <rect x="115" y="30" width="16" height="102" rx="8" fill="#E7E5E4"/>
-            <rect x="115" y="68" width="16" height="34" rx="5" fill="#86EFAC"/>
-            <circle cx="123" cy="84" r="9.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2.2"/>
-            <text x="123" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#78716C" data-i18n="guide.svg.open">張大</text>
-            <text id="guide-svg-pinch" x="121" y="144" text-anchor="middle" font-size="8" font-weight="800" fill="#B45309" data-i18n="guide.svg.pinch">✂️夾斷</text>
-
-            <!-- Right Slider Track inside phone -->
-            <rect x="209" y="30" width="16" height="102" rx="8" fill="#E7E5E4"/>
-            <rect x="209" y="30" width="16" height="30" rx="8" fill="#FCA5A5"/>
-            <rect x="209" y="72" width="16" height="32" rx="5" fill="#86EFAC"/>
-            <circle cx="217" cy="88" r="9.5" fill="#10B981" stroke="#FFFFFF" stroke-width="2.2"/>
-            <text x="217" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#DC2626" data-i18n="guide.svg.splashy">⚠️易濺</text>
-            <text id="guide-svg-relax" x="219" y="144" text-anchor="middle" font-size="8" font-weight="800" fill="#047857" data-i18n="guide.svg.relax">放鬆</text>
-
-            <!-- Center Toilet + Calm Water + Stool -->
-            <path d="M144 82 Q146 124 170 124 Q194 124 196 82 Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
-            <path d="M149 102 Q170 107 191 102 Q190 120 170 120 Q150 120 149 102 Z" fill="#7DD3FC"/>
-            <rect x="140" y="76" width="60" height="7" rx="3.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8"/>
-            <path d="M170 48 Q175 69 170 96" stroke="#854D0E" stroke-width="10" stroke-linecap="round" fill="none"/>
-            <path d="M168 51 Q172 68 168 90" stroke="#B45309" stroke-width="3" stroke-linecap="round" fill="none"/>
-            <text id="guide-svg-zero" x="170" y="158" text-anchor="middle" font-size="7.5" font-weight="900" fill="#047857" data-i18n="guide.svg.zeroSplash">✨ 零水花 +500</text>
-          </svg>
+        <!-- 2-Tab Switcher: Basic Controls vs High-Score & All Bonuses -->
+        <div class="guide-tabs" role="tablist" aria-label="玩法分頁">
+          <button id="guide-tab-basics" class="guide-tab active" type="button" role="tab" aria-selected="true" aria-controls="guide-panel-basics" data-guide-tab="basics" data-i18n="guide.tabBasics">🎮 基本玩法</button>
+          <button id="guide-tab-scoring" class="guide-tab" type="button" role="tab" aria-selected="false" aria-controls="guide-panel-scoring" data-guide-tab="scoring" data-i18n="guide.tabScoring">🏆 高分技巧</button>
         </div>
 
-        <div class="guide-steps-list">
-          <div class="guide-step-card">
-            <div class="guide-step-num left-badge">1</div>
-            <div class="guide-step-body">
-              <div class="guide-step-title" data-i18n="guide.step1Title">👈 左手「開合」</div>
-              <div class="guide-step-desc" data-i18n-html="guide.step1BodyHtml">拉上<strong>綠區打開</strong>（放手自動定住）· 拉底 <strong>✂️ 夾斷</strong></div>
+        <!-- Tab 1: Basic Controls (10-second visual guide) -->
+        <div id="guide-panel-basics" class="guide-panel" role="tabpanel" aria-labelledby="guide-tab-basics">
+          <!-- Big Visual Two-Hand Diagram -->
+          <div class="guide-hero-diagram">
+            <div class="guide-diagram-pill" data-i18n="guide.heroPill">🙌 用雙手大拇指一齊控制左右兩條桿！</div>
+            <svg class="guide-diagram-svg" viewBox="0 0 340 162" role="img" aria-label="雙手控制左邊開合、右邊力度示意圖" data-i18n-aria="guide.diagramAria">
+              <!-- Soft backdrop -->
+              <rect x="0" y="0" width="340" height="162" rx="16" fill="#FAF5EC"/>
+
+              <!-- Left Callout Label -->
+              <rect x="8" y="14" width="84" height="44" rx="11" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.6"/>
+              <text x="50" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#92400E" data-i18n="guide.svg.leftHand">👈 左手</text>
+              <text id="guide-svg-left-role" x="50" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B45309" data-i18n="guide.svg.leftRole">控「開合」</text>
+
+              <!-- Right Callout Label -->
+              <rect x="248" y="14" width="84" height="44" rx="11" fill="#D1FAE5" stroke="#10B981" stroke-width="1.6"/>
+              <text x="290" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#065F46" data-i18n="guide.svg.rightHand">右手 👉</text>
+              <text x="290" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857" data-i18n="guide.svg.rightRole">控「力度」</text>
+
+              <!-- Left Thumb & Hand -->
+              <path d="M18 148 C18 112, 46 92, 84 95 C96 96, 102 106, 95 117 C88 127, 68 131, 56 148 Z" fill="#FDE68A" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round"/>
+              <ellipse cx="86" cy="107" rx="7" ry="5" fill="#FEF3C7"/>
+
+              <!-- Right Thumb & Hand -->
+              <path d="M322 148 C322 112, 294 92, 256 95 C244 96, 238 106, 245 117 C252 127, 272 131, 284 148 Z" fill="#BBF7D0" stroke="#059669" stroke-width="2.2" stroke-linejoin="round"/>
+              <ellipse cx="254" cy="107" rx="7" ry="5" fill="#ECFDF5"/>
+
+              <!-- Center Phone Screen -->
+              <rect x="102" y="10" width="136" height="142" rx="18" fill="#FFFFFF" stroke="#44403C" stroke-width="3"/>
+              <rect x="150" y="15" width="40" height="4" rx="2" fill="#D6D3D1"/>
+
+              <!-- Left Slider Track inside phone -->
+              <rect x="115" y="30" width="16" height="102" rx="8" fill="#E7E5E4"/>
+              <rect x="115" y="68" width="16" height="34" rx="5" fill="#86EFAC"/>
+              <circle cx="123" cy="84" r="9.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2.2"/>
+              <text x="123" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#78716C" data-i18n="guide.svg.open">張大</text>
+              <text id="guide-svg-pinch" x="121" y="144" text-anchor="middle" font-size="8" font-weight="800" fill="#B45309" data-i18n="guide.svg.pinch">✂️夾斷</text>
+
+              <!-- Right Slider Track inside phone -->
+              <rect x="209" y="30" width="16" height="102" rx="8" fill="#E7E5E4"/>
+              <rect x="209" y="30" width="16" height="30" rx="8" fill="#FCA5A5"/>
+              <rect x="209" y="72" width="16" height="32" rx="5" fill="#86EFAC"/>
+              <circle cx="217" cy="88" r="9.5" fill="#10B981" stroke="#FFFFFF" stroke-width="2.2"/>
+              <text x="217" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#DC2626" data-i18n="guide.svg.splashy">⚠️易濺</text>
+              <text id="guide-svg-relax" x="219" y="144" text-anchor="middle" font-size="8" font-weight="800" fill="#047857" data-i18n="guide.svg.relax">放鬆</text>
+
+              <!-- Center Toilet + Calm Water + Stool -->
+              <path d="M144 82 Q146 124 170 124 Q194 124 196 82 Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
+              <path d="M149 102 Q170 107 191 102 Q190 120 170 120 Q150 120 149 102 Z" fill="#7DD3FC"/>
+              <rect x="140" y="76" width="60" height="7" rx="3.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8"/>
+              <path d="M170 48 Q175 69 170 96" stroke="#854D0E" stroke-width="10" stroke-linecap="round" fill="none"/>
+              <path d="M168 51 Q172 68 168 90" stroke="#B45309" stroke-width="3" stroke-linecap="round" fill="none"/>
+              <text id="guide-svg-zero" x="170" y="158" text-anchor="middle" font-size="7.5" font-weight="900" fill="#047857" data-i18n="guide.svg.zeroSplash">✨ 零水花 +500</text>
+            </svg>
+          </div>
+
+          <div class="guide-steps-list">
+            <div class="guide-step-card">
+              <div class="guide-step-num left-badge">1</div>
+              <div class="guide-step-body">
+                <div class="guide-step-title" data-i18n="guide.step1Title">👈 左手「開合」</div>
+                <div class="guide-step-desc" data-i18n-html="guide.step1BodyHtml">拉上<strong>綠區打開</strong>（放手自動定住）· 拉底 <strong>✂️ 夾斷</strong></div>
+              </div>
+            </div>
+
+            <div class="guide-step-card">
+              <div class="guide-step-num right-badge">2</div>
+              <div class="guide-step-body">
+                <div class="guide-step-title" data-i18n="guide.step2Title">👉 右手「力度」</div>
+                <div class="guide-step-desc" data-i18n-html="guide.step2BodyHtml">留喺<strong>綠區慢慢落</strong>＝零水花！拉入<strong>紅區⚠️易濺</strong>（腹壓爆 100% 會抽筋）</div>
+              </div>
+            </div>
+
+            <div class="guide-step-card">
+              <div class="guide-step-num ritual-badge">3</div>
+              <div class="guide-step-body">
+                <div class="guide-step-title" data-i18n="guide.step3Title">🧻 排完四步曲</div>
+                <div class="guide-step-desc" data-i18n-html="guide.step3BodyHtml">100% 鎖定秒數 → <strong>抹紙 → 起身 → 閂蓋 → 沖廁</strong>！</div>
+              </div>
             </div>
           </div>
 
-          <div class="guide-step-card">
-            <div class="guide-step-num right-badge">2</div>
-            <div class="guide-step-body">
-              <div class="guide-step-title" data-i18n="guide.step2Title">👉 右手「力度」</div>
-              <div class="guide-step-desc" data-i18n-html="guide.step2BodyHtml">留喺<strong>綠區慢慢落</strong>＝零水花！拉入<strong>紅區⚠️易濺</strong>（腹壓爆 100% 會抽筋）</div>
-            </div>
-          </div>
-
-          <div class="guide-step-card">
-            <div class="guide-step-num ritual-badge">3</div>
-            <div class="guide-step-body">
-              <div class="guide-step-title" data-i18n="guide.step3Title">🧻 排完四步曲</div>
-              <div class="guide-step-desc" data-i18n-html="guide.step3BodyHtml">100% 鎖定秒數 → <strong>抹紙 → 起身 → 閂蓋 → 沖廁</strong>！</div>
-            </div>
-          </div>
+          <div class="guide-onehand-note" data-i18n="guide.tip">💡 左手放手會固定，單手輪流撳都玩到！</div>
+          <button id="guide-goto-scoring-btn" class="guide-promo-btn" type="button" data-i18n="guide.gotoScoring">🏆 想衝 S+ 同上榜？睇「高分技巧＆全部 Bonus」→</button>
         </div>
 
-        <div class="guide-onehand-note" data-i18n="guide.tip">💡 左手放手會固定，單手輪流撳都玩到！</div>
+        <!-- Tab 2: High-Score Strategy & Complete Bonus Breakdown -->
+        <div id="guide-panel-scoring" class="guide-panel hidden" role="tabpanel" aria-labelledby="guide-tab-scoring">
+          <div class="guide-rank-bar" data-i18n-html="guide.score.rankBarHtml">
+            <span class="g-rank g-rank-sp">S+ ≥2600</span>
+            <span class="g-rank g-rank-s">S ≥2200</span>
+            <span class="g-rank g-rank-a">A ≥1800</span>
+            <span class="g-rank g-rank-b">B ≥1350 過關</span>
+          </div>
+
+          <div class="guide-sec-head" data-i18n="guide.score.coreTitle">🔥 五大核心計分＆必拎 Bonus</div>
+          <div class="guide-bonus-list">
+            <div class="guide-bonus-card accent-gold">
+              <div class="guide-bonus-top">
+                <span class="guide-bonus-name" data-i18n="guide.score.zeroName">✨ 零水花完美大師獎</span>
+                <span class="guide-pts-pill gold" data-i18n="guide.score.zeroPts">+500</span>
+              </div>
+              <div class="guide-bonus-desc" data-i18n-html="guide.score.zeroDescHtml">全場 <strong>0 次水花濺中</strong>＋<strong>無偷步</strong>＋排出 <strong>≥85%</strong> 即送 <strong>+500</strong>！而且唔濺水先可保住「防濺水花底分（最高 <strong>+600</strong>）」同「100% 速度加分」，係高分第一鐵則！</div>
+            </div>
+
+            <div class="guide-bonus-card accent-mint">
+              <div class="guide-bonus-top">
+                <span class="guide-bonus-name" data-i18n="guide.score.speedName">⚡ 達標時間＋快過達標 Bonus</span>
+                <span class="guide-pts-pill mint" data-i18n="guide.score.speedPts">+400 ＋ 每 0.01s +1</span>
+              </div>
+              <div class="guide-bonus-desc" data-i18n-html="guide.score.speedDescHtml">達標時間內完成拎 <strong>+400 底分</strong>；排出 <strong>≥95%</strong> 且快過評分目標，<strong>每快 0.01 秒（10ms）加 +1 分</strong>（快 5 秒就多 <strong>+500</strong>！）。⚠️ 每濺中屁股 1 次會扣 <strong>25% 速度加分</strong>，濺中 4 次即歸零（+0）！</div>
+            </div>
+
+            <div class="guide-bonus-card accent-mint">
+              <div class="guide-bonus-top">
+                <span class="guide-bonus-name" data-i18n="guide.score.ripName">🏅 跳水壓水花 / 平穩落點 Bonus</span>
+                <span class="guide-pts-pill mint" data-i18n="guide.score.ripPts">最高 +450（第3章 +850）</span>
+              </div>
+              <div class="guide-bonus-desc" data-i18n-html="guide.score.ripDescHtml"><strong>魚雷尖頭秘技（權重 56%）</strong>：開頭左手先拉窄造出尖頭破水，再拉闊成「前尖後粗」流線型，加上<strong>垂直緩入水</strong>（<code>≥7.6</code> 分即壓水花，水花勁減 70–85%！）。按重量加權（普通屎每截需 <strong>≥24g</strong>、軟屎 ≥8g、羊屎粒 ≥6g，碎剪細粒唔計；控 <strong>48g+ 大截</strong>更享最高 <strong>1.15×</strong> 加成）。德式乾式平台／馬拉松乾坑改計平穩落點分（最高 <strong>+360</strong>，避免抽筋即可拎滿）。</div>
+            </div>
+
+            <div class="guide-bonus-card accent-caramel">
+              <div class="guide-bonus-top">
+                <span class="guide-bonus-name" data-i18n="guide.score.volName">💩 排出份量分</span>
+                <span class="guide-pts-pill caramel" data-i18n="guide.score.volPts">最高 +600</span>
+              </div>
+              <div class="guide-bonus-desc" data-i18n-html="guide.score.volDescHtml">按排出比例計分，盡量排滿 <strong>100%</strong>（未達 85% 失零水花獎、未達 95% 失速度 Bonus）。</div>
+            </div>
+
+            <div class="guide-bonus-card accent-purple">
+              <div class="guide-bonus-top">
+                <span class="guide-bonus-name" data-i18n="guide.score.ch3Name">🦥 第三章無時限關 · 專屬技巧 Bonus</span>
+                <span class="guide-pts-pill purple" data-i18n="guide.score.ch3Pts">最高額外 +300</span>
+              </div>
+              <div class="guide-bonus-desc" data-i18n-html="guide.score.ch3DescHtml">第三章不設時間分，壓水花上限加碼至 <strong>+850</strong>，再送兩項一次性技巧獎：<strong>🏋️ 重量級壓水（+150）</strong>（成功造出至少一條 ≥48g 大截壓水，非羊屎粒）＋ <strong>💎 滿分壓水（+150）</strong>（單次入水達 <code>9.5+</code> 分）！</div>
+            </div>
+          </div>
+
+          <div class="guide-sec-head" data-i18n="guide.score.eggTitle">🎁 13 種隱藏彩蛋 Bonus 全一覽</div>
+          <p class="guide-sec-sub" data-i18n="guide.score.eggSub">隨機觸發奇遇事件即送額外彩蛋分，識得應對可以拎到最高分！</p>
+          <div class="guide-egg-list">
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.roach">🪳 廁所小強襲擊</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.roachPts">拍死 +128 · 無視 +68 · 拍空 +58</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.quake">🌋 地震＋震前小強走鬼</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.quakePts">拍中+捱震 +128 · 唔拍 +99 · 拍空 +69（單拍 +29）</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.turb">✈️ 飛機劇烈氣流</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.turbPts">穩住完局 +99</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.clog">🪠 隨機塞廁所（第一章）</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.clogPts">成功泵通 +95</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.door">🚪 有人推門突襲</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.doorPts">快腳頂住 +92 · 被推開 +50</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.phone">📱 電話滑落救機（期間停腹壓）</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.phonePts">凌空接住 +88 · 跌落地 +44</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.enoki">🍄 金菇「聽日見」</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.enokiPts">+88</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.dragon">🐉 紅肉火龍果染色</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.dragonPts">+85</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.blackout">💡 突然停電摸黑</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.blackoutPts">+78</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.corn">🌽 黃金粟米粒</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.cornPts">+77</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.nowater">🚰 停水無水沖廁</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.nowaterPts">+75</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.nopaper">🧻 無晒廁紙</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.nopaperPts">+66</span>
+            </div>
+            <div class="guide-egg-row">
+              <span class="guide-egg-name" data-i18n="guide.egg.knock">🚪 門外敲門催促</span>
+              <span class="guide-egg-pts" data-i18n="guide.egg.knockPts">+66</span>
+            </div>
+          </div>
+
+          <div class="guide-sec-head" data-i18n="guide.score.trapTitle">⚠️ 高手避雷：致命扣分＆凍板秘技</div>
+          <div class="guide-trap-box">
+            <div class="guide-trap-item" data-i18n-html="guide.trap.falseStartHtml">👖 <strong>起跑偷步（<code>START!</code> 前谷出）</strong>：賴褲 <strong>-750</strong>／塗廁板 <strong>-550</strong>（持續谷最高 <strong>-1800</strong>），同時失去 +500 零水花獎，總分更可變<strong>負數</strong>！</div>
+            <div class="guide-trap-item" data-i18n-html="guide.trap.clogHtml">🪠 <strong>塞喉重罰（第二章／每日／自由／挑戰）</strong>：香蕉單截 <strong>≥58g</strong> 或超長巨蟒 <strong>≥50g</strong> 會卡住存水彎，<strong>每泵一下扣 -400</strong>！記得勤用左手 <strong>✂️ 夾斷</strong>分細截（雪糕、羊屎粒、麻辣唔會塞）。</div>
+            <div class="guide-trap-item" data-i18n-html="guide.trap.strainHtml">💦 <strong>水花＆腹壓管理</strong>：水花扣分上限 <strong>-900</strong>；腹壓快到 100% 時手動鬆右手回氣，比硬爆抽筋硬直更快更安全！</div>
+            <div class="guide-trap-item" data-i18n-html="guide.trap.coldSeatHtml">❄️ <strong>凍凍廁板秘技</strong>：微凍（60%）／凍（40%）／超凍（20%）喺 <code>START!</code> 後 7 秒線性解凍——趁開頭窄開合直接雕出<strong>魚雷尖頭</strong>壓水花，順勢零水花！（日式 38°C 暖板／蹲廁免疫）</div>
+          </div>
+        </div>
 
         <button id="guide-practice-btn" class="primary-cta guide-practice-btn" type="button" data-i18n="guide.practice">
           🎓 立即開局試玩（附畫面指引）
@@ -881,11 +1009,11 @@
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="./stats.js?v=20261226v1143"></script>
-  <script type="module" src="./game.js?v=20261226v1143"></script>
-  <script type="module" src="./poll.js?v=20261226v1143"></script>
-  <script type="module" src="./leaderboard.js?v=20261226v1143"></script>
-  <script type="module" src="./trivia.js?v=20261226v1143"></script>
-  <script type="module" src="./daily-review.js?v=20261226v1143"></script>
+  <script type="module" src="./stats.js?v=20261227v1144b1"></script>
+  <script type="module" src="./game.js?v=20261227v1144b1"></script>
+  <script type="module" src="./poll.js?v=20261227v1144b1"></script>
+  <script type="module" src="./leaderboard.js?v=20261227v1144b1"></script>
+  <script type="module" src="./trivia.js?v=20261227v1144b1"></script>
+  <script type="module" src="./daily-review.js?v=20261227v1144b1"></script>
 </body>
 </html>

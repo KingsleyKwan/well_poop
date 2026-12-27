@@ -2983,6 +2983,221 @@ html[lang="ja"] .coach-skip-btn {
   margin-bottom: 4px;
 }
 
+.guide-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  margin: 4px 0 11px;
+  background: #E2F4EE;
+  border: 1.5px solid #B7E4DA;
+  border-radius: 13px;
+}
+
+.guide-tab {
+  border: none;
+  border-radius: 10px;
+  padding: 8px 6px;
+  background: transparent;
+  color: #2E6B62;
+  font-size: 12.5px;
+  font-weight: 900;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.guide-tab.active {
+  background: #FFFFFF;
+  color: #165B52;
+  box-shadow: 0 2px 7px rgba(26, 77, 70, 0.13);
+}
+
+.guide-tab[data-guide-tab="scoring"].active {
+  background: linear-gradient(135deg, #FFFBEB, #FEF3C7);
+  color: #92400E;
+  box-shadow: 0 2px 8px rgba(180, 83, 9, 0.16);
+}
+
+.guide-panel.hidden {
+  display: none;
+}
+
+.guide-promo-btn {
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #E5B95C;
+  background: linear-gradient(135deg, #FFFBEB, #FEF3C7);
+  color: #8A5312;
+  font-size: 12px;
+  font-weight: 900;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(180, 83, 9, 0.1);
+}
+
+.guide-promo-btn:active {
+  transform: scale(0.98);
+}
+
+.guide-rank-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.g-rank {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.g-rank-sp { background: #FEF3C7; color: #92400E; border: 1px solid #F2C94C; }
+.g-rank-s { background: #DCF4EE; color: #196B61; border: 1px solid #6FD0C2; }
+.g-rank-a { background: #ECFDF5; color: #047857; border: 1px solid #86EFAC; }
+.g-rank-b { background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; }
+
+.guide-sec-head {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #165B52;
+  margin: 10px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.guide-sec-sub {
+  margin: -2px 0 7px;
+  font-size: 11px;
+  color: #576B68;
+  line-height: 1.4;
+}
+
+.guide-bonus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.guide-bonus-card {
+  background: #F6FCFA;
+  border: 1.5px solid #CCEAE2;
+  border-left: 4px solid #4DC6B6;
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.guide-bonus-card.accent-gold { background: #FFFDF5; border-color: #F3D998; border-left-color: #F2C94C; }
+.guide-bonus-card.accent-caramel { background: #FCF9F4; border-color: #E7D4BF; border-left-color: #9C5A35; }
+.guide-bonus-card.accent-purple { background: #FAF7FF; border-color: #DDD6FE; border-left-color: #8B5CF6; }
+
+.guide-bonus-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+
+.guide-bonus-name {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #1C1917;
+}
+
+.guide-pts-pill {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.guide-pts-pill.gold { background: #FEF3C7; color: #92400E; }
+.guide-pts-pill.mint { background: #DCF4EE; color: #196B61; }
+.guide-pts-pill.caramel { background: #F5E6D6; color: #7C3E1D; }
+.guide-pts-pill.purple { background: #EDE9FE; color: #6D28D9; }
+
+.guide-bonus-desc {
+  font-size: 11px;
+  color: #445350;
+  line-height: 1.48;
+}
+
+.guide-bonus-desc code,
+.guide-trap-item code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(33, 137, 125, 0.1);
+  color: #196B61;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.guide-egg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.guide-egg-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  background: #F6FCFA;
+  border: 1px solid #D5ECE6;
+  border-radius: 9px;
+  padding: 5.5px 9px;
+  font-size: 11px;
+  line-height: 1.38;
+}
+
+.guide-egg-name {
+  font-weight: 800;
+  color: #1C1917;
+  flex-shrink: 1;
+}
+
+.guide-egg-pts {
+  font-weight: 900;
+  color: #1F776C;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  max-width: 58%;
+}
+
+.guide-trap-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #FEF8F6;
+  border: 1.5px solid #F6CFC7;
+  border-radius: 12px;
+  padding: 9px 10px;
+  margin-bottom: 12px;
+}
+
+.guide-trap-item {
+  font-size: 11px;
+  color: #4A3733;
+  line-height: 1.48;
+}
+
 /* ---- Cloud Account Trigger Button & Status Dot ---- */
 .account-trigger-btn {
   background: #F2FBF8;

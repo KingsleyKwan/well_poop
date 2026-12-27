@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261226v1143';
-import { SoundEngine } from './audio.js?v=20261226v1143';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261227v1144b1';
+import { SoundEngine } from './audio.js?v=20261227v1144b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261226v1143';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261226v1143';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261227v1144b1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261227v1144b1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.14.3';
-const GAME_BUILD = '20261226v1143';
+const GAME_VERSION = 'v1.14.4-beta.1';
+const GAME_BUILD = '20261227v1144b1';
 
 class WellPoopGame {
   constructor() {
@@ -683,6 +683,11 @@ class WellPoopGame {
       openGuideBtn: document.getElementById('open-guide-btn'),
       guideModal: document.getElementById('guide-modal'),
       closeGuideBtn: document.getElementById('close-guide-btn'),
+      guideTabBasics: document.getElementById('guide-tab-basics'),
+      guideTabScoring: document.getElementById('guide-tab-scoring'),
+      guidePanelBasics: document.getElementById('guide-panel-basics'),
+      guidePanelScoring: document.getElementById('guide-panel-scoring'),
+      guideGotoScoringBtn: document.getElementById('guide-goto-scoring-btn'),
       guidePracticeBtn: document.getElementById('guide-practice-btn'),
       guideOkBtn: document.getElementById('guide-ok-btn'),
 
@@ -1106,6 +1111,15 @@ class WellPoopGame {
     }
     if (this.dom.closeGuideBtn) {
       this.dom.closeGuideBtn.addEventListener('click', () => this.closeGuideModal());
+    }
+    if (this.dom.guideTabBasics) {
+      this.dom.guideTabBasics.addEventListener('click', () => this.switchGuideTab('basics'));
+    }
+    if (this.dom.guideTabScoring) {
+      this.dom.guideTabScoring.addEventListener('click', () => this.switchGuideTab('scoring'));
+    }
+    if (this.dom.guideGotoScoringBtn) {
+      this.dom.guideGotoScoringBtn.addEventListener('click', () => this.switchGuideTab('scoring'));
     }
     if (this.dom.guideOkBtn) {
       this.dom.guideOkBtn.addEventListener('click', () => this.closeGuideModal());
@@ -1963,8 +1977,30 @@ class WellPoopGame {
     }
   }
 
-  openGuideModal() {
+  switchGuideTab(tab = 'basics') {
+    const isScoring = tab === 'scoring';
+    if (this.dom.guideTabBasics) {
+      this.dom.guideTabBasics.classList.toggle('active', !isScoring);
+      this.dom.guideTabBasics.setAttribute('aria-selected', String(!isScoring));
+    }
+    if (this.dom.guideTabScoring) {
+      this.dom.guideTabScoring.classList.toggle('active', isScoring);
+      this.dom.guideTabScoring.setAttribute('aria-selected', String(isScoring));
+    }
+    if (this.dom.guidePanelBasics) {
+      this.dom.guidePanelBasics.classList.toggle('hidden', isScoring);
+    }
+    if (this.dom.guidePanelScoring) {
+      this.dom.guidePanelScoring.classList.toggle('hidden', !isScoring);
+    }
+    if (this.dom.guideModal) {
+      this.dom.guideModal.scrollTop = 0;
+    }
+  }
+
+  openGuideModal(tab = 'basics') {
     if (!this.dom.guideModal) return;
+    this.switchGuideTab(tab);
     this.dom.guideModal.classList.remove('hidden');
     this.dom.guideModal.scrollTop = 0;
   }
