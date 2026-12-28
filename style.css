@@ -97,19 +97,26 @@ body {
   top: 0;
   left: 0;
   right: 0;
-  padding: max(10px, env(safe-area-inset-top)) 12px 8px;
+  padding: max(8px, env(safe-area-inset-top)) 10px 6px;
   pointer-events: none;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .hud-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
+  gap: 6px;
+}
+
+.hud-left-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .icon-btn,
@@ -119,8 +126,8 @@ body {
   background: rgba(255, 255, 255, 0.92);
   color: var(--text-main);
   border-radius: 11px;
-  height: 34px;
-  padding: 0 8px;
+  height: 32px;
+  padding: 0 7px;
   font-size: 13px;
   font-weight: 700;
   font-family: inherit;
@@ -128,6 +135,14 @@ body {
   box-shadow: var(--shadow-sm);
   transition: transform 0.12s ease, background 0.15s ease;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-left-actions .icon-btn {
+  min-width: 31px;
+  padding: 0 6px;
 }
 
 .icon-btn:active,
@@ -136,14 +151,30 @@ body {
 }
 
 .flush-btn {
+  position: relative;
   background: linear-gradient(135deg, #4DC6B6 0%, #21897D 100%);
   border-color: #1A7066;
   color: #FFFFFF;
-  padding: 0 9px;
+  height: 42px;
+  min-width: 72px;
+  padding: 0 15px;
+  border-radius: 13px;
+  font-size: 14.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 12px rgba(33, 137, 125, 0.34);
+}
+
+/* Generous invisible tap/click buffer around 完事 so speedrunners never miss! */
+.flush-btn::after {
+  content: '';
+  position: absolute;
+  inset: -7px -8px;
 }
 
 .hud-right-actions {
   display: flex;
+  align-items: center;
   gap: 4px;
   flex-shrink: 0;
 }
@@ -155,23 +186,23 @@ body {
 }
 
 .hud-title {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 900;
   white-space: normal;
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   line-height: 1.2;
   color: var(--text-main);
 }
 
 .hud-metrics-strip {
-  margin-top: 3px;
+  margin-top: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 5px;
 }
 
 .metric-chip {

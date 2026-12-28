@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261227v1145" />
+  <link rel="stylesheet" href="./style.css?v=20261228v1146b1" />
 </head>
 <body>
   <main id="app-shell">
@@ -44,24 +44,27 @@
     <!-- In-Game Top HUD -->
     <header id="game-hud" class="hud hidden">
       <div class="hud-top-row">
-        <button id="btn-menu" class="icon-btn" type="button" title="返回選單" aria-label="返回選單" data-i18n-title="hud.menuTitle" data-i18n-aria="hud.menuTitle">←</button>
-        <div class="hud-center-meta">
-          <div id="hud-level-title" class="hud-title">第一關 · 晨早舒暢</div>
-          <div class="hud-metrics-strip">
-            <span class="metric-chip timer-chip">⏱️<span class="hud-used-lbl" data-i18n="hud.used">已用</span><strong id="hud-timer">0.00s</strong><span id="hud-par-time" class="hud-par-tag">目標16s</span></span>
-            <span class="metric-chip mood-chip"><span id="hud-mood">😌</span></span>
-            <span class="metric-chip strain-chip" id="hud-strain-wrap" title="腹壓達 100% 會谷爆氣抽筋失控斷屎，記得適時放鬆" data-i18n-title="hud.strainTitle">
-              <span data-i18n="hud.strain">腹壓</span>
-              <span class="mini-bar"><span id="hud-strain-fill" class="mini-fill strain-fill"></span></span>
-              <strong id="hud-strain-pct" class="strain-pct">0%</strong>
-            </span>
-          </div>
-        </div>
-        <div class="hud-right-actions">
+        <div class="hud-left-actions">
+          <button id="btn-menu" class="icon-btn" type="button" title="返回選單" aria-label="返回選單" data-i18n-title="hud.menuTitle" data-i18n-aria="hud.menuTitle">←</button>
           <button id="btn-help" class="icon-btn" type="button" title="玩法教學" aria-label="玩法教學" data-i18n-title="hud.helpTitle" data-i18n-aria="hud.helpTitle">❓</button>
           <button id="btn-sound" class="icon-btn" type="button" title="音效開關" aria-label="音效開關" data-i18n-title="hud.soundTitle" data-i18n-aria="hud.soundTitle">🔊</button>
+        </div>
+        <div class="hud-center-meta">
+          <div id="hud-level-title" class="hud-title">第一關 · 晨早舒暢</div>
+        </div>
+        <div class="hud-right-actions">
           <button id="btn-flush" class="flush-btn" type="button" data-i18n="hud.finish" data-i18n-title="hud.finishTitle" title="完事準備抹紙沖廁">完事</button>
         </div>
+      </div>
+
+      <div class="hud-metrics-strip">
+        <span class="metric-chip timer-chip">⏱️<span class="hud-used-lbl" data-i18n="hud.used">已用</span><strong id="hud-timer">0.00s</strong><span id="hud-par-time" class="hud-par-tag">目標16s</span></span>
+        <span class="metric-chip mood-chip"><span id="hud-mood">😌</span></span>
+        <span class="metric-chip strain-chip" id="hud-strain-wrap" title="腹壓達 100% 會谷爆氣抽筋失控斷屎，記得適時放鬆" data-i18n-title="hud.strainTitle">
+          <span data-i18n="hud.strain">腹壓</span>
+          <span class="mini-bar"><span id="hud-strain-fill" class="mini-fill strain-fill"></span></span>
+          <strong id="hud-strain-pct" class="strain-pct">0%</strong>
+        </span>
       </div>
 
       <div class="hud-bars-row">
@@ -1047,12 +1050,12 @@
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="./stats.js?v=20261227v1145"></script>
-  <script type="module" src="./game.js?v=20261227v1145"></script>
-  <script type="module" src="./poll.js?v=20261227v1145"></script>
-  <script type="module" src="./leaderboard.js?v=20261227v1145"></script>
-  <script type="module" src="./trivia.js?v=20261227v1145"></script>
-  <script type="module" src="./daily-review.js?v=20261227v1145"></script>
-  <script type="module" src="./guide-detail.js?v=20261227v1145"></script>
+  <script type="module" src="./stats.js?v=20261228v1146b1"></script>
+  <script type="module" src="./game.js?v=20261228v1146b1"></script>
+  <script type="module" src="./poll.js?v=20261228v1146b1"></script>
+  <script type="module" src="./leaderboard.js?v=20261228v1146b1"></script>
+  <script type="module" src="./trivia.js?v=20261228v1146b1"></script>
+  <script type="module" src="./daily-review.js?v=20261228v1146b1"></script>
+  <script type="module" src="./guide-detail.js?v=20261228v1146b1"></script>
 </body>
 </html>
