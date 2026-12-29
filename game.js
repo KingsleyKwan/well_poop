@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261229v1146';
-import { SoundEngine } from './audio.js?v=20261229v1146';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261229v1147b1';
+import { SoundEngine } from './audio.js?v=20261229v1147b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261229v1146';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261229v1146';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261229v1147b1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261229v1147b1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,8 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.14.6';
-const GAME_BUILD = '20261229v1146';
+const GAME_VERSION = 'v1.14.7-beta.1';
+const GAME_BUILD = '20261229v1147b1';
 
 class WellPoopGame {
   constructor() {
@@ -1242,8 +1242,39 @@ class WellPoopGame {
       e.preventDefault();
     });
     document.addEventListener('dragstart', (e) => e.preventDefault());
-    document.addEventListener('gesturestart', (e) => e.preventDefault());
-    document.addEventListener('gesturechange', (e) => e.preventDefault());
+    const blockPinchIfNormal = (e) => {
+      // During active play keep gesture locked; outside play, allow pinch-out if iOS ever got stuck zoomed-in.
+      const scale = window.visualViewport ? window.visualViewport.scale : 1;
+      if (this.state === 'playing' || scale <= 1.02) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('gesturestart', blockPinchIfNormal);
+    document.addEventListener('gesturechange', blockPinchIfNormal);
+
+    // Auto-recover if iOS Chrome/WKWebView opens stuck at >1.0x visual zoom (e.g. iPhone SE)
+    const resetIosZoomIfStuck = () => {
+      try {
+        const vv = window.visualViewport;
+        if (!vv || vv.scale <= 1.03) return;
+        const meta = document.querySelector('meta[name="viewport"]');
+        window.scrollTo(0, 0);
+        if (meta) {
+          meta.setAttribute('content', 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.01, user-scalable=no, viewport-fit=cover');
+          requestAnimationFrame(() => {
+            window.scrollTo(0, 0);
+            meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+          });
+        }
+      } catch (_) {}
+    };
+    window.addEventListener('pageshow', () => setTimeout(resetIosZoomIfStuck, 120));
+    document.addEventListener('focusout', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+        setTimeout(resetIosZoomIfStuck, 120);
+      }
+    });
+    setTimeout(resetIosZoomIfStuck, 260);
 
     // Prevent default touch scroll/zoom/callout inside canvas & non-button gameplay areas
     stage.addEventListener('touchstart', (e) => {
