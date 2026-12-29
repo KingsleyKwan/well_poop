@@ -8,6 +8,7 @@
 
 | 日期 | 環境 | 版本變化 | 分支 | 更新摘要 |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-29 | 🚀 Cloudflare 正式版 | `v1.14.6` → **`v1.14.7`** | `main` | 正式修復 iPhone SE / iOS Chrome 開頁或操作時畫面自動放大與卡死問題：加上 `-webkit-text-size-adjust: 100%`、全部輸入框改為 `16px` 杜絕 iOS 焦點自動放大、每日回顧電視與按鈕加上 `touch-action: manipulation`＋`overflow: hidden` 防連按雙擊縮放，並新增 iOS `visualViewport` 異常放大自動還原與允許雙指縮返原狀機制 |
 | 2026-12-29 | 🧪 GitHub Beta | `v1.14.6` → `v1.14.7-beta.1` | `beta` | 修復 iPhone SE / iOS Chrome 開頁或操作時畫面自動放大卡死問題：加上 `-webkit-text-size-adjust: 100%`、全部輸入框改為 `16px` 杜絕 iOS 焦點自動放大、每日回顧電視與按鈕加上 `touch-action: manipulation`＋`overflow: hidden` 防連按雙擊縮放，並新增 iOS `visualViewport` 異常放大自動還原與允許雙指縮返原狀機制 |
 | 2026-12-29 | 🚀 Cloudflare 正式版 | `v1.14.5` → **`v1.14.6`** | `main` | 正式上線遊戲中頂部 HUD 防誤觸優化：將「❓ 玩法」同「🔊 音量」移去左上方（由左至右順序：`← 返回` · `❓ 玩法` · `🔊 音量`）；右上方獨立保留加大版「**完事**」掣（`72×42px` 視覺大小＋外圍隱形擴張熱區達 `88×56px`），徹底杜絕搶按「完事」時誤觸音量或問號，並將時間／腹壓列獨立置中全闊顯示 |
 | 2026-12-28 | 🧪 GitHub Beta | `v1.14.5` → `v1.14.6-beta.1` | `beta` | 優化遊戲中頂部 HUD 按鈕排版與防誤觸設計：將「❓ 玩法」同「🔊 音量」移去左上方（由左至右順序：`← 返回` · `❓ 玩法` · `🔊 音量`）；右上方獨立保留加大版「**完事**」掣（`72×42px` 視覺大小＋外圍隱形擴張熱區達 `88×56px`），徹底杜絕搶按「完事」時誤觸音量或問號，並將時間／腹壓列獨立置中全闊顯示 |
@@ -124,7 +125,7 @@
 
 ---
 
-## v1.14.7-beta.1（2026-12-29）— 修復 iPhone SE / iOS Chrome 畫面自動放大卡死問題
+## v1.14.7（2026-12-29）— 修復 iPhone SE / iOS Chrome 畫面自動放大卡死問題
 
 - 📱 **全面防 iOS 自動放大與卡死修復（`style.css`, `game.js`）**：
   - `html, body` 加上 `-webkit-text-size-adjust: 100%; text-size-adjust: 100%`，防止 iOS WebKit 自動撐大字體。

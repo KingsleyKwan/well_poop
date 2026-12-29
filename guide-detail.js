@@ -3,7 +3,7 @@
  * Renders interactive, full-page illustrated detail sheets for all 5 core scoring mechanics
  * and all 13 hidden Easter egg bonuses inside #guide-modal (tri-lingual: zh-HK / ja / en).
  */
-import { getLocale, onLocaleChange } from './i18n.js?v=20261229v1147b1';
+import { getLocale, onLocaleChange } from './i18n.js?v=20261229v1147';
 
 const UI = {
   'zh-HK': {
