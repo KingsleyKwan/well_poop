@@ -1,16 +1,16 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261230v1148b1';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261230v1148b1';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261230v1148b2';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261230v1148b2';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261230v1148b1';
-import { getPollWeek, hasVotedCurrentPoll } from './poll.js?v=20261230v1148b1';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261230v1148b2';
+import { getPollWeek, hasVotedCurrentPoll } from './poll.js?v=20261230v1148b2';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261230v1148b1';
-import { pickDailySpotlight } from './daily-spotlight.js?v=20261230v1148b1';
+} from './trivia.js?v=20261230v1148b2';
+import { pickDailySpotlight } from './daily-spotlight.js?v=20261230v1148b2';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
