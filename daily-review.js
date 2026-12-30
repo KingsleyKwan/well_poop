@@ -1,16 +1,16 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261229v1147';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261229v1147';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261230v1148b1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261230v1148b1';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261229v1147';
-import { getPollWeek } from './poll.js?v=20261229v1147';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261230v1148b1';
+import { getPollWeek, hasVotedCurrentPoll } from './poll.js?v=20261230v1148b1';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261229v1147';
-import { pickDailySpotlight } from './daily-spotlight.js?v=20261229v1147';
+} from './trivia.js?v=20261230v1148b1';
+import { pickDailySpotlight } from './daily-spotlight.js?v=20261230v1148b1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
@@ -630,12 +630,24 @@ class DailyReviewTV {
     if (d.spotlight) {
       steps.push({ id: 'spotlight', render: () => this.renderDailySpotlight() });
     }
+    const showPollReminder = this.shouldShowPollReminder();
+    if (window.__wpDailyReviewData) window.__wpDailyReviewData.showPollReminder = showPollReminder;
+    if (showPollReminder) {
+      steps.push({ id: 'pollReminder', render: () => this.renderPollReminder() });
+    }
     steps.push({ id: 'thanks', render: () => this.renderAnchorLine(t('tv.thanks')) });
     if (d.triviaItem) {
       steps.push({ id: 'triviaAd', render: () => this.renderTriviaAd() });
     }
     steps.push({ id: 'off', render: () => this.renderPowerOff() });
     this.steps = steps;
+  }
+
+  shouldShowPollReminder() {
+    const forced = qs().get('tvPollRemind');
+    if (forced === '1') return true;
+    if (forced === '0') return false;
+    return !hasVotedCurrentPoll();
   }
 
   renderClosedTv() {
@@ -1313,6 +1325,75 @@ class DailyReviewTV {
       pts.appendChild(el('div', 'tv-spot-pt', pt));
     }
     board.appendChild(pts);
+    n.querySelector('.tv-studio').appendChild(board);
+    this.setGlass(n, 'on');
+  }
+
+  renderPollReminder() {
+    const week = getPollWeek(0);
+    const n = this.studioBeat(this.caption(t('tv.pollRemindLine'), t('tv.pollRemindSub')), 'tv-news-poll-remind');
+    const board = el('div', 'tv-poll-remind-board');
+
+    // Header badge + location tag
+    const head = el('div', 'tv-poll-rem-head');
+    head.appendChild(el('span', 'tv-poll-rem-badge', t('tv.pollRemindBadge')));
+    head.appendChild(el('span', 'tv-poll-rem-where', t('tv.pollRemindWhere')));
+    board.appendChild(head);
+
+    // Miniature Home Menu diagram circling the exact Weekly Poll button location
+    const mini = el('div', 'tv-poll-mini-home');
+    const mTop = el('div', 'tv-pm-row tv-pm-header');
+    mTop.innerHTML = '<span>💩 ' + t('doc.appTitle') + '</span><span class="tv-pm-pills"><i></i><i></i><i></i></span>';
+    mini.appendChild(mTop);
+
+    const mGuide = el('div', 'tv-pm-row tv-pm-guide');
+    mGuide.innerHTML = '<span>👈</span><span class="tv-pm-toilet">🚽</span><span>👉</span>';
+    mini.appendChild(mGuide);
+
+    // Highlighted target: Weekly Poll Banner wrapped in animated pulsing red circle!
+    const targetWrap = el('div', 'tv-pm-target-wrap');
+    const targetBar = el('div', 'tv-pm-poll-bar');
+    targetBar.appendChild(el('span', 'tv-pm-poll-txt', t('menu.pollBanner')));
+    targetBar.appendChild(el('span', 'tv-pm-poll-badge', t('menu.pollBadge')));
+    targetWrap.appendChild(targetBar);
+
+    const ring = document.createElement('div');
+    ring.className = 'tv-pm-red-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.innerHTML = '<svg viewBox="0 0 220 56" preserveAspectRatio="none">'
+      + '<ellipse cx="110" cy="28" rx="104" ry="23" fill="none" stroke="#EF4444" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="14 6"/>'
+      + '<ellipse cx="110" cy="28" rx="104" ry="23" fill="none" stroke="#DC2626" stroke-width="2.6" opacity="0.9"/>'
+      + '</svg>';
+    targetWrap.appendChild(ring);
+    mini.appendChild(targetWrap);
+
+    const pointer = el('div', 'tv-pm-pointer', t('tv.pollRemindPoint'));
+    mini.appendChild(pointer);
+
+    const mTabs = el('div', 'tv-pm-row tv-pm-tabs');
+    mTabs.innerHTML = '<i class="active"></i><i></i><i></i>';
+    mini.appendChild(mTabs);
+    board.appendChild(mini);
+
+    // This week's actual question teaser + instant Vote button
+    const foot = el('div', 'tv-poll-rem-foot');
+    const qText = week?.question?.question || '';
+    if (qText) foot.appendChild(el('div', 'tv-poll-rem-q', 'Q: ' + qText));
+
+    const voteBtn = document.createElement('button');
+    voteBtn.type = 'button';
+    voteBtn.className = 'tv-poll-now-btn';
+    voteBtn.textContent = t('tv.pollRemindNowBtn');
+    voteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.finish();
+      setTimeout(() => {
+        document.getElementById('open-poll-btn')?.click();
+      }, 60);
+    });
+    foot.appendChild(voteBtn);
+    board.appendChild(foot);
+
     n.querySelector('.tv-studio').appendChild(board);
     this.setGlass(n, 'on');
   }

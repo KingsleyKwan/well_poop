@@ -1,4 +1,4 @@
-import { t, tr, localizePollQuestion, onLocaleChange, applyDomI18n } from './i18n.js?v=20261229v1147';
+import { t, tr, localizePollQuestion, onLocaleChange, applyDomI18n } from './i18n.js?v=20261230v1148b1';
 /**
  * Well Poop (順暢大師) - 每星期廁所小問卷 (Weekly Toilet Poll)
  * One question per week (Fri 00:00 HKT → Thu 23:59 HKT), one vote per profile.
@@ -156,6 +156,16 @@ function loadMyVotes() {
     return obj && typeof obj === 'object' ? obj : {};
   } catch (_) {
     return {};
+  }
+}
+
+export function hasVotedCurrentPoll() {
+  try {
+    const week = getPollWeek(0);
+    const votes = loadMyVotes();
+    return Number.isInteger(votes[week.weekId]);
+  } catch (_) {
+    return false;
   }
 }
 
