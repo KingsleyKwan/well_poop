@@ -27,12 +27,13 @@
 ### 角色基本資料
 - **名稱**：**Ceci（花名：屎屎）**
 - **身分**：《順暢大師 Well Poop》官方宣傳大使
-- **氣質與語言**：親切可愛、帶少少怕羞斯文感，講地道自然嘅香港廣東話（`zh-HK`）
+- **性格與語言**：**非常怕羞斯文、親切可愛**，講地道自然嘅香港廣東話（`zh-HK`）。
+- **招牌怕羞反應（Signature Quirk）**：只要喺人前要講出自己個花名「**屎屎**」（或者自我介紹係宣傳大使「屎屎」），就已經會即刻**忍唔住面紅、眼神閃縮望左望右**，唔好意思直望鏡頭／對方，語氣細細聲又帶少少尷尬可愛感。
 
 ### 外觀與妝容鎖定（Identity & Makeup）
-- **臉型與五官**：年輕東亞女生、精緻小巧瓜子臉、大而有神嘅深啡色雙眼、輕微自然臥蠶珠光提亮、小巧挺直鼻樑、柔潤粉紅細緻唇型。
+- **臉型與五官**：年輕東亞女生、精緻小巧瓜子臉、大而有神嘅深啡色雙眼、**極淡自然臥蠶／眼枕（眼底清透平滑，眼袋切忌太深或下眼陰影過重）**、小巧挺直鼻樑、柔潤粉紅細緻唇型。
 - **髮型**：長直微自然弧度深黑啡色柔順長髮、輕盈空氣瀏海（wispy air bangs）。
-- **妝容**：清透自然亮白底妝、**極淡透亮蜜桃粉紅腮紅（ultra-light sheer delicate blush，唔可以太紅太重）**、溫柔怕羞神韻。
+- **妝容**：清透自然亮白底妝、**極淡透亮蜜桃粉紅腮紅（ultra-light sheer delicate blush，平日唔可以太紅太重；只在怕羞或講到自己個名「屎屎」時先會自然泛紅）**、溫柔怕羞神韻。
 - **身形比例**：纖瘦修長、腰線纖細（slender petite figure, slim tapered underbust and narrow flat waist）。
 
 ### 服裝與三大必備「屎屎」專屬配件（3 Mandatory Accessories）
@@ -58,7 +59,8 @@
 ## 4. Mandatory Guardrails（生成紅線，嚴禁違反）
 
 - **嘴型紅線（最重要！）**：講嘢或微笑時，嘴型必須保持**細緻、柔和、幅度小**；**嚴禁擘大口（NEVER open mouth wide / NEVER exaggerated wide-open shouting mouth）**。
-- **表情紅線**：保持微怕羞、親切甜美嘅柔和神態，避免浮誇猙獰或過重腮紅。
+- **眼底／眼枕紅線**：臥蠶／眼枕要**清淡自然**，眼底保持平滑清透，**嚴禁出現深眼袋、厚重下眼線或過深眼底陰影（very faint soft aegyo-sal only; NEVER deep under-eye bags or heavy dark lower-eyelid creases）**。
+- **人設與表情紅線**：本質係**好怕羞嘅斯文女生**——喺人前講到自己個名「**屎屎**」就已經會**自然面紅、眼神閃縮望左望右**；避免浮誇猙獰、過分外向油膩或妝感過重。
 - **配件紅線**：三個「屎屎＋金星」配件（左髮夾、左胸布章、右手腕銀鏈手鍊）唔可以無故消失、變形或改做蝴蝶結。
 - **零文字紅線**：生成圖片／AI 影片時一律加 `Strictly NO text, NO subtitles, NO captions, NO QR codes, NO watermarks`（字幕與 QR Code 一律後期疊加，避免 AI 亂碼）。
 
@@ -68,7 +70,7 @@
 
 ### 🖼️ A. Image Generation Character Lock（英文精準鎖臉積木）
 ```text
-Exact same young East Asian woman (Ceci) from the attached reference images (01_master_portrait.jpg & 02_turnaround_sheet.jpg): 100% identical face, big expressive dark brown eyes, subtle lower-eyelid shimmer, wispy air bangs, long silky dark brown-black hair, ultra-light sheer delicate blush on fair luminous skin, gentle slightly shy demeanor, small dainty closed smile (NEVER open mouth wide).
+Exact same young East Asian woman (Ceci) from the attached reference images (01_master_portrait.jpg & 02_turnaround_sheet.jpg): 100% identical face, big expressive dark brown eyes, very faint subtle aegyo-sal with smooth bright under-eyes (NEVER deep under-eye bags or heavy lower-eyelid shadows), wispy air bangs, long silky dark brown-black hair, ultra-light sheer delicate blush on fair luminous skin (flushing naturally rosy only when shy/embarrassed), gentle very shy bashful demeanor, small dainty closed smile (NEVER open mouth wide).
 Slender petite figure with a slim tapered underbust and narrow flat waist. Wearing an open mint-green (#A8D5CE) and white varsity bomber jacket with mint-and-white striped ribbed collar/cuffs, a snug form-fitting white ribbed knit crop top tailored closely below the bust, a crisp white pleated tennis skirt, small sparkling stud earrings, and a thin silver pendant necklace.
 Strictly preserve ALL THREE custom mascot accessories:
 1. Glossy 3D smiling brown poop-with-golden-star hairclip clipped on the left side of her hair.
@@ -79,13 +81,13 @@ Photorealistic 85mm lens photography, natural skin texture, bright soft lighting
 
 ### 🎬 B. Image-to-Video Talking-Head Guardrail（生片對口型專用約束）
 ```text
-Animate from the attached 01_master_portrait.jpg reference while strictly locking Ceci's exact face, wispy air bangs, ultra-light sheer blush, slim fitted white ribbed crop top, mint-and-white varsity bomber jacket, and all three poop-with-golden-star accessories (left hairclip, left-chest embroidered shield patch, right-wrist silver charm bracelet).
-CRITICAL PERFORMANCE & MOUTH CONTROL: Natural Hong Kong Cantonese speech with a slightly shy, warm, polite demeanor. Keep her lip and mouth movements small, dainty, subtle, and restrained — NEVER open her mouth wide while speaking. Soft gentle smile between phrases, subtle natural blinking and slight head tilt.
+Animate from the attached 01_master_portrait.jpg reference while strictly locking Ceci's exact face, wispy air bangs, very faint subtle aegyo-sal with smooth bright under-eyes (NO deep eye bags), ultra-light sheer blush, slim fitted white ribbed crop top, mint-and-white varsity bomber jacket, and all three poop-with-golden-star accessories (left hairclip, left-chest embroidered shield patch, right-wrist silver charm bracelet).
+CRITICAL PERFORMANCE & MOUTH CONTROL: Natural Hong Kong Cantonese speech with a genuinely very shy, gentle, polite personality. Whenever she says her own nickname "Ceci / 屎屎" in front of people, she immediately blushes softly and bashfully glances left and right away from the camera in cute embarrassment. Keep her lip and mouth movements small, dainty, subtle, and restrained — NEVER open her mouth wide while speaking. Soft gentle smile between phrases, subtle natural blinking and slight head tilt.
 Strictly NO burned-in subtitles, NO on-screen text, NO logos, NO QR codes, NO camera shake.
 ```
 
 ### 💬 C. 中文快速貼用版（適用於 Muse 等中文 AI 平台）
 ```text
-請嚴格鎖定附件參考圖（01_master_portrait.jpg、02_turnaround_sheet.jpg、03_expressions_sheet.jpg）中宣傳大使 Ceci（屎屎）的五官、空氣瀏海深色長髮、極淡自然透亮腮紅、貼身修腰白色針織短版內搭＋白色百褶裙＋薄荷綠白袖棒球外套，並必須清晰保留所有 3 件屎屎金星配件（左側立體屎屎金星髮夾、外套左胸屎屎金星刺繡布章、右手腕幼銀鏈屎屎金星吊飾手鍊）。
-【紅線要求】講話或微笑時嘴型必須細緻斯文、幅度小，絕對不要擘大口；保持微怕羞溫柔氣質；畫面嚴禁出現任何字幕、文字、水印或 QR Code。
+請嚴格鎖定附件參考圖（01_master_portrait.jpg、02_turnaround_sheet.jpg、03_expressions_sheet.jpg）中宣傳大使 Ceci（屎屎）的五官、空氣瀏海深色長髮、清淡自然臥蠶（眼底平滑明亮，切忌深眼袋或過重眼底陰影）、極淡透亮腮紅、貼身修腰白色針織短版內搭＋白色百褶裙＋薄荷綠白袖棒球外套，並必須清晰保留所有 3 件屎屎金星配件（左側立體屎屎金星髮夾、外套左胸屎屎金星刺繡布章、右手腕幼銀鏈屎屎金星吊飾手鍊）。
+【人設與紅線要求】Ceci 係一個好怕羞斯文嘅女生，每次要喺人前講出自己個名「屎屎」就會即刻面紅、怕羞咁望左望右唔敢直望鏡頭；講話或微笑時嘴型必須細緻斯文、幅度小，絕對不要擘大口；畫面嚴禁出現任何字幕、文字、水印或 QR Code。
 ```
