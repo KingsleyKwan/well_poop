@@ -15,8 +15,8 @@
 
 | 環境 | 網址 | 分支 | 目前版本 | 最後更新 | 備註 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.14.8`** | 2026-12-30 | 「📺 屎屎電視台」尾段投票提醒（「請記得盡公民責任，去指定地方投票喇！」＋紅圈標示指定投票站與一鍵去投票） |
-| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.14.9-beta.1`** | 2026-12-31 | Beta 版開場新增全頁確認提示頁（「🚀 返回正式版」／「🧪 繼續 Beta 版」雙掣防誤入，粵／日／英三語） |
+| 🚀 **Cloudflare 正式版（Production）** | https://well-poop.sley.workers.dev/ | `main` | **`v1.14.9`** | 2026-12-31 | Beta 版開場確認頁防誤入機制同步上線（GitHub Beta 顯示「🚀 返回正式版」／「🧪 繼續 Beta 版」，正式版自動隱藏） |
+| 🧪 **GitHub 測試版（Beta）** | https://kingsleykwan.github.io/well_poop/ | `beta` | **`v1.14.9`** | 2026-12-31 | Beta 版開場確認頁防誤入機制同步上線（GitHub Beta 顯示「🚀 返回正式版」／「🧪 繼續 Beta 版」，正式版自動隱藏） |
 
 - 📜 **完整版本變化 Log**：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 🏷️ **所有發佈紀錄**：[GitHub Releases](https://github.com/KingsleyKwan/well_poop/releases)
 - 🤖 **AI / 開發者協作指引**：請先閱讀根目錄嘅 [`AGENTS.md`](./AGENTS.md)，入面整理咗完整架構、兩階段發佈流程、計分規則同語氣規範。
