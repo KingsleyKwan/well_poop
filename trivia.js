@@ -4,7 +4,7 @@
  * with a one-tap Share (illustrated 1080x1080 PNG + trivia text + Well Poop link)
  * and Close button. Supports zh-HK, ja, and en via the shared i18n singleton.
  */
-import { getLocale, onLocaleChange } from './i18n.js?v=20261230v1148';
+import { getLocale, onLocaleChange } from './i18n.js?v=20261231v1149b1';
 import { TRIVIA_BANK } from './trivia-data.js?v=20261218v194';
 
 const GAME_URL_BASE = 'https://well-poop.sley.workers.dev/';
@@ -2137,8 +2137,11 @@ class TriviaController {
     // Show standalone trivia modal on normal opens when Daily Review TV is not airing
     // (when TV airs, trivia plays inside the TV as an ad break right before sign-off!)
     if (!isBlockedAutoOpenContext() && !willDailyReviewRun()) {
-      // Wait a tick so initial locale & layout settle cleanly
-      setTimeout(() => this.open(), 40);
+      // Wait for Beta confirmation gate (if shown) and let initial locale & layout settle cleanly
+      const waitGate = window.__wpBetaGateReady || Promise.resolve();
+      waitGate.then(() => {
+        setTimeout(() => this.open(), 40);
+      });
     }
   }
 

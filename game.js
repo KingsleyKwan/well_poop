@@ -2,12 +2,12 @@
  * Well Poop (順暢大師) - Core Physics, Controls, Canvas Renderer & Game Loop
  */
 
-import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261230v1148';
-import { SoundEngine } from './audio.js?v=20261230v1148';
+import { STOOL_TYPES, TOILET_DESIGNS, WATER_DEPTHS, SEAT_TEMPS, toiletSupportsColdSeat, resolveSeatTemp, CAMPAIGN_LEVELS, TITLE_CATALOG, getTitleById, getTodayDateKey, getDailyChallenge, getRandomChallenge, fetchHongKongDailyTemp } from './levels.js?v=20261231v1149b1';
+import { SoundEngine } from './audio.js?v=20261231v1149b1';
 import { CloudSaveClient, normalizeSaveData, getSaveProgressStats } from './cloud.js?v=20261214dailyclog1';
 import { encodeCompactChallenge, decodeCompactChallenge, publishShortShare } from './share-codec.js';
-import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261230v1148';
-import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261230v1148';
+import { t as i18nT, tr, getLocale, setLocale, onLocaleChange, localizeStool, localizeToilet, localizeDepth, localizeSeatTemp, localizeLevel, localizeTitle, applyDomI18n, initI18n, canvasFontStack, withShareLang } from './i18n.js?v=20261231v1149b1';
+import { createRecorder, finalizeDailyReplay, decodeSampleAt, sampleCodecFromPayload, hktToday, createRng, freshReplaySeed, REPLAY_FIXED_DT } from './replay.js?v=20261231v1149b1';
 function formatDailyDateLabel(date = new Date()) {
   const loc = getLocale();
   try {
@@ -24,8 +24,45 @@ function formatDailyDateLabel(date = new Date()) {
 
 
 const STORAGE_KEY = 'well_poop_save_v1';
-const GAME_VERSION = 'v1.14.8';
-const GAME_BUILD = '20261230v1148';
+const GAME_VERSION = 'v1.14.9-beta.1';
+const GAME_BUILD = '20261231v1149b1';
+const PROD_ORIGIN_URL = 'https://well-poop.sley.workers.dev/';
+
+function shouldShowBetaGate() {
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    const forced = qs.get('betaGate');
+    if (forced === '1') return true;
+    if (forced === '0') return false;
+  } catch (_) {}
+  const host = (window.location.hostname || '').toLowerCase();
+  if (host === 'well-poop.sley.workers.dev') return false;
+  if (host === 'kingsleykwan.github.io' || host.endsWith('.github.io')) return true;
+  if (/-beta\b/i.test(GAME_VERSION) && host !== 'localhost' && host !== '127.0.0.1') return true;
+  return false;
+}
+
+function buildProductionRedirectUrl() {
+  const target = new URL(PROD_ORIGIN_URL);
+  try {
+    const cur = new URL(window.location.href);
+    cur.searchParams.delete('betaGate');
+    target.search = cur.search;
+    target.hash = cur.hash;
+  } catch (_) {}
+  return target.toString();
+}
+
+let _resolveBetaGate = null;
+if (shouldShowBetaGate()) {
+  window.__wpBetaGatePending = true;
+  window.__wpBetaGateReady = new Promise((resolve) => {
+    _resolveBetaGate = resolve;
+  });
+} else {
+  window.__wpBetaGatePending = false;
+  window.__wpBetaGateReady = Promise.resolve();
+}
 
 class WellPoopGame {
   constructor() {
@@ -342,6 +379,7 @@ class WellPoopGame {
     if (versionEl) versionEl.textContent = `${GAME_VERSION} · build ${GAME_BUILD}`;
 
     this.bindEvents();
+    this.initBetaGate();
     this.initVersionCheck();
     this.renderMenu();
     this.renderAccountUi();
@@ -1899,6 +1937,58 @@ class WellPoopGame {
     }
   }
 
+  initBetaGate() {
+    const modal = document.getElementById('beta-gate-modal');
+    if (!modal) {
+      window.__wpBetaGatePending = false;
+      if (_resolveBetaGate) {
+        const fn = _resolveBetaGate;
+        _resolveBetaGate = null;
+        fn();
+      }
+      return;
+    }
+
+    if (!window.__wpBetaGatePending) {
+      modal.classList.add('hidden');
+      return;
+    }
+
+    const verEl = document.getElementById('beta-gate-ver');
+    if (verEl) {
+      verEl.textContent = `Beta · ${GAME_VERSION}`;
+    }
+    try { applyDomI18n(modal); } catch (_) {}
+
+    const prodBtn = document.getElementById('beta-gate-prod-btn');
+    const contBtn = document.getElementById('beta-gate-continue-btn');
+
+    if (prodBtn && !prodBtn.dataset.wpBound) {
+      prodBtn.dataset.wpBound = '1';
+      prodBtn.addEventListener('click', () => {
+        prodBtn.disabled = true;
+        if (contBtn) contBtn.disabled = true;
+        prodBtn.textContent = i18nT('betaGate.redirecting');
+        window.location.href = buildProductionRedirectUrl();
+      });
+    }
+
+    if (contBtn && !contBtn.dataset.wpBound) {
+      contBtn.dataset.wpBound = '1';
+      contBtn.addEventListener('click', () => {
+        modal.classList.add('hidden');
+        window.__wpBetaGatePending = false;
+        if (_resolveBetaGate) {
+          const fn = _resolveBetaGate;
+          _resolveBetaGate = null;
+          fn();
+        }
+      });
+    }
+
+    modal.classList.remove('hidden');
+  }
+
   initVersionCheck() {
     this._pendingUpdateInfo = null;
     this._lastVersionCheckAt = 0;
@@ -1929,10 +2019,13 @@ class WellPoopGame {
       }
     } catch (_) {}
 
-    // Initial check shortly after boot, plus gentle background poll every 5 min while visible
-    setTimeout(() => this.checkForVersionUpdate(true), 2500);
+    // Initial check shortly after boot (after Beta gate if shown), plus gentle background poll every 5 min while visible
+    const waitGate = window.__wpBetaGateReady || Promise.resolve();
+    waitGate.then(() => {
+      setTimeout(() => this.checkForVersionUpdate(true), 2500);
+    });
     setInterval(() => {
-      if (!document.hidden) this.checkForVersionUpdate(false);
+      if (!document.hidden && !window.__wpBetaGatePending) this.checkForVersionUpdate(false);
     }, 5 * 60 * 1000);
   }
 

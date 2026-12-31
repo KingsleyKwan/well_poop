@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261230v1148" />
+  <link rel="stylesheet" href="./style.css?v=20261231v1149b1" />
 </head>
 <body>
   <main id="app-shell">
@@ -1036,6 +1036,22 @@
       </div>
     </section>
 
+    <!-- Beta Environment Confirmation Gate (GitHub Pages Beta staging only) -->
+    <section id="beta-gate-modal" class="beta-gate-modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="beta-gate-title" aria-describedby="beta-gate-msg" data-i18n-aria="betaGate.aria">
+      <div class="beta-gate-card">
+        <span class="beta-gate-pill" data-i18n="betaGate.pill">🧪 BETA 測試版</span>
+        <div class="beta-gate-icon" aria-hidden="true">🧪🚽</div>
+        <h2 id="beta-gate-title" class="beta-gate-title" data-i18n="betaGate.title">呢個係 Beta 測試版</h2>
+        <p id="beta-gate-msg" class="beta-gate-msg" data-i18n="betaGate.body">你而家進入緊搶先測試新功能嘅 Beta 版，畫面同功能有機會隨時改動。如果你想玩正常嘅正式版，請撳下面返回正式版！</p>
+        <div id="beta-gate-ver" class="beta-gate-ver"></div>
+        <div class="beta-gate-actions">
+          <button id="beta-gate-prod-btn" class="primary-cta beta-gate-btn" type="button" data-i18n="betaGate.prodBtn">🚀 返回正式版</button>
+          <button id="beta-gate-continue-btn" class="secondary-btn beta-gate-btn" type="button" data-i18n="betaGate.continueBtn">🧪 繼續 Beta 版</button>
+        </div>
+        <div class="beta-gate-hint" data-i18n="betaGate.prodHint">正式版：well-poop.sley.workers.dev</div>
+      </div>
+    </section>
+
     <!-- Mandatory New-Version Reload Modal -->
     <section id="version-update-modal" class="version-update-modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="version-update-title" aria-describedby="version-update-msg">
       <div class="version-update-card">
@@ -1050,12 +1066,12 @@
     <!-- Non-blocking Cloud Sync Toast -->
     <div id="cloud-toast" class="cloud-toast hidden" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="./stats.js?v=20261230v1148"></script>
-  <script type="module" src="./game.js?v=20261230v1148"></script>
-  <script type="module" src="./poll.js?v=20261230v1148"></script>
-  <script type="module" src="./leaderboard.js?v=20261230v1148"></script>
-  <script type="module" src="./trivia.js?v=20261230v1148"></script>
-  <script type="module" src="./daily-review.js?v=20261230v1148"></script>
-  <script type="module" src="./guide-detail.js?v=20261230v1148"></script>
+  <script type="module" src="./stats.js?v=20261231v1149b1"></script>
+  <script type="module" src="./game.js?v=20261231v1149b1"></script>
+  <script type="module" src="./poll.js?v=20261231v1149b1"></script>
+  <script type="module" src="./leaderboard.js?v=20261231v1149b1"></script>
+  <script type="module" src="./trivia.js?v=20261231v1149b1"></script>
+  <script type="module" src="./daily-review.js?v=20261231v1149b1"></script>
+  <script type="module" src="./guide-detail.js?v=20261231v1149b1"></script>
 </body>
 </html>

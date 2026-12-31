@@ -1,16 +1,16 @@
-import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261230v1148';
-import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261230v1148';
+import { t, onLocaleChange, getLocale, localizeStool, localizeToilet } from './i18n.js?v=20261231v1149b1';
+import { loadReplayForDay, buildDemoReplay, seedLocalReplay } from './replay.js?v=20261231v1149b1';
 import { CLOUD_CONFIG } from './cloud-config.js';
-import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261230v1148';
-import { getPollWeek, hasVotedCurrentPoll } from './poll.js?v=20261230v1148';
+import { getDailyChallenge, STOOL_TYPES, TOILET_DESIGNS } from './levels.js?v=20261231v1149b1';
+import { getPollWeek, hasVotedCurrentPoll } from './poll.js?v=20261231v1149b1';
 import {
   isBlockedAutoOpenContext,
   pickTriviaForTv,
   getTriviaTvData,
   shareTriviaFromTv,
   downloadTriviaPng,
-} from './trivia.js?v=20261230v1148';
-import { pickDailySpotlight } from './daily-spotlight.js?v=20261230v1148';
+} from './trivia.js?v=20261231v1149b1';
+import { pickDailySpotlight } from './daily-spotlight.js?v=20261231v1149b1';
 
 /**
  * Daily Review TV — 每日回顧（屎屎電視台）
@@ -1617,6 +1617,9 @@ async function bootDailyReview() {
   if (openTvBtn && !openTvBtn.dataset.tvBound) {
     openTvBtn.dataset.tvBound = '1';
     openTvBtn.addEventListener('click', () => tv.openManual({ autoPower: true }));
+  }
+  if (window.__wpBetaGateReady) {
+    await window.__wpBetaGateReady;
   }
   await tv.maybeStart();
 }
